@@ -1,0 +1,179 @@
+"""
+AI Response Validator Module
+Kiểm chứng tính toàn vẹn và hợp lệ của dữ liệu phản hồi từ LLM API:
+1. Làm sạch định dạng Markdown / JSON
+2. Kiểm tra tính hợp lệ của danh sách câu hỏi sinh ra (Schema Validation)
+3. Chuyển đổi thành DTO phục vụ tầng Service
+"""
+
+import json
+import re
+from typing import Any, Dict, List, Optional
+
+from models.dto import GeneratedQuestionDTO
+from utils.exceptions import AIResponseFormatError
+
+
+class AIResponseValidator:
+    """
+    Bộ kiểm tra và bóc tách dữ liệu phản hồi từ Generative AI.
+    Đảm bảo dữ liệu từ AI luôn tuân thủ chuẩn cấu trúc trước khi lưu trữ hoặc sử dụng.
+    """
+
+    @staticmethod
+    def clean_markdown_json(raw_text: str) -> str:
+        """
+        Bóc tách chuỗi JSON thuần túy, loại bỏ các khối markdown như ```json ... ```
+        hoặc các ký tự khoảng trắng thừa trước và sau chuỗi.
+        """
+        if not raw_text:
+            return ""
+
+        text = raw_text.strip()
+
+        # Loại bỏ các khối code block ```json ... ``` hoặc ``` ... ```
+        pattern = r"```(?:json)?\s*([\s\S]*?)\s*```"
+        match = re.search(pattern, text, re.IGNORECASE)
+        if match:
+            text = match.group(1).strip()
+
+        return text
+
+    @classmethod
+    def validate_and_parse_questions(
+        cls,
+        raw_response: str,
+        node_id: str,
+        expected_count: Optional[int] = None,
+    ) -> List[GeneratedQuestionDTO]:
+        """
+        Phân tích cú pháp chuỗi JSON phản hồi từ LLM, kiểm tra tính hợp lệ
+        của từng trường dữ liệu và trả về danh sách GeneratedQuestionDTO.
+
+        Ném ngoại lệ AIResponseFormatError nếu chuỗi JSON không hợp lệ
+        hoặc thiếu trường bắt buộc.
+        """
+        cleaned_text = cls.clean_markdown_json(raw_response)
+
+        if not cleaned_text:
+            raise AIResponseFormatError(
+                message="Phản hồi từ AI rỗng hoặc không chứa nội dung văn bản.",
+                raw_response=raw_response,
+            )
+
+        try:
+            parsed_data = json.loads(cleaned_text)
+        except json.JSONDecodeError as exc:
+            raise AIResponseFormatError(
+                message=f"Dữ liệu từ AI không phải JSON hợp lệ: {str(exc)}",
+                raw_response=raw_response,
+            ) from exc
+
+        # Nếu LLM trả về dict dạng {"questions": [...]} thay vì trực tiếp list
+        if isinstance(parsed_data, dict):
+            for key in ("questions", "data", "quiz", "items"):
+                if key in parsed_data and isinstance(parsed_data[key], list):
+                    parsed_data = parsed_data[key]
+                    break
+
+        if not isinstance(parsed_data, list):
+            raise AIResponseFormatError(
+                message=f"Dữ liệu JSON từ AI phải là một mảng (List) câu hỏi, nhận được: {type(parsed_data).__name__}",
+                raw_response=raw_response,
+            )
+
+        if expected_count is not None and len(parsed_data) < expected_count:
+            raise AIResponseFormatError(
+                message=f"Số lượng câu hỏi sinh ra ({len(parsed_data)}) ít hơn số lượng yêu cầu ({expected_count}).",
+                raw_response=raw_response,
+            )
+
+        valid_questions: List[GeneratedQuestionDTO] = []
+        required_options = {"A", "B", "C", "D"}
+
+        for idx, item in enumerate(parsed_data, start=1):
+            if not isinstance(item, dict):
+                raise AIResponseFormatError(
+                    message=f"Phần tử câu hỏi thứ {idx} không phải là một Object hợp lệ.",
+                    raw_response=raw_response,
+                )
+
+            # 1. Kiểm tra nội dung câu hỏi
+            content = str(item.get("content", "")).strip()
+            if not content:
+                raise AIResponseFormatError(
+                    message=f"Câu hỏi thứ {idx} thiếu nội dung (trường 'content').",
+                    raw_response=raw_response,
+                )
+
+            # 2. Kiểm tra các lựa chọn options
+            options_raw = item.get("options")
+            if not isinstance(options_raw, dict):
+                raise AIResponseFormatError(
+                    message=f"Câu hỏi thứ {idx} thiếu danh sách phương án lựa chọn (trường 'options' phải là dict).",
+                    raw_response=raw_response,
+                )
+
+            # Chuẩn hóa khóa về chữ in hoa: 'A', 'B', 'C', 'D'
+            normalized_options: Dict[str, str] = {}
+            for opt_key, opt_val in options_raw.items():
+                k = str(opt_key).strip().upper()
+                v = str(opt_val).strip()
+                normalized_options[k] = v
+
+            if set(normalized_options.keys()) != required_options:
+                raise AIResponseFormatError(
+                    message=f"Câu hỏi thứ {idx} không có đủ 4 lựa chọn A, B, C, D. Hiện có: {list(normalized_options.keys())}",
+                    raw_response=raw_response,
+                )
+
+            for opt_k in ("A", "B", "C", "D"):
+                if not normalized_options[opt_k]:
+                    raise AIResponseFormatError(
+                        message=f"Câu hỏi thứ {idx} có phương án [{opt_k}] bị rỗng.",
+                        raw_response=raw_response,
+                    )
+
+            # 3. Kiểm tra đáp án đúng
+            correct_opt = str(item.get("correct_option", "")).strip().upper()
+            if correct_opt not in required_options:
+                raise AIResponseFormatError(
+                    message=f"Câu hỏi thứ {idx} có đáp án đúng không hợp lệ: '{correct_opt}'. Phải là A, B, C hoặc D.",
+                    raw_response=raw_response,
+                )
+
+            # 4. Kiểm tra độ khó
+            try:
+                difficulty = int(item.get("difficulty", 1))
+                difficulty = max(1, min(3, difficulty))  # Kẹp giá trị trong [1, 3]
+            except (ValueError, TypeError):
+                difficulty = 1
+
+            # 5. Kiểm tra lời giải thích
+            explanation = str(item.get("explanation", "")).strip()
+            if not explanation:
+                explanation = f"Đáp án chính xác là {correct_opt} theo quy tắc của chủ đề {node_id}."
+
+            valid_questions.append(
+                GeneratedQuestionDTO(
+                    content=content,
+                    options=normalized_options,
+                    correct_option=correct_opt,
+                    explanation=explanation,
+                    difficulty=difficulty,
+                )
+            )
+
+        return valid_questions
+
+    @classmethod
+    def validate_explanation(cls, raw_response: str) -> str:
+        """
+        Làm sạch và kiểm tra tính hợp lệ của văn bản giải thích lỗi sai.
+        """
+        if not raw_response or not raw_response.strip():
+            raise AIResponseFormatError(
+                message="Nội dung giải thích từ AI rỗng.",
+                raw_response=raw_response,
+            )
+        return raw_response.strip()
