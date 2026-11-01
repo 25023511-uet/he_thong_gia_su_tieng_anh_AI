@@ -378,3 +378,4 @@ def get_llm_adapter(config: Optional[AIConfig] = None) -> LLMApiAdapter:
 
     # Mặc định an toàn: trả về Mock Adapter
     return MockLLMAdapter()
+
