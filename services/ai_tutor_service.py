@@ -1,0 +1,289 @@
+"""
+AI Tutor Service Module
+Quản lý các nghiệp vụ Generative AI:
+1. Giải thích lỗi sai cá nhân hóa (Explain Error) với cơ chế Fallback an toàn
+2. Tự động sinh câu hỏi trắc nghiệm (Generate Exercises) theo chủ đề và điểm yếu
+3. Tự động ghi nhật ký AI (AI Usage Log - Phục vụ Sản phẩm 3)
+"""
+
+from __future__ import annotations
+
+import time
+import uuid
+from typing import Any, List, Optional
+
+from ai.adapters import LLMApiAdapter, get_llm_adapter
+from ai.prompt_builder import PromptBuilder
+from ai.validator import AIResponseValidator
+from models.dto import ExplanationResult, GeneratedQuestionDTO
+from models.enums import AIInteractionType, QuestionSource, ValidationStatus
+from models.quiz_models import AIInteractionLog, Question
+from utils.exceptions import (
+    AIServiceError,
+    EntityNotFoundError,
+    ValidationError,
+)
+
+
+class AITutorService:
+    """
+    Dịch vụ Gia sư AI trung tâm của hệ thống (Module 2).
+    Điều phối luồng tương tác giữa người dùng, LLM API và cơ sở dữ liệu.
+    """
+
+    def __init__(
+        self,
+        llm_adapter: Optional[LLMApiAdapter] = None,
+        question_repo: Optional[Any] = None,
+        ai_log_repo: Optional[Any] = None,
+        prompt_builder: Optional[PromptBuilder] = None,
+        validator: Optional[AIResponseValidator] = None,
+    ):
+        self._adapter: LLMApiAdapter = llm_adapter or get_llm_adapter()
+        self._question_repo = question_repo
+        self._ai_log_repo = ai_log_repo
+        self._prompt_builder = prompt_builder or PromptBuilder()
+        self._validator = validator or AIResponseValidator()
+
+    @staticmethod
+    def _generate_log_code() -> str:
+        """Sinh mã nhật ký duy nhất dạng AI-YYYYMMDD-XXXX"""
+        unique_suffix = uuid.uuid4().hex[:6].upper()
+        return f"AI-{int(time.time())}-{unique_suffix}"
+
+    def explain_error(
+        self,
+        user_id: int,
+        question_id: int,
+        wrong_option: str,
+        session_id: Optional[int] = None,
+        question: Optional[Question] = None,
+        node_name: str = "",
+    ) -> ExplanationResult:
+        """
+        Nghiệp vụ Giải thích lỗi sai (Explain Error):
+        1. Tìm câu hỏi từ CSDL hoặc tham số truyền vào
+        2. Tạo prompt qua PromptBuilder
+        3. Gọi LLM Adapter phân tích lỗi
+        4. Ghi log tương tác AI
+        5. Fallback: Nếu lỗi kết nối, trả về static_explanation từ DB mà không làm sập ứng dụng.
+        """
+        # 1. Tìm kiếm câu hỏi
+        target_question = question
+        if target_question is None and self._question_repo is not None:
+            target_question = self._question_repo.get_by_id(question_id)
+
+        if target_question is None:
+            raise EntityNotFoundError("Question", question_id)
+
+        normalized_wrong_opt = wrong_option.strip().upper()
+        if normalized_wrong_opt not in {"A", "B", "C", "D"}:
+            raise ValidationError(
+                f"Phương án sai không hợp lệ: '{wrong_option}'. Bắt buộc thuộc (A, B, C, D).",
+                field_name="wrong_option",
+            )
+
+        log_code = self._generate_log_code()
+        prompt = self._prompt_builder.build_explain_error_prompt(
+            question=target_question,
+            selected_wrong_option=normalized_wrong_opt,
+            node_name=node_name,
+        )
+
+        # 2. Thử gọi LLM API
+        try:
+            llm_res = self._adapter.call_api_explain(prompt)
+            clean_explanation = self._validator.validate_explanation(llm_res.raw_text)
+
+            # Ghi nhận log AI thành công
+            self._record_ai_log(
+                log_code=log_code,
+                user_id=user_id,
+                interaction_type=AIInteractionType.EXPLAIN_ERROR,
+                model_name=llm_res.model_name,
+                prompt_text=prompt,
+                raw_response=llm_res.raw_text,
+                validation_status=ValidationStatus.SUCCESS,
+                latency_ms=llm_res.latency_ms,
+                notes="Giải thích lỗi sai thành công từ LLM.",
+            )
+
+            return ExplanationResult(
+                question_id=question_id,
+                selected_option=normalized_wrong_opt,
+                correct_option=target_question.correct_option,
+                explanation_text=clean_explanation,
+                is_ai_generated=True,
+                log_code=log_code,
+            )
+
+        except (AIServiceError, Exception) as exc:
+            # 3. Kích hoạt Fallback: Trả về lời giải tiêu chuẩn trong DB
+            fallback_text = (
+                f"{target_question.static_explanation}\n\n"
+                "> ℹ️ *Đang hiển thị lời giải tiêu chuẩn từ hệ thống (Dịch vụ AI tạm thời bận).*"
+            )
+
+            self._record_ai_log(
+                log_code=log_code,
+                user_id=user_id,
+                interaction_type=AIInteractionType.EXPLAIN_ERROR,
+                model_name="fallback-static-db",
+                prompt_text=prompt,
+                raw_response=str(exc),
+                validation_status=ValidationStatus.FALLBACK_STATIC,
+                latency_ms=0,
+                notes=f"Lỗi gọi LLM ({type(exc).__name__}): {str(exc)}. Chuyển sang static_explanation.",
+            )
+
+            return ExplanationResult(
+                question_id=question_id,
+                selected_option=normalized_wrong_opt,
+                correct_option=target_question.correct_option,
+                explanation_text=fallback_text,
+                is_ai_generated=False,
+                log_code=log_code,
+            )
+
+    def generate_exercises(
+        self,
+        user_id: int,
+        node_id: str,
+        node_name: str = "",
+        count: int = 5,
+        weakness_score: float = 5.0,
+    ) -> List[Question]:
+        """
+        Nghiệp vụ Sinh bài tập trắc nghiệm tự động (Generate Exercise):
+        1. Tạo prompt kèm schema JSON qua PromptBuilder
+        2. Gọi LLM Adapter sinh câu hỏi
+        3. Kiểm chứng dữ liệu qua AIResponseValidator
+        4. Chuyển thành danh sách Question (source_type=AI_GENERATED)
+        5. Lưu vào CSDL (nếu có Repository) và ghi log AI
+        6. Fallback: Nếu lỗi, lấy câu hỏi có sẵn từ CSDL hoặc ngân hàng dự phòng.
+        """
+        normalized_node_id = node_id.strip().upper()
+        log_code = self._generate_log_code()
+
+        prompt = self._prompt_builder.build_generate_quiz_prompt(
+            node_id=normalized_node_id,
+            node_name=node_name or normalized_node_id,
+            count=count,
+            weakness_score=weakness_score,
+        )
+
+        try:
+            llm_res = self._adapter.call_api_generate_quiz(prompt)
+            parsed_dtos = self._validator.validate_and_parse_questions(
+                raw_response=llm_res.raw_text,
+                node_id=normalized_node_id,
+                expected_count=count,
+            )
+
+            # Chuyển đổi DTO thành thực thể Question chuẩn
+            generated_questions: List[Question] = []
+            for dto in parsed_dtos:
+                q = Question(
+                    node_id=normalized_node_id,
+                    content=dto.content,
+                    options=dto.options,
+                    correct_option=dto.correct_option,
+                    static_explanation=dto.explanation,
+                    difficulty=dto.difficulty,
+                    source_type=QuestionSource.AI_GENERATED,
+                    is_active=True,
+                )
+                generated_questions.append(q)
+
+            # Lưu vào Database nếu repository khả dụng
+            if self._question_repo is not None and hasattr(self._question_repo, "bulk_insert_questions"):
+                self._question_repo.bulk_insert_questions(generated_questions)
+
+            # Ghi log AI thành công
+            self._record_ai_log(
+                log_code=log_code,
+                user_id=user_id,
+                interaction_type=AIInteractionType.GENERATE_QUIZ,
+                model_name=llm_res.model_name,
+                prompt_text=prompt,
+                raw_response=llm_res.raw_text,
+                validation_status=ValidationStatus.SUCCESS,
+                latency_ms=llm_res.latency_ms,
+                notes=f"Sinh thành công {len(generated_questions)} câu hỏi cho nút {normalized_node_id}.",
+            )
+
+            return generated_questions
+
+        except Exception as exc:
+            # Kích hoạt Fallback
+            self._record_ai_log(
+                log_code=log_code,
+                user_id=user_id,
+                interaction_type=AIInteractionType.GENERATE_QUIZ,
+                model_name="fallback-bank",
+                prompt_text=prompt,
+                raw_response=str(exc),
+                validation_status=ValidationStatus.FALLBACK_STATIC,
+                latency_ms=0,
+                notes=f"Lỗi sinh câu hỏi ({type(exc).__name__}): {str(exc)}. Chuyển sang ngân hàng câu hỏi dự phòng.",
+            )
+
+            return self._get_fallback_questions(normalized_node_id, count)
+
+    def _get_fallback_questions(self, node_id: str, count: int) -> List[Question]:
+        """Lấy câu hỏi dự phòng từ CSDL hoặc từ kho tĩnh mặc định"""
+        if self._question_repo is not None and hasattr(self._question_repo, "get_questions_by_node"):
+            db_questions = self._question_repo.get_questions_by_node(node_id, limit=count)
+            if db_questions and len(db_questions) >= count:
+                return db_questions[:count]
+
+        # Bộ câu hỏi mẫu tĩnh dự phòng theo từng nút N1..N8
+        static_bank = {
+            "N1": [
+                Question("N1", "My brother ___ a talented doctor.", {"A": "is", "B": "are", "C": "am", "D": "be"}, "A", "Chủ ngữ số ít 'My brother' đi với 'is' ở hiện tại."),
+                Question("N1", "They ___ at home yesterday evening.", {"A": "was", "B": "were", "C": "are", "D": "been"}, "B", "Thì quá khứ với chủ ngữ 'They' dùng 'were'."),
+                Question("N1", "I ___ very excited about the trip.", {"A": "am", "B": "is", "C": "are", "D": "be"}, "A", "Chủ ngữ 'I' đi với 'am'."),
+                Question("N1", "The weather ___ nice today.", {"A": "are", "B": "were", "C": "is", "D": "be"}, "C", "Chủ ngữ không đếm được 'The weather' đi với 'is'."),
+                Question("N1", "We ___ students at Hanoi University.", {"A": "is", "B": "are", "C": "am", "D": "was"}, "B", "Chủ ngữ số nhiều 'We' đi với 'are'."),
+            ],
+            "N2": [
+                Question("N2", "She ___ not like spicy food.", {"A": "do", "B": "does", "C": "did", "D": "is"}, "B", "Hiện tại đơn, chủ ngữ 'She' dùng trợ động từ 'does'."),
+                Question("N2", "___ you finish your homework yesterday?", {"A": "Do", "B": "Does", "C": "Did", "D": "Are"}, "C", "Dấu hiệu 'yesterday' câu hỏi quá khứ dùng 'Did'."),
+                Question("N2", "They ___ not go to the cinema last night.", {"A": "did", "B": "do", "C": "does", "D": "were"}, "A", "Thì quá khứ đơn phủ định dùng 'did not'."),
+                Question("N2", "Where ___ your parents live?", {"A": "does", "B": "do", "C": "is", "D": "are"}, "B", "Chủ ngữ số nhiều 'your parents' dùng trợ động từ 'do'."),
+                Question("N2", "He ___ not have any brothers or sisters.", {"A": "does", "B": "do", "C": "is", "D": "has"}, "A", "Chủ ngữ ngôi thứ 3 số ít dùng 'does not'."),
+            ]
+        }
+
+        questions = static_bank.get(node_id, static_bank["N1"])
+        return questions[:count]
+
+    def _record_ai_log(
+        self,
+        log_code: str,
+        user_id: Optional[int],
+        interaction_type: AIInteractionType,
+        model_name: str,
+        prompt_text: str,
+        raw_response: Optional[str],
+        validation_status: ValidationStatus,
+        latency_ms: int,
+        notes: str,
+    ) -> None:
+        """Ghi nhận log vào repository nếu được tiêm (Dependency Injection)"""
+        if self._ai_log_repo is not None and hasattr(self._ai_log_repo, "log_interaction"):
+            try:
+                log_entry = AIInteractionLog(
+                    log_code=log_code,
+                    user_id=user_id,
+                    interaction_type=interaction_type,
+                    model_name=model_name,
+                    prompt_text=prompt_text,
+                    raw_response=raw_response,
+                    validation_status=validation_status,
+                    latency_ms=latency_ms,
+                    notes=notes,
+                )
+                self._ai_log_repo.log_interaction(log_entry)
+            except Exception:
+                pass
