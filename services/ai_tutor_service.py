@@ -287,3 +287,4 @@ class AITutorService:
                 self._ai_log_repo.log_interaction(log_entry)
             except Exception:
                 pass
+
