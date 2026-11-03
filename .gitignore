@@ -53,3 +53,12 @@ logs/
 # Database local exports / SQLite if any
 *.sqlite3
 *.db
+
+# impeccable-ignore-start
+**/.impeccable/config.local.json
+**/.impeccable/hook.cache.json
+**/.impeccable/hook.pending.json
+**/.impeccable/*.png
+**/.impeccable/review/
+**/.impeccable/questions/
+# impeccable-ignore-end
