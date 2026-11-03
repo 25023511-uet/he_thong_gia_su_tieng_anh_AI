@@ -66,7 +66,7 @@ class MockLLMAdapter(LLMApiAdapter):
    - Dựa trên dấu hiệu nhận biết thời gian và cấu trúc câu, đáp án đúng tuân thủ chính xác công thức ngữ pháp của chủ đề.
    - Sự kết hợp giữa chủ ngữ và trợ động từ / dạng phân từ hoàn toàn chính xác theo chuẩn ngữ pháp tiếng Anh.
 
-3. **💡 Mẹo ghi nhớ cốt lõi**:
+3. **💡\ Mẹo ghi nhớ cốt lõi**:
    - Hãy luôn xác định 2 bước trước khi chọn đáp án: (1) **Xác định Chủ ngữ** (Số ít hay Số nhiều) và (2) **Tìm trạng từ chỉ thời gian** (Dấu hiệu nhận biết thì).
 """
         return LLMResponse(
