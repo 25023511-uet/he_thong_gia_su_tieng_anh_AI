@@ -55,6 +55,8 @@ __all__ = [
     "ValidationStatus",
     "NodeColorStatus",
     "MasteryStatus",
+    # User Model
+    "User",
     # Module 1: Graph & Navigation Models
     "KnowledgeNode",
     "KnowledgeGraph",

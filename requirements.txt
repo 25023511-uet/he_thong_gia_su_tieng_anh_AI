@@ -8,6 +8,7 @@ mysql-connector-python>=8.3.0
 # AI / LLM Integration
 google-genai>=0.1.1
 openai>=1.30.0
+requests>=2.31.0
 
 # Environment & Utilities
 python-dotenv>=1.0.1

@@ -17,8 +17,10 @@ from utils.exceptions import (
     InsufficientQuestionsError,
     ValidationError,
 )
+from utils.security import hash_password, verify_password
 
 __all__ = [
+    # Exceptions
     "AppError",
     "ValidationError",
     "EntityNotFoundError",
@@ -32,5 +34,7 @@ __all__ = [
     "AIServiceUnavailableError",
     "AIResponseFormatError",
     "GraphCycleError",
+    # Security
+    "hash_password",
+    "verify_password",
 ]
-

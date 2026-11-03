@@ -162,3 +162,4 @@ class WeaknessHistoryEntry(BaseEntity):
             "new_score": self.new_score,
             "recorded_at": self.recorded_at.isoformat() if self.recorded_at else None,
         }
+
