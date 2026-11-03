@@ -54,6 +54,10 @@ logs/
 *.sqlite3
 *.db
 
+# Agent skills and customizations
+.agent/
+.agents/
+
 # impeccable-ignore-start
 **/.impeccable/config.local.json
 **/.impeccable/hook.cache.json
