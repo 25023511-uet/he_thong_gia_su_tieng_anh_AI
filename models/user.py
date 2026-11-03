@@ -25,8 +25,8 @@ class User(BaseEntity):
     def __init__(
         self,
         username: str,
-        password_hash: str,
-        full_name: str,
+        password_hash: str = "",
+        full_name: str = "",
         user_id: Optional[int] = None,
         role: UserRole = UserRole.STUDENT,
         has_completed_diagnostic: bool = False,
@@ -37,9 +37,9 @@ class User(BaseEntity):
     ):
         super().__init__(created_at=created_at, updated_at=updated_at)
         self.user_id: Optional[int] = user_id
-        self.username: str = username.strip().lower()
+        self.username: str = username.strip().lower() if username else ""
         self._password_hash: str = password_hash
-        self.full_name: str = full_name.strip()
+        self.full_name: str = full_name.strip() if full_name else ""
         self.role: UserRole = UserRole(role) if isinstance(role, str) else role
         self.has_completed_diagnostic: bool = bool(has_completed_diagnostic)
         self.target_node_id: Optional[str] = target_node_id.strip().upper() if target_node_id else None
@@ -98,7 +98,7 @@ class User(BaseEntity):
             "user_id": self.user_id,
             "username": self.username,
             "full_name": self.full_name,
-            "role": self.role.value,
+            "role": self.role.value if hasattr(self.role, "value") else str(self.role),
             "has_completed_diagnostic": self.has_completed_diagnostic,
             "target_node_id": self.target_node_id,
             "focus_node_id": self.focus_node_id,
@@ -108,4 +108,3 @@ class User(BaseEntity):
         if include_sensitive:
             data["password_hash"] = self._password_hash
         return data
-
