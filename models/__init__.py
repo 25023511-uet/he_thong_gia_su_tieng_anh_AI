@@ -21,12 +21,14 @@ from models.enums import (
     UserRole,
     ValidationStatus,
 )
+from models.learning_path import LearningPath, LearningPathStep, PrerequisiteCheckResult
 from models.quiz_models import (
     AIInteractionLog,
     Question,
     QuizAnswer,
     QuizSession,
 )
+from models.user import User
 
 __all__ = [
     # Base
@@ -41,10 +43,14 @@ __all__ = [
     "NodeColorStatus",
     "MasteryStatus",
     # Domain Entities
+    "User",
     "Question",
     "QuizAnswer",
     "QuizSession",
     "AIInteractionLog",
+    "LearningPath",
+    "LearningPathStep",
+    "PrerequisiteCheckResult",
     # DTOs
     "ServiceResponse",
     "LLMResponse",
@@ -53,4 +59,3 @@ __all__ = [
     "DiagnosticSummary",
     "GeneratedQuestionDTO",
 ]
-

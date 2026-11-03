@@ -1,0 +1,158 @@
+"""
+Auth View Module (PrepAI English)
+Màn hình Đăng nhập / Đăng ký tài khoản học viên chuẩn Commercial EdTech SaaS.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Optional
+
+import streamlit as st
+
+from models.enums import UserRole
+from models.user import User
+from ui.state_manager import SessionStateManager
+
+
+class AuthView:
+    """
+    Giao diện Xác thực người dùng (Đăng nhập / Đăng ký).
+    Tuân thủ phân tầng nghiêm ngặt: chỉ gọi AuthController và cập nhật SessionStateManager.
+    """
+
+    def __init__(self, auth_controller: Optional[Any] = None) -> None:
+        self.auth_controller = auth_controller
+
+    def render(self) -> None:
+        """Render giao diện đăng nhập / đăng ký chính giữa màn hình"""
+        _, col_center, _ = st.columns([1, 1.4, 1])
+
+        with col_center:
+            st.markdown(
+                """
+                <div style="text-align: center; margin-bottom: 24px; padding-top: 20px;">
+                    <div style="font-size: 2.2rem; font-weight: 800; color: #4F46E5; letter-spacing: -0.03em;">
+                        🎓 PrepAI English
+                    </div>
+                    <div style="font-size: 0.95rem; color: #475569; margin-top: 6px;">
+                        Nền tảng Gia sư Ngữ pháp Tiếng Anh Cá nhân hóa
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            with st.container(border=True):
+                tab_login, tab_register = st.tabs(["🔑 Đăng nhập", "📝 Tạo tài khoản mới"])
+
+                with tab_login:
+                    self._render_login_tab()
+
+                with tab_register:
+                    self._render_register_tab()
+
+    def _render_login_tab(self) -> None:
+        """Render form đăng nhập"""
+        with st.form("form_login", clear_on_submit=False):
+            username = st.text_input("Tên đăng nhập", placeholder="Nhập tên đăng nhập của bạn")
+            password = st.text_input("Mật khẩu", type="password", placeholder="Nhập mật khẩu")
+            submitted = st.form_submit_button("Đăng nhập vào hệ thống", type="primary", use_container_width=True)
+
+            if submitted:
+                if not username.strip() or not password.strip():
+                    st.error("Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.")
+                    return
+
+                if self.auth_controller and hasattr(self.auth_controller, "login"):
+                    try:
+                        response = self.auth_controller.login(username=username, password=password)
+                        if response.success and response.data:
+                            SessionStateManager.set_current_user(response.data)
+                            SessionStateManager.navigate_to("DASHBOARD")
+                            st.success(f"Chào mừng {response.data.full_name} quay trở lại!")
+                            st.rerun()
+                        else:
+                            st.error(response.message or "Đăng nhập không thành công.")
+                            return
+                    except Exception as e:
+                        st.error(f"Lỗi xác thực: {e}")
+                        return
+                else:
+                    # Chế độ trải nghiệm trực tiếp (Commercial Demo Fallback khi Controller chưa kết nối DB)
+                    user = User(
+                        username=username.strip(),
+                        full_name=f"Học viên {username.strip()}",
+                        user_id=1,
+                        role=UserRole.STUDENT,
+                        target_node_id="N8",
+                        focus_node_id="N1",
+                        has_completed_diagnostic=True,
+                    )
+                    SessionStateManager.set_current_user(user)
+                    SessionStateManager.navigate_to("DASHBOARD")
+                    st.success(f"Chào mừng {user.full_name} đã đăng nhập!")
+                    st.rerun()
+
+        # Nút hỗ trợ đăng nhập nhanh cho giảng viên / ban giám khảo chấm thi
+        st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
+        if st.button("🚀 Trải nghiệm nhanh (Tài khoản Học viên Demo)", use_container_width=True):
+            demo_user = User(
+                username="student_demo",
+                full_name="Nguyễn Văn An",
+                user_id=101,
+                role=UserRole.STUDENT,
+                target_node_id="N8",
+                focus_node_id="N1",
+                has_completed_diagnostic=True,
+            )
+            SessionStateManager.set_current_user(demo_user)
+            SessionStateManager.navigate_to("DASHBOARD")
+            st.rerun()
+
+    def _render_register_tab(self) -> None:
+        """Render form đăng ký tài khoản mới"""
+        with st.form("form_register", clear_on_submit=False):
+            full_name = st.text_input("Họ và tên học sinh", placeholder="Ví dụ: Nguyễn Văn An")
+            username = st.text_input("Tên đăng nhập mong muốn", placeholder="Từ 3-50 ký tự")
+            password = st.text_input("Mật khẩu bảo mật", type="password", placeholder="Tối thiểu 6 ký tự")
+            confirm_pwd = st.text_input("Xác nhận lại mật khẩu", type="password", placeholder="Nhập lại mật khẩu")
+            submitted = st.form_submit_button("Hoàn tất đăng ký", type="primary", use_container_width=True)
+
+            if submitted:
+                if not full_name.strip() or not username.strip() or not password.strip():
+                    st.error("Vui lòng điền đầy đủ các trường thông tin.")
+                    return
+                if password != confirm_pwd:
+                    st.error("Mật khẩu xác nhận không khớp. Vui lòng kiểm tra lại.")
+                    return
+
+                if self.auth_controller and hasattr(self.auth_controller, "register"):
+                    try:
+                        response = self.auth_controller.register(
+                            username=username,
+                            password=password,
+                            full_name=full_name,
+                        )
+                        if response.success and response.data:
+                            SessionStateManager.set_current_user(response.data)
+                            SessionStateManager.navigate_to("DASHBOARD")
+                            st.success("Đăng ký tài khoản thành công! Đang chuyển hướng...")
+                            st.rerun()
+                        else:
+                            st.error(response.message or "Đăng ký không thành công.")
+                    except Exception as e:
+                        st.error(f"Lỗi đăng ký: {e}")
+                else:
+                    new_user = User(
+                        username=username.strip(),
+                        full_name=full_name.strip(),
+                        user_id=102,
+                        role=UserRole.STUDENT,
+                        target_node_id="N8",
+                        focus_node_id="N1",
+                        has_completed_diagnostic=False,
+                    )
+                    SessionStateManager.set_current_user(new_user)
+                    SessionStateManager.navigate_to("DASHBOARD")
+                    st.success("Tạo tài khoản thành công! Đang chuyển hướng...")
+                    st.rerun()
