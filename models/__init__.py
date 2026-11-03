@@ -67,6 +67,7 @@ __all__ = [
     "PrerequisiteCheckResult",
     "LearningPathResult",
     # Module 2: Quiz & AI Models
+    "User",
     "Question",
     "QuizAnswer",
     "QuizSession",
