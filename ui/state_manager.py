@@ -1,0 +1,484 @@
+"""
+UI State Manager Module (PrepAI English)
+Quản lý trạng thái Streamlit (st.session_state), tiêm mã CSS tùy biến theo chuẩn DESIGN.md & PRODUCT.md.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Dict, Optional, Tuple
+
+import streamlit as st
+
+from app.container import AppContainer, bootstrap_application
+from models.dto import ExplanationResult, QuizGradingResult
+from models.learning_path import LearningPath
+from models.quiz_models import QuizSession
+from models.user import User
+
+
+class SessionStateManager:
+    """
+    Quản lý tập trung toàn bộ session state và kiểu hiển thị cho giao diện Streamlit.
+    Tuân thủ nghiêm ngặt nguyên lý Đóng gói (Encapsulation) và chống lỗi mất trạng thái sau mỗi lần rerun.
+    """
+
+    @classmethod
+    def initialize_state(cls) -> None:
+        """
+        Khởi tạo an toàn các khóa session_state bắt buộc cho ứng dụng:
+        - "app_container": instance của AppContainer từ app/container.py
+        - "current_user": Optional[User] từ models/user.py
+        - "active_page": "DASHBOARD" | "QUIZ" | "PROGRESS", mặc định "DASHBOARD"
+        - "selected_target_node_id": Optional[str], mặc định "N8"
+        - "current_learning_path": Optional[LearningPath] từ models/learning_path.py
+        - "active_quiz_session": Optional[QuizSession] từ models/quiz_models.py
+        - "draft_answers": dict[int, str]
+        - "quiz_submitted": bool, mặc định False
+        - "last_grading_result": Optional[QuizGradingResult] từ models/dto.py
+        - "ai_explanations_cache": dict[int, ExplanationResult] từ models/dto.py
+        """
+        if "app_container" not in st.session_state or st.session_state["app_container"] is None:
+            st.session_state["app_container"] = bootstrap_application()
+
+        if "current_user" not in st.session_state:
+            st.session_state["current_user"] = None
+
+        if "active_page" not in st.session_state:
+            st.session_state["active_page"] = "DASHBOARD"
+
+        if "selected_target_node_id" not in st.session_state:
+            st.session_state["selected_target_node_id"] = "N8"
+
+        if "current_learning_path" not in st.session_state:
+            st.session_state["current_learning_path"] = None
+
+        if "active_quiz_session" not in st.session_state:
+            st.session_state["active_quiz_session"] = None
+
+        if "draft_answers" not in st.session_state:
+            st.session_state["draft_answers"] = {}
+
+        if "quiz_submitted" not in st.session_state:
+            st.session_state["quiz_submitted"] = False
+
+        if "last_grading_result" not in st.session_state:
+            st.session_state["last_grading_result"] = None
+
+        if "ai_explanations_cache" not in st.session_state:
+            st.session_state["ai_explanations_cache"] = {}
+
+    @classmethod
+    def get_container(cls) -> AppContainer:
+        """Lấy instance AppContainer từ session state"""
+        if "app_container" not in st.session_state or st.session_state["app_container"] is None:
+            cls.initialize_state()
+        return st.session_state["app_container"]
+
+    @classmethod
+    def get_current_user(cls) -> Optional[User]:
+        """Lấy đối tượng User đang đăng nhập hoặc None nếu chưa đăng nhập"""
+        return st.session_state.get("current_user")
+
+    @classmethod
+    def set_current_user(cls, user: Optional[User]) -> None:
+        """Cập nhật thông tin User đang đăng nhập vào session state"""
+        st.session_state["current_user"] = user
+        if user and getattr(user, "target_node_id", None):
+            st.session_state["selected_target_node_id"] = user.target_node_id
+
+    @classmethod
+    def navigate_to(cls, page: str) -> None:
+        """Chuyển hướng trang hiện tại ('DASHBOARD' | 'QUIZ' | 'PROGRESS')"""
+        if page in ("DASHBOARD", "QUIZ", "PROGRESS"):
+            st.session_state["active_page"] = page
+
+    @classmethod
+    def reset_quiz_session_state(cls) -> None:
+        """Đặt lại trạng thái phiên làm bài trắc nghiệm phục vụ bài tập mới"""
+        st.session_state["active_quiz_session"] = None
+        st.session_state["draft_answers"] = {}
+        st.session_state["quiz_submitted"] = False
+        st.session_state["last_grading_result"] = None
+
+    @staticmethod
+    def weakness_to_mastery_pct(weakness_score: float) -> int:
+        """
+        Quy đổi UserProgress.weakness_score (thang 0.0 – 10.0) sang Độ Vững Kiến Thức (Mastery %):
+        mastery_pct = int(round((10.0 - weakness_score) * 10))
+        """
+        clamped_score = max(0.0, min(10.0, float(weakness_score)))
+        return int(round((10.0 - clamped_score) * 10))
+
+    @staticmethod
+    def get_skill_status_label(
+        weakness_score: float,
+        is_unlocked: bool,
+        is_focus: bool,
+        pass_threshold: float = 3.5,
+    ) -> Tuple[str, str]:
+        """
+        Phiên dịch trạng thái kỹ thuật thành nhãn thương mại tiếng Việt và CSS badge class:
+        - Nếu là bài học trọng tâm: ("Bài học hôm nay", "skill-focus")
+        - Nếu chưa mở khóa: ("Chưa mở khóa", "skill-locked")
+        - Nếu đã mở khóa và điểm yếu <= ngưỡng đạt (3.5): ("Đã nắm vững", "skill-mastered")
+        - Nếu đã mở khóa nhưng điểm yếu > ngưỡng đạt: ("Cần củng cố", "skill-review")
+        """
+        if is_focus:
+            return "Bài học hôm nay", "skill-focus"
+        if not is_unlocked:
+            return "Chưa mở khóa", "skill-locked"
+        if float(weakness_score) <= float(pass_threshold):
+            return "Đã nắm vững", "skill-mastered"
+        return "Cần củng cố", "skill-review"
+
+    @classmethod
+    def inject_custom_css(cls) -> None:
+        """
+        Tiêm toàn bộ hệ thống Token Thiết kế chuẩn DESIGN.md & Impeccable (Operate Mode):
+        - Bảng màu: --bg-canvas, --bg-surface, --bg-sidebar, --brand-primary, --ai-coach-bg...
+        - Typography: Plus Jakarta Sans & JetBrains Mono (tabular-nums)
+        - Huy hiệu ngữ nghĩa: .skill-mastered, .skill-focus, .skill-review, .skill-locked
+        - Chống AI Slop: Loại bỏ viền lòe loẹt, đổ bóng tự nhiên, không lồng thẻ quá mức.
+        """
+        css = """
+        <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+        :root {
+            --bg-canvas: #F8FAFC;
+            --bg-surface: #FFFFFF;
+            --bg-sidebar: #0F172A;
+            --border-subtle: #E2E8F0;
+            --text-primary: #0F172A;
+            --text-secondary: #475569;
+            --text-muted: #94A3B8;
+            --brand-primary: #4F46E5;
+            --brand-primary-hover: #4338CA;
+            --brand-light: #EEF2FF;
+            --ai-coach-bg: #F5F3FF;
+            --ai-coach-accent: #6D28D9;
+            --ai-coach-border: #DDD6FE;
+            --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        /* Nền tổng thể và font chữ chuẩn */
+        .stApp {
+            background-color: var(--bg-canvas) !important;
+            font-family: var(--font-sans) !important;
+            color: var(--text-primary);
+        }
+
+        /* Ẩn header mặc định và watermark của Streamlit */
+        header[data-testid="stHeader"] {
+            background-color: transparent !important;
+        }
+        #MainMenu, footer {
+            visibility: hidden;
+        }
+
+        /* Thanh điều hướng bên trái (Commercial EdTech Sidebar) */
+        section[data-testid="stSidebar"] {
+            background-color: var(--bg-sidebar) !important;
+            border-right: 1px solid #1E293B !important;
+        }
+        section[data-testid="stSidebar"] div.stMarkdown,
+        section[data-testid="stSidebar"] p,
+        section[data-testid="stSidebar"] span,
+        section[data-testid="stSidebar"] label {
+            color: #F8FAFC !important;
+            font-family: var(--font-sans) !important;
+        }
+        section[data-testid="stSidebar"] .stButton > button {
+            background-color: #1E293B !important;
+            color: #F8FAFC !important;
+            border: 1px solid #334155 !important;
+            border-radius: 8px !important;
+            font-weight: 600 !important;
+            transition: all 0.15s ease-in-out !important;
+        }
+        section[data-testid="stSidebar"] .stButton > button:hover {
+            background-color: #334155 !important;
+            border-color: #475569 !important;
+            color: #FFFFFF !important;
+        }
+
+        /* Card Container tinh khiết, chống lồng thẻ */
+        div[data-testid="stVerticalBlock"] > div[data-testid="stVerticalBlockBorderWrapper"] {
+            border-color: var(--border-subtle) !important;
+            background-color: var(--bg-surface) !important;
+            border-radius: 12px !important;
+            box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04) !important;
+        }
+
+        /* Tiêu đề & Phân cấp thị giác */
+        h1, h2, h3, h4 {
+            font-family: var(--font-sans) !important;
+            color: var(--text-primary) !important;
+            letter-spacing: -0.02em !important;
+            font-weight: 700 !important;
+        }
+        h1 {
+            font-size: 1.5rem !important; /* 24px */
+            line-height: 1.3 !important;
+        }
+        h2 {
+            font-size: 1.25rem !important; /* 20px */
+        }
+        h3 {
+            font-size: 1.125rem !important; /* 18px */
+            font-weight: 600 !important;
+        }
+
+        /* Tabs điều hướng chuẩn Brand Primary (#4F46E5) */
+        div[data-baseweb="tab-list"] {
+            background-color: transparent !important;
+            border-bottom: 1px solid var(--border-subtle) !important;
+            gap: 8px !important;
+        }
+        button[data-testid="stTab"] {
+            background-color: transparent !important;
+            padding: 10px 16px !important;
+            border: none !important;
+            transition: color 0.15s ease-in-out !important;
+        }
+        button[data-testid="stTab"] p {
+            color: var(--text-secondary) !important;
+            font-weight: 600 !important;
+            font-size: 0.95rem !important;
+        }
+        button[data-testid="stTab"]:hover p {
+            color: var(--brand-primary) !important;
+        }
+        button[data-testid="stTab"][aria-selected="true"] p {
+            color: var(--brand-primary) !important;
+            font-weight: 700 !important;
+        }
+        div[data-baseweb="tab-highlight"] {
+            background-color: var(--brand-primary) !important;
+            background: var(--brand-primary) !important;
+            height: 2px !important;
+            border-radius: 2px 2px 0 0 !important;
+        }
+
+        /* Ô nhập dữ liệu (Text / Password Inputs) - Nền trắng #FFFFFF, viền #E2E8F0, chữ #0F172A */
+        label[data-testid="stWidgetLabel"],
+        label[data-testid="stWidgetLabel"] p {
+            color: var(--text-primary) !important;
+            font-weight: 600 !important;
+            font-size: 0.875rem !important;
+            margin-bottom: 4px !important;
+        }
+        div[data-baseweb="input"],
+        div[data-baseweb="base-input"],
+        div[data-testid="stTextInput"] div[data-baseweb="input"] {
+            background-color: #FFFFFF !important;
+            background: #FFFFFF !important;
+            border: 1px solid var(--border-subtle) !important;
+            border-radius: 8px !important;
+            transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out !important;
+        }
+        div[data-baseweb="input"]:focus-within,
+        div[data-testid="stTextInput"] div[data-baseweb="input"]:focus-within {
+            border-color: var(--brand-primary) !important;
+            box-shadow: 0 0 0 1px var(--brand-primary) !important;
+        }
+        div[data-baseweb="input"] input {
+            color: #0F172A !important;
+            background-color: transparent !important;
+            font-family: var(--font-sans) !important;
+            font-size: 0.95rem !important;
+        }
+        div[data-baseweb="input"] input::placeholder {
+            color: var(--text-muted) !important;
+            opacity: 1 !important;
+        }
+        div[data-baseweb="input"] button,
+        div[data-baseweb="input"] svg {
+            color: var(--text-secondary) !important;
+            fill: var(--text-secondary) !important;
+        }
+
+        /* Nút hành động chính (Primary CTA & Form Submit Button) - Chuẩn màu #4F46E5 */
+        .stButton > button[kind="primary"],
+        .stButton > button[data-testid="baseButton-primary"],
+        div[data-testid="stFormSubmitButton"] > button,
+        button[kind="primaryFormSubmit"] {
+            background-color: var(--brand-primary) !important;
+            background: var(--brand-primary) !important;
+            color: #FFFFFF !important;
+            border-radius: 8px !important;
+            border: none !important;
+            font-weight: 600 !important;
+            font-family: var(--font-sans) !important;
+            box-shadow: 0 1px 2px 0 rgba(79, 70, 229, 0.2) !important;
+            transition: background-color 0.15s ease-in-out !important;
+        }
+        .stButton > button[kind="primary"]:hover,
+        .stButton > button[data-testid="baseButton-primary"]:hover,
+        div[data-testid="stFormSubmitButton"] > button:hover {
+            background-color: var(--brand-primary-hover) !important;
+            background: var(--brand-primary-hover) !important;
+            color: #FFFFFF !important;
+        }
+
+        /* Nút phụ (Secondary Button) */
+        .stButton > button[kind="secondary"],
+        .stButton > button[data-testid="baseButton-secondary"],
+        .stButton > button:not([kind="primary"]) {
+            background-color: var(--bg-surface) !important;
+            background: var(--bg-surface) !important;
+            color: var(--text-primary) !important;
+            border: 1px solid var(--border-subtle) !important;
+            border-radius: 8px !important;
+            font-weight: 600 !important;
+            font-family: var(--font-sans) !important;
+            transition: all 0.15s ease-in-out !important;
+        }
+        .stButton > button[kind="secondary"]:hover,
+        .stButton > button[data-testid="baseButton-secondary"]:hover,
+        .stButton > button:not([kind="primary"]):hover {
+            background-color: #F8FAFC !important;
+            background: #F8FAFC !important;
+            border-color: #CBD5E1 !important;
+            color: var(--brand-primary) !important;
+        }
+            color: var(--text-primary) !important;
+            border: 1px solid var(--border-subtle) !important;
+            border-radius: 8px !important;
+            font-weight: 600 !important;
+            font-family: var(--font-sans) !important;
+        }
+
+        /* 4 Semantic Skill Badges */
+        .skill-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            line-height: 1;
+            letter-spacing: 0.01em;
+            border: 1px solid transparent;
+            font-family: var(--font-sans);
+        }
+
+        /* 🟢 Đã nắm vững */
+        .skill-mastered {
+            background-color: #DCFCE7 !important;
+            color: #15803D !important;
+            border-color: #86EFAC !important;
+        }
+
+        /* 🟡 Bài học hôm nay */
+        .skill-focus {
+            background-color: #FEF3C7 !important;
+            color: #B45309 !important;
+            border-color: #FCD34D !important;
+        }
+
+        /* 🔴 Cần củng cố */
+        .skill-review {
+            background-color: #FFE4E6 !important;
+            color: #BE123C !important;
+            border-color: #FDA4AF !important;
+        }
+
+        /* ⚪ Chưa mở khóa */
+        .skill-locked {
+            background-color: #F1F5F9 !important;
+            color: #475569 !important;
+            border-color: #CBD5E1 !important;
+        }
+
+        /* Khung Gia sư AI (AI Coach Card) */
+        .ai-tutor-card {
+            background-color: var(--ai-coach-bg);
+            border-left: 4px solid var(--ai-coach-accent);
+            border-top: 1px solid var(--ai-coach-border);
+            border-right: 1px solid var(--ai-coach-border);
+            border-bottom: 1px solid var(--ai-coach-border);
+            border-radius: 0 10px 10px 0;
+            padding: 16px 20px;
+            margin: 12px 0;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            line-height: 1.65;
+            max-width: 68ch;
+        }
+        .ai-tutor-card strong {
+            color: var(--ai-coach-accent);
+        }
+
+        /* Tabular Numbers cho tỷ lệ phần trăm và câu hỏi */
+        .tabular-nums {
+            font-family: var(--font-mono) !important;
+            font-variant-numeric: tabular-nums !important;
+        }
+
+        /* Thương hiệu PrepAI English bên sidebar */
+        .brand-header {
+            padding: 8px 0 16px 0;
+            border-bottom: 1px solid #1E293B;
+            margin-bottom: 16px;
+        }
+        .brand-logo-text {
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: #FFFFFF !important;
+            letter-spacing: -0.03em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .brand-tagline {
+            font-size: 0.75rem;
+            color: #94A3B8 !important;
+            margin-top: 4px;
+        }
+
+        /* Card hồ sơ học viên trên sidebar */
+        .learner-profile-card {
+            background-color: #1E293B;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin-bottom: 16px;
+        }
+        .learner-name {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #F8FAFC !important;
+        }
+        .learner-status {
+            font-size: 0.75rem;
+            color: #38BDF8 !important;
+            margin-top: 2px;
+        }
+
+        /* Mini card hiển thị mục tiêu đang chinh phục */
+        .target-goal-card {
+            background-color: #1E293B;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin-bottom: 20px;
+        }
+        .goal-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #94A3B8 !important;
+            font-weight: 700;
+        }
+        .goal-title {
+            font-size: 0.85rem;
+            color: #F8FAFC !important;
+            font-weight: 600;
+            margin-top: 4px;
+        }
+        </style>
+        """
+        st.markdown(css, unsafe_allow_html=True)
