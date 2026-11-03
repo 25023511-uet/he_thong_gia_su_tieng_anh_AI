@@ -6,8 +6,10 @@ toàn bộ giao tiếp với các nhà cung cấp LLM API (Google Gemini, OpenAI
 
 from __future__ import annotations
 
+import os
 import json
 import time
+import requests
 from abc import ABC, abstractmethod
 from typing import Optional
 
@@ -348,34 +350,68 @@ class OpenAIAdapter(LLMApiAdapter):
         except Exception as exc:
             raise AIServiceUnavailableError(f"Lỗi kết nối OpenAI Generate Quiz: {str(exc)}") from exc
 
+class DifyAdapter(LLMApiAdapter):
+    def __init__(self, config: Optional['AIConfig'] = None):
+        # Không cần đụng đến AIConfig nữa, lấy thẳng từ môi trường (file .env)
+        self.api_key = os.getenv('DIFY_API_KEY', '')
+        
+        # Nếu vẫn muốn dùng timeout từ settings cũ thì giữ, không thì hardcode 20s
+        self.timeout_sec = 20 
+        
+        if not self.api_key:
+            raise AIServiceUnavailableError("Chưa cấu hình DIFY_API_KEY trong file .env.")
 
-def get_llm_adapter(config: Optional[AIConfig] = None) -> LLMApiAdapter:
-    """
-    Factory Function: Khởi tạo và trả về Adapter phù hợp dựa trên cấu hình hệ thống.
-    Áp dụng Factory Pattern (REQ-11).
-    """
-    cfg = config or settings.ai
-    provider = cfg.provider.lower().strip()
+    def call_api_explain(self, prompt: str) -> LLMResponse:
+        raise NotImplementedError("Chức năng Error Explainer trên Dify chưa được cấu hình.")
 
-    # 1. Chế độ Mock rõ ràng hoặc khi chưa có API Key
-    if provider == "mock" or cfg.is_mock:
+    def call_api_generate_quiz(self, prompt: str) -> LLMResponse:
+        start_time = time.perf_counter()
+        
+        try:
+            inputs = json.loads(prompt)
+        except json.JSONDecodeError:
+            raise AIServiceError("Prompt truyền vào không phải là JSON hợp lệ.")
+
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json"
+        }
+        
+        payload = {
+            "inputs": inputs,
+            "response_mode": "blocking",
+            "user": "system_user"
+        }
+
+        try:
+            url = "https://api.dify.ai/v1/completion-messages" 
+            response = requests.post(url, json=payload, headers=headers, timeout=self.timeout_sec)
+            if response.status_code != 200:
+                print(f"[DEBUG DIFY ERROR]: {response.text}")
+            response.raise_for_status()
+            
+            raw_text = response.json().get("answer", "")
+            latency = int((time.perf_counter() - start_time) * 1000)
+            
+            return LLMResponse(
+                raw_text=raw_text,
+                model_name="dify-quiz-generator",
+                latency_ms=latency,
+                success=True,
+            )
+        except Exception as exc:
+            raise AIServiceUnavailableError(f"Lỗi gọi API Dify: {str(exc)}") from exc
+def get_llm_adapter(config: Optional['AIConfig'] = None) -> LLMApiAdapter:
+    # Lấy provider từ .env luôn cho đồng bộ
+    provider = os.getenv('AI_PROVIDER', 'mock').lower().strip()
+
+    if provider == "mock":
         return MockLLMAdapter()
-
-    # 2. Nhà cung cấp Gemini
     if provider == "gemini":
-        try:
-            return GeminiAdapter(cfg)
-        except AIServiceError:
-            # Nếu khởi tạo Gemini thất bại do thiếu thư viện/key, tự động fallback sang Mock
-            return MockLLMAdapter()
-
-    # 3. Nhà cung cấp OpenAI
+        return GeminiAdapter(config)
     if provider == "openai":
-        try:
-            return OpenAIAdapter(cfg)
-        except AIServiceError:
-            return MockLLMAdapter()
+        return OpenAIAdapter(config)
+    if provider == "dify":
+        return DifyAdapter(config)
 
-    # Mặc định an toàn: trả về Mock Adapter
     return MockLLMAdapter()
-
