@@ -266,3 +266,4 @@ class KnowledgeGraph:
         # Kiểm tra tính toàn vẹn ngay sau khi nạp
         graph.validate_dag()
         return graph
+
