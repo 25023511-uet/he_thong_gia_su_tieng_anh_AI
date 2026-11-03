@@ -167,3 +167,4 @@ class LearningPath(BaseEntity):
             "is_active": self.is_active,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
