@@ -21,6 +21,20 @@ from models.enums import (
     UserRole,
     ValidationStatus,
 )
+from models.graph_models import (
+    KnowledgeGraph,
+    KnowledgeNode,
+)
+from models.learning_path import (
+    LearningPath,
+    LearningPathResult,
+    LearningPathStep,
+    PrerequisiteCheckResult,
+)
+from models.progress import (
+    UserProgress,
+    WeaknessHistoryEntry,
+)
 from models.quiz_models import (
     AIInteractionLog,
     Question,
@@ -40,7 +54,16 @@ __all__ = [
     "ValidationStatus",
     "NodeColorStatus",
     "MasteryStatus",
-    # Domain Entities
+    # Module 1: Graph & Navigation Models
+    "KnowledgeNode",
+    "KnowledgeGraph",
+    "UserProgress",
+    "WeaknessHistoryEntry",
+    "LearningPath",
+    "LearningPathStep",
+    "PrerequisiteCheckResult",
+    "LearningPathResult",
+    # Module 2: Quiz & AI Models
     "Question",
     "QuizAnswer",
     "QuizSession",
@@ -53,4 +76,3 @@ __all__ = [
     "DiagnosticSummary",
     "GeneratedQuestionDTO",
 ]
-
