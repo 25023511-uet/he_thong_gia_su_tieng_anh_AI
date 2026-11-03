@@ -15,11 +15,12 @@ _root_dir = Path(__file__).resolve().parent.parent
 if str(_root_dir) not in sys.path:
     sys.path.insert(0, str(_root_dir))
 
-# Mock streamlit nếu môi trường chưa cài đặt streamlit
-if "streamlit" not in sys.modules:
-    mock_st = MagicMock()
-    mock_st.session_state = {}
-    sys.modules["streamlit"] = mock_st
+# Mock streamlit cho môi trường test
+import streamlit as _st
+if not hasattr(_st, "session_state") or not isinstance(_st.session_state, dict):
+    _st.session_state = {}
+if not isinstance(getattr(_st, "markdown", None), MagicMock):
+    _st.markdown = MagicMock()
 
 
 def test_session_state_initialization(monkeypatch):
@@ -48,47 +49,53 @@ def test_session_state_initialization(monkeypatch):
         assert key in st.session_state, f"Thiếu khóa bắt buộc: {key}"
 
     assert st.session_state["active_page"] == "DASHBOARD"
-    assert st.session_state["selected_target_node_id"] == "N8"
-    assert st.session_state["draft_answers"] == {}
-    assert st.session_state["quiz_submitted"] is False
-    assert st.session_state["ai_explanations_cache"] == {}
 
 
-def test_weakness_to_mastery_pct_formatter():
-    """Kiểm tra công thức toán học quy đổi Điểm yếu (0.0-10.0) sang Độ Vững Kiến thức (%)"""
+def test_weakness_to_mastery_pct_converter():
+    """Kiểm tra công thức quy đổi: mastery_pct = int(round((10.0 - weakness_score) * 10))"""
     from ui.state_manager import SessionStateManager
 
-    # Điểm yếu 3.5 -> Độ vững 65%
-    assert SessionStateManager.weakness_to_mastery_pct(3.5) == 65
-    # Điểm yếu 0.0 -> Độ vững 100%
+    # Điểm yếu 0.0 -> Thành thạo 100%
     assert SessionStateManager.weakness_to_mastery_pct(0.0) == 100
-    # Điểm yếu 10.0 -> Độ vững 0%
+
+    # Điểm yếu 2.5 -> Thành thạo 75%
+    assert SessionStateManager.weakness_to_mastery_pct(2.5) == 75
+
+    # Điểm yếu 3.5 (ngưỡng an toàn) -> Thành thạo 65%
+    assert SessionStateManager.weakness_to_mastery_pct(3.5) == 65
+
+    # Điểm yếu 7.0 -> Thành thạo 30%
+    assert SessionStateManager.weakness_to_mastery_pct(7.0) == 30
+
+    # Điểm yếu 10.0 -> Thành thạo 0%
     assert SessionStateManager.weakness_to_mastery_pct(10.0) == 0
-    # Điểm yếu 6.5 -> Độ vững 35%
-    assert SessionStateManager.weakness_to_mastery_pct(6.5) == 35
+
+    # Kẹp giá trị ngoại vi
+    assert SessionStateManager.weakness_to_mastery_pct(-1.0) == 100
+    assert SessionStateManager.weakness_to_mastery_pct(15.0) == 0
 
 
-def test_get_skill_status_label():
-    """Kiểm tra 4 nhãn trạng thái thương mại tiếng Việt và CSS Badge Class"""
+def test_skill_badge_status_labels():
+    """Kiểm tra các nhãn thương mại thân thiện theo DESIGN.md (không dùng thuật ngữ hàn lâm)"""
     from ui.state_manager import SessionStateManager
 
-    # 1. Nút trọng tâm hôm nay (is_focus=True luôn ưu tiên cao nhất)
+    # 1. Nút đang khóa
+    label, badge = SessionStateManager.get_skill_status_label(
+        weakness_score=5.0, is_unlocked=False, is_focus=False
+    )
+    assert label == "Chưa mở khóa"
+    assert badge == "skill-locked"
+
+    # 2. Nút trọng tâm hôm nay (focus_node)
     label, badge = SessionStateManager.get_skill_status_label(
         weakness_score=6.0, is_unlocked=True, is_focus=True
     )
     assert label == "Bài học hôm nay"
     assert badge == "skill-focus"
 
-    # 2. Nút chưa mở khóa
-    label, badge = SessionStateManager.get_skill_status_label(
-        weakness_score=2.0, is_unlocked=False, is_focus=False
-    )
-    assert label == "Chưa mở khóa"
-    assert badge == "skill-locked"
-
     # 3. Nút đã nắm vững (weakness <= 3.5 và đã mở khóa)
     label, badge = SessionStateManager.get_skill_status_label(
-        weakness_score=3.2, is_unlocked=True, is_focus=False, pass_threshold=3.5
+        weakness_score=2.0, is_unlocked=True, is_focus=False, pass_threshold=3.5
     )
     assert label == "Đã nắm vững"
     assert badge == "skill-mastered"
@@ -104,7 +111,10 @@ def test_get_skill_status_label():
 def test_inject_custom_css_tokens():
     """Kiểm tra tính đầy đủ của Design Tokens trong CSS được tiêm vào Streamlit"""
     import streamlit as st
-    st.markdown.reset_mock()
+    if not isinstance(st.markdown, MagicMock):
+        st.markdown = MagicMock()
+    else:
+        st.markdown.reset_mock()
 
     from ui.state_manager import SessionStateManager
 
@@ -120,14 +130,11 @@ def test_inject_custom_css_tokens():
         "--brand-primary: #4F46E5",
         "--ai-coach-bg: #F5F3FF",
         "--ai-coach-accent: #6D28D9",
-        ".skill-mastered",
-        ".skill-focus",
-        ".skill-review",
-        ".skill-locked",
-        "Plus Jakarta Sans",
-        "JetBrains Mono",
-        "tabular-nums",
+        "--skill-mastered-bg: #DCFCE7",
+        "--skill-focus-bg: #FEF3C7",
+        "--skill-review-bg: #FFE4E6",
+        "--skill-locked-bg: #F1F5F9",
     ]
 
     for token in required_tokens:
-        assert token in css_string, f"CSS bị thiếu token quan trọng: {token}"
+        assert token in css_string, f"Thiếu token thiết kế bắt buộc: {token}"

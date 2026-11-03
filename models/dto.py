@@ -119,3 +119,39 @@ class GeneratedQuestionDTO:
     explanation: str
     difficulty: int = 1
 
+
+
+@dataclass
+class DashboardViewModel:
+    """
+    DTO tổng hợp dữ liệu cho DashboardView (Presentation Layer).
+    Đóng gói thông tin học viên, đồ thị tri thức, bản đồ tiến độ điểm yếu,
+    lộ trình học tập thích ứng hiện tại và các chỉ số thống kê tổng hợp.
+    """
+    user_id: int
+    target_node_id: str
+    focus_node_id: str
+    knowledge_graph: Optional[Any] = None
+    progress_map: Dict[str, Any] = field(default_factory=dict)
+    learning_path: Optional[Any] = None
+    mastery_percent_map: Dict[str, int] = field(default_factory=dict)
+    average_mastery_pct: int = 0
+    mastered_count: int = 0
+    in_progress_count: int = 0
+    locked_count: int = 0
+    decision_message: str = ""
+    is_target_unlocked: bool = False
+    recent_history: List[Any] = field(default_factory=list)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "user_id": self.user_id,
+            "target_node_id": self.target_node_id,
+            "focus_node_id": self.focus_node_id,
+            "average_mastery_pct": self.average_mastery_pct,
+            "mastered_count": self.mastered_count,
+            "in_progress_count": self.in_progress_count,
+            "locked_count": self.locked_count,
+            "is_target_unlocked": self.is_target_unlocked,
+            "decision_message": self.decision_message,
+        }

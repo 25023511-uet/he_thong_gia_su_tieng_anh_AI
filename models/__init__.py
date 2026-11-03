@@ -4,6 +4,7 @@ Models Package: Chứa các Entity, Enums và DTOs dùng chung cho hệ thống.
 
 from models.base import BaseEntity
 from models.dto import (
+    DashboardViewModel,
     DiagnosticSummary,
     ExplanationResult,
     GeneratedQuestionDTO,
@@ -67,7 +68,6 @@ __all__ = [
     "PrerequisiteCheckResult",
     "LearningPathResult",
     # Module 2: Quiz & AI Models
-    "User",
     "Question",
     "QuizAnswer",
     "QuizSession",
@@ -79,4 +79,5 @@ __all__ = [
     "QuizGradingResult",
     "DiagnosticSummary",
     "GeneratedQuestionDTO",
+    "DashboardViewModel",
 ]

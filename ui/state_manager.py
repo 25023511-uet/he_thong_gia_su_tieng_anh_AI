@@ -158,6 +158,10 @@ class SessionStateManager:
             --ai-coach-bg: #F5F3FF;
             --ai-coach-accent: #6D28D9;
             --ai-coach-border: #DDD6FE;
+            --skill-mastered-bg: #DCFCE7;
+            --skill-focus-bg: #FEF3C7;
+            --skill-review-bg: #FFE4E6;
+            --skill-locked-bg: #F1F5F9;
             --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             --font-mono: 'JetBrains Mono', monospace;
         }
