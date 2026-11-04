@@ -78,10 +78,13 @@ class LearningPathStep(BaseEntity):
         self,
         step_order: int,
         node_id: str,
-        snapshot_weakness: float,
+        snapshot_weakness: float = 0.0,
         step_status: str = "PENDING",       # "PENDING" | "CURRENT_FOCUS" | "COMPLETED"
         step_id: Optional[int] = None,
         path_id: Optional[int] = None,
+        node_name: str = "",
+        estimated_cost: Optional[float] = None,
+        is_completed: bool = False,
     ):
         super().__init__()
         self.step_id: Optional[int] = step_id
@@ -90,6 +93,9 @@ class LearningPathStep(BaseEntity):
         self.node_id: str = node_id.strip().upper()
         self.snapshot_weakness: float = snapshot_weakness
         self.step_status: str = step_status
+        self.node_name: str = node_name
+        self.estimated_cost: float = snapshot_weakness if estimated_cost is None else estimated_cost
+        self.is_completed: bool = is_completed
 
     def validate(self) -> bool:
         if self.step_order <= 0:
@@ -106,6 +112,9 @@ class LearningPathStep(BaseEntity):
             "node_id": self.node_id,
             "snapshot_weakness": self.snapshot_weakness,
             "step_status": self.step_status,
+            "node_name": self.node_name,
+            "estimated_cost": self.estimated_cost,
+            "is_completed": self.is_completed,
         }
 
 
@@ -129,6 +138,7 @@ class LearningPath(BaseEntity):
         path_id: Optional[int] = None,
         created_at: Optional[datetime] = None,
         updated_at: Optional[datetime] = None,
+        total_estimated_cost: Optional[float] = None,
     ):
         super().__init__(created_at=created_at, updated_at=updated_at)
         self.path_id: Optional[int] = path_id
@@ -136,12 +146,20 @@ class LearningPath(BaseEntity):
         self.target_node_id: str = target_node_id.strip().upper()
         self.focus_node_id: str = focus_node_id.strip().upper()
         self.ordered_node_ids: List[str] = [n.strip().upper() for n in ordered_node_ids]
-        self.total_cost: float = total_cost
+        self.total_cost: float = total_cost if total_estimated_cost is None else total_estimated_cost
         self.algorithm_used: str = algorithm_used.upper()
         self.is_target_unlocked: bool = is_target_unlocked
         self.decision_message: str = decision_message
         self.steps: List[LearningPathStep] = steps if steps is not None else []
         self.is_active: bool = is_active
+
+    @property
+    def total_estimated_cost(self) -> float:
+        return self.total_cost
+
+    @total_estimated_cost.setter
+    def total_estimated_cost(self, value: float) -> None:
+        self.total_cost = value
 
     def validate(self) -> bool:
         if self.user_id <= 0:
@@ -160,10 +178,14 @@ class LearningPath(BaseEntity):
             "focus_node_id": self.focus_node_id,
             "ordered_node_ids": self.ordered_node_ids,
             "total_cost": self.total_cost,
+            "total_estimated_cost": self.total_cost,
             "algorithm_used": self.algorithm_used,
             "is_target_unlocked": self.is_target_unlocked,
             "decision_message": self.decision_message,
             "steps_count": len(self.steps),
+            "steps": [step.to_dict() for step in self.steps],
             "is_active": self.is_active,
             "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+

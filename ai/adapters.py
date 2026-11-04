@@ -9,7 +9,10 @@ from __future__ import annotations
 import os
 import json
 import time
-import requests
+try:
+    import requests
+except ImportError:
+    requests = None
 from abc import ABC, abstractmethod
 from typing import Optional
 

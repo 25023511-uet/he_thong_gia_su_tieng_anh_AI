@@ -41,6 +41,7 @@ from models.quiz_models import (
     QuizAnswer,
     QuizSession,
 )
+from models.user import User
 
 __all__ = [
     # Base
@@ -54,6 +55,8 @@ __all__ = [
     "ValidationStatus",
     "NodeColorStatus",
     "MasteryStatus",
+    # User Model
+    "User",
     # Module 1: Graph & Navigation Models
     "KnowledgeNode",
     "KnowledgeGraph",
@@ -64,6 +67,7 @@ __all__ = [
     "PrerequisiteCheckResult",
     "LearningPathResult",
     # Module 2: Quiz & AI Models
+    "User",
     "Question",
     "QuizAnswer",
     "QuizSession",
