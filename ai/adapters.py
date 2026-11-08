@@ -17,7 +17,7 @@ from abc import ABC, abstractmethod
 from typing import Optional
 
 from config.settings import AIConfig, settings
-from models.dto import LLMResponse
+from models.dto import ChatResponseDTO, LLMResponse
 from utils.exceptions import (
     AIRateLimitError,
     AIServiceError,
@@ -44,6 +44,12 @@ class LLMApiAdapter(ABC):
         Gửi prompt yêu cầu tự động sinh bài tập trắc nghiệm mới theo chuẩn JSON.
         """
         pass
+
+    def call_api_chat(self, query: str, conversation_id: str = "", user_id: str = "student_01") -> ChatResponseDTO:
+        """
+        Trò chuyện nhiều lượt với AI Gia sư (Multi-turn conversational chat).
+        """
+        raise NotImplementedError("Phương thức call_api_chat chưa được hỗ trợ trên adapter này.")
 
 
 class MockLLMAdapter(LLMApiAdapter):
@@ -149,6 +155,20 @@ class MockLLMAdapter(LLMApiAdapter):
         return LLMResponse(
             raw_text=json.dumps(mock_questions, ensure_ascii=False, indent=2),
             model_name="mock-llm-engine",
+            latency_ms=self.latency_ms,
+            success=True,
+        )
+
+    def call_api_chat(self, query: str, conversation_id: str = "", user_id: str = "student_01") -> ChatResponseDTO:
+        conv_id = conversation_id or f"mock-conv-{int(time.time())}"
+        answer = (
+            f"Chào bạn ({user_id})! Gia sư AI đã nhận được câu hỏi: '{query}'.\n\n"
+            f"Để làm chủ điểm ngữ pháp này, bạn hãy chú ý xác định chủ ngữ, thì động từ tương ứng "
+            f"và kiểm tra kỹ các từ chỉ dấu hiệu thời gian trong câu nhé!"
+        )
+        return ChatResponseDTO(
+            answer=answer,
+            conversation_id=conv_id,
             latency_ms=self.latency_ms,
             success=True,
         )
@@ -365,7 +385,45 @@ class DifyAdapter(LLMApiAdapter):
             raise AIServiceUnavailableError("Chưa cấu hình DIFY_API_KEY trong file .env.")
 
     def call_api_explain(self, prompt: str) -> LLMResponse:
-        raise NotImplementedError("Chức năng Error Explainer trên Dify chưa được cấu hình.")
+        start_time = time.perf_counter()
+
+        if requests is None:
+            raise AIServiceUnavailableError("Thư viện 'requests' chưa được cài đặt. Hãy chạy: pip install requests")
+
+        try:
+            inputs = json.loads(prompt)
+        except json.JSONDecodeError:
+            inputs = {"query": prompt}
+
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+
+        payload = {
+            "inputs": inputs,
+            "response_mode": "blocking",
+            "user": "system_user",
+        }
+
+        try:
+            url = os.getenv("DIFY_EXPLAIN_API_URL") or os.getenv("DIFY_API_URL") or "https://api.dify.ai/v1/completion-messages"
+            response = requests.post(url, json=payload, headers=headers, timeout=self.timeout_sec)
+            if response.status_code != 200:
+                print(f"[DEBUG DIFY EXPLAIN ERROR]: {response.text}")
+            response.raise_for_status()
+
+            raw_text = response.json().get("answer", "")
+            latency = int((time.perf_counter() - start_time) * 1000)
+
+            return LLMResponse(
+                raw_text=raw_text,
+                model_name="dify-error-explainer",
+                latency_ms=latency,
+                success=True,
+            )
+        except Exception as exc:
+            raise AIServiceUnavailableError(f"Lỗi gọi API Dify Explain: {str(exc)}") from exc
 
     def call_api_generate_quiz(self, prompt: str) -> LLMResponse:
         start_time = time.perf_counter()
@@ -404,6 +462,51 @@ class DifyAdapter(LLMApiAdapter):
             )
         except Exception as exc:
             raise AIServiceUnavailableError(f"Lỗi gọi API Dify: {str(exc)}") from exc
+
+    def call_api_chat(self, query: str, conversation_id: str = "", user_id: str = "student_01") -> ChatResponseDTO:
+        """
+        Gửi tin nhắn hỏi đáp tự do tới Chatbot Dify (/v1/chat-messages).
+        Hỗ trợ nhớ ngữ cảnh hội thoại nhiều lượt qua conversation_id.
+        """
+        start_time = time.perf_counter()
+
+        if requests is None:
+            raise AIServiceUnavailableError("Thư viện 'requests' chưa được cài đặt. Hãy chạy: pip install requests")
+
+        payload = {
+            "inputs": {},
+            "query": query,
+            "response_mode": "blocking",
+            "conversation_id": conversation_id,
+            "user": user_id,
+        }
+
+        api_key = os.getenv("DIFY_CHAT_API_KEY") or self.api_key
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        }
+
+        url = os.getenv("DIFY_CHAT_API_URL") or "https://api.dify.ai/v1/chat-messages"
+
+        try:
+            response = requests.post(url, json=payload, headers=headers, timeout=self.timeout_sec)
+            if response.status_code != 200:
+                print(f"[DEBUG DIFY CHAT ERROR]: {response.text}")
+            response.raise_for_status()
+
+            data = response.json()
+            latency = int((time.perf_counter() - start_time) * 1000)
+
+            return ChatResponseDTO(
+                answer=data.get("answer", ""),
+                conversation_id=data.get("conversation_id", conversation_id),
+                message_id=data.get("message_id"),
+                latency_ms=latency,
+                success=True,
+            )
+        except Exception as exc:
+            raise AIServiceUnavailableError(f"Lỗi gọi API Dify Chat: {str(exc)}") from exc
 def get_llm_adapter(config: Optional['AIConfig'] = None) -> LLMApiAdapter:
     # Lấy provider từ .env luôn cho đồng bộ
     provider = os.getenv('AI_PROVIDER', 'mock').lower().strip()

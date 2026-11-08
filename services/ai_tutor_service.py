@@ -15,7 +15,7 @@ from typing import Any, List, Optional
 from ai.adapters import LLMApiAdapter, get_llm_adapter
 from ai.prompt_builder import PromptBuilder
 from ai.validator import AIResponseValidator
-from models.dto import ExplanationResult, GeneratedQuestionDTO
+from models.dto import ChatResponseDTO, ExplanationResult, GeneratedQuestionDTO
 from models.enums import AIInteractionType, QuestionSource, ValidationStatus
 from models.quiz_models import AIInteractionLog, Question
 from utils.exceptions import (
@@ -84,16 +84,28 @@ class AITutorService:
             )
 
         log_code = self._generate_log_code()
-        prompt = self._prompt_builder.build_explain_error_prompt(
-            question=target_question,
-            selected_wrong_option=normalized_wrong_opt,
-            node_name=node_name,
-        )
+
+        # Nếu adapter là Dify, đóng gói chuẩn 4 thuộc tính (JSON format)
+        if hasattr(self._adapter, "__class__") and self._adapter.__class__.__name__ == "DifyAdapter":
+            prompt = self._prompt_builder.build_dify_explain_prompt(
+                question=target_question,
+                selected_wrong_option=normalized_wrong_opt,
+                node_name=node_name,
+            )
+        else:
+            prompt = self._prompt_builder.build_explain_error_prompt(
+                question=target_question,
+                selected_wrong_option=normalized_wrong_opt,
+                node_name=node_name,
+            )
 
         # 2. Thử gọi LLM API
         try:
             llm_res = self._adapter.call_api_explain(prompt)
-            clean_explanation = self._validator.validate_explanation(llm_res.raw_text)
+            parsed_info = self._validator.parse_explanation_response(llm_res.raw_text)
+            clean_explanation = parsed_info["formatted_text"]
+            error_type = parsed_info["error_type"] or None
+            advice = parsed_info["advice"] or None
 
             # Ghi nhận log AI thành công
             self._record_ai_log(
@@ -105,7 +117,7 @@ class AITutorService:
                 raw_response=llm_res.raw_text,
                 validation_status=ValidationStatus.SUCCESS,
                 latency_ms=llm_res.latency_ms,
-                notes="Giải thích lỗi sai thành công từ LLM.",
+                notes=f"Giải thích lỗi sai thành công từ LLM. Loại lỗi: {error_type or 'N/A'}",
             )
 
             return ExplanationResult(
@@ -115,6 +127,8 @@ class AITutorService:
                 explanation_text=clean_explanation,
                 is_ai_generated=True,
                 log_code=log_code,
+                error_type=error_type,
+                advice=advice,
             )
 
         except (AIServiceError, Exception) as exc:
@@ -287,4 +301,55 @@ class AITutorService:
                 self._ai_log_repo.log_interaction(log_entry)
             except Exception:
                 pass
+
+    def chat_with_tutor(
+        self,
+        user_id: int,
+        message: str,
+        conversation_id: str = "",
+    ) -> ChatResponseDTO:
+        """
+        Nghiệp vụ Chat hỏi đáp 1-1 tự do với Gia sư AI.
+        Duy trì ngữ cảnh hội thoại nhiều lượt qua conversation_id.
+        """
+        clean_msg = message.strip()
+        if not clean_msg:
+            raise ValidationError("Tin nhắn hỏi đáp không được để trống.", field_name="message")
+
+        log_code = self._generate_log_code()
+
+        try:
+            chat_res = self._adapter.call_api_chat(
+                query=clean_msg,
+                conversation_id=conversation_id,
+                user_id=f"student_{user_id}",
+            )
+
+            # Ghi log tương tác AI
+            self._record_ai_log(
+                log_code=log_code,
+                user_id=user_id,
+                interaction_type=AIInteractionType.CHAT_TUTOR,
+                model_name="chatbot-tutor",
+                prompt_text=clean_msg,
+                raw_response=chat_res.answer,
+                validation_status=ValidationStatus.SUCCESS,
+                latency_ms=chat_res.latency_ms,
+                notes=f"Chat 1-1 thành công. Conv ID: {chat_res.conversation_id}",
+            )
+
+            return chat_res
+        except Exception as exc:
+            self._record_ai_log(
+                log_code=log_code,
+                user_id=user_id,
+                interaction_type=AIInteractionType.CHAT_TUTOR,
+                model_name="chatbot-tutor",
+                prompt_text=clean_msg,
+                raw_response=str(exc),
+                validation_status=ValidationStatus.API_ERROR,
+                latency_ms=0,
+                notes=f"Lỗi chat: {str(exc)}",
+            )
+            raise
 
