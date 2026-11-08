@@ -1,6 +1,6 @@
 """
 Auth View Module (PrepAI English)
-Màn hình Đăng nhập / Đăng ký tài khoản học viên chuẩn Commercial EdTech SaaS.
+Màn hình Đăng nhập / Đăng ký tài khoản học viên
 """
 
 from __future__ import annotations
