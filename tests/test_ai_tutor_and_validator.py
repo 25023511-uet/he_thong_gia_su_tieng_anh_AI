@@ -132,3 +132,20 @@ def test_ai_tutor_generate_exercises():
         assert q.source_type == QuestionSource.AI_GENERATED
         assert q.correct_option in ("A", "B", "C", "D")
         assert len(q.options) == 4
+
+
+def test_dify_json_explanation_parsing():
+    raw_dify_json = """
+    {
+        "error_type": "Thiếu -s/-es cho ngôi thứ ba số ít (Thì Hiện tại đơn)",
+        "explanation": "Đừng lo, bẫy này rất nhiều bạn mắc phải. Từ usually diễn tả thói quen...",
+        "advice": "Mẹo nhớ: He/She/It -> thêm S."
+    }
+    """
+    parsed = AIResponseValidator.parse_explanation_response(raw_dify_json)
+    assert parsed["error_type"] == "Thiếu -s/-es cho ngôi thứ ba số ít (Thì Hiện tại đơn)"
+    assert "Đừng lo" in parsed["explanation"]
+    assert "Mẹo nhớ" in parsed["advice"]
+    assert "🏷️ Phân loại lỗi sai:" in parsed["formatted_text"]
+    assert "📝 Chi tiết giải thích:" in parsed["formatted_text"]
+    assert "💡 Lời khuyên & Mẹo ghi nhớ:" in parsed["formatted_text"]

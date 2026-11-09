@@ -48,9 +48,33 @@ class LLMResponse:
 
 
 @dataclass
+class ChatResponseDTO:
+    """
+    Phản hồi từ Chatbot hỏi đáp 1-1 với Gia sư AI (Dify / LLM).
+    """
+    answer: str
+    conversation_id: str
+    latency_ms: int = 0
+    message_id: Optional[str] = None
+    success: bool = True
+    error_message: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "answer": self.answer,
+            "conversation_id": self.conversation_id,
+            "latency_ms": self.latency_ms,
+            "message_id": self.message_id,
+            "success": self.success,
+            "error_message": self.error_message,
+        }
+
+
+@dataclass
 class ExplanationResult:
     """
     Kết quả giải thích lỗi sai cá nhân hóa trả về cho học sinh (Tính năng Explain Error).
+    Hỗ trợ cả error_type và advice từ Dify Chatbot.
     """
     question_id: int
     selected_option: str
@@ -58,6 +82,8 @@ class ExplanationResult:
     explanation_text: str
     is_ai_generated: bool
     log_code: Optional[str] = None
+    error_type: Optional[str] = None
+    advice: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -67,6 +93,8 @@ class ExplanationResult:
             "explanation_text": self.explanation_text,
             "is_ai_generated": self.is_ai_generated,
             "log_code": self.log_code,
+            "error_type": self.error_type,
+            "advice": self.advice,
         }
 
 
@@ -107,11 +135,11 @@ class DiagnosticSummary:
     suggested_focus_node: Optional[str] = None
 
 
-@dataclass
+@dataclass(frozen=True)
 class GeneratedQuestionDTO:
     """
-    DTO trung gian đại diện cho một câu hỏi được bóc tách từ chuỗi JSON của LLM.
-    Dùng để kiểm chứng cấu trúc trước khi khởi tạo thực thể Question chính thức.
+    DTO câu hỏi trắc nghiệm do AI sinh ra, đã qua kiểm chứng (Validation).
+    Dùng để chuyển đổi thành Question Entity trước khi ghi vào Database.
     """
     content: str
     options: Dict[str, str]
