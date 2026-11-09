@@ -36,6 +36,7 @@ class AIInteractionType(str, Enum):
     """Phân loại tác vụ gọi tới LLM API"""
     EXPLAIN_ERROR = "EXPLAIN_ERROR"   # Yêu cầu AI giải thích nguyên nhân làm sai
     GENERATE_QUIZ = "GENERATE_QUIZ"   # Yêu cầu AI sinh câu hỏi trắc nghiệm mới
+    CHAT_TUTOR = "CHAT_TUTOR"         # Trò chuyện hỏi đáp 1-1 với Gia sư AI
 
 
 class ValidationStatus(str, Enum):
