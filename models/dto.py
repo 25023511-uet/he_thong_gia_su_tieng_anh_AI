@@ -119,3 +119,27 @@ class GeneratedQuestionDTO:
     explanation: str
     difficulty: int = 1
 
+
+@dataclass
+class ChatMessageDTO:
+    """
+    DTO đại diện cho một tin nhắn trong hội thoại chatbot (multi-turn).
+    role: "user" | "assistant"
+    """
+    role: str       # "user" hoặc "assistant"
+    content: str
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {"role": self.role, "content": self.content}
+
+
+@dataclass
+class ChatReplyResult:
+    """
+    Kết quả phản hồi từ AI Chatbot tư vấn hỗ trợ.
+    """
+    reply_text: str
+    conversation_id: Optional[str]   # Dify conversation_id để tiếp tục hội thoại
+    is_ai_generated: bool
+    log_code: Optional[str] = None
+

@@ -3,6 +3,7 @@ Prompt Builder Module
 Đóng gói các mẫu Prompt kỹ thuật (Prompt Engineering) cho các tác vụ AI:
 1. Giải thích lỗi sai (Explain Error)
 2. Tự động sinh câu hỏi trắc nghiệm (Generate Exercise)
+3. Hội thoại tư vấn hỗ trợ học tiếng Anh (Chatbot System Prompt)
 """
 
 from typing import Optional
@@ -43,7 +44,6 @@ class PromptBuilder:
         return json.dumps(inputs_dict, ensure_ascii=False)
 
     @staticmethod
-    @staticmethod
     def build_generate_quiz_prompt(
         node_id: str,
         node_name: str,
@@ -57,8 +57,55 @@ class PromptBuilder:
         inputs_dict = {
             "node_id": node_id,
             "node_name": node_name,
-            "weakness_score": str(weakness_score), # Đã thêm str()
-            "count": str(count)                    # Đã thêm str()
+            "weakness_score": str(weakness_score),  # Đã thêm str()
+            "count": str(count)                     # Đã thêm str()
         }
         
         return json.dumps(inputs_dict, ensure_ascii=False)
+
+    @staticmethod
+    def build_chat_system_prompt(
+        focus_node_name: Optional[str] = None,
+        target_node_name: Optional[str] = None,
+        weakness_score: Optional[float] = None,
+    ) -> str:
+        """
+        Xây dựng system prompt ngữ cảnh cho AI Chatbot tư vấn hỗ trợ.
+
+        Lưu ý: Với DifyAdapter, system prompt được cấu hình trực tiếp trên Dify UI
+        (trong phần "Instructions" của Chatbot app). Hàm này sinh ra một đoạn văn bản
+        ngữ cảnh học tập để gắn vào đầu tin nhắn đầu tiên của user (khi conversation_id=None),
+        giúp AI hiểu trạng thái hiện tại của học sinh.
+
+        Args:
+            focus_node_name: Tên nút kiến thức học sinh đang tập trung ôn (focus_node).
+            target_node_name: Tên nút kiến thức học sinh muốn chinh phục (target_node).
+            weakness_score: Điểm yếu hiện tại tại focus_node (thang 0.0–10.0).
+
+        Returns:
+            Chuỗi ngữ cảnh học tập để gắn kèm vào tin nhắn đầu tiên.
+            Trả về chuỗi rỗng nếu không có thông tin ngữ cảnh nào.
+        """
+        context_parts = []
+
+        if focus_node_name:
+            context_parts.append(f"Chủ đề đang ôn tập: {focus_node_name}")
+        if target_node_name:
+            context_parts.append(f"Mục tiêu học tập: {target_node_name}")
+        if weakness_score is not None:
+            level = (
+                "Yếu" if weakness_score > 6.0
+                else "Trung bình" if weakness_score > 3.5
+                else "Khá tốt"
+            )
+            context_parts.append(
+                f"Mức độ hiện tại tại chủ đề đang ôn: {weakness_score:.1f}/10 ({level})"
+            )
+
+        if not context_parts:
+            return ""
+
+        context_block = "\n".join(f"- {p}" for p in context_parts)
+        return (
+            f"[Thông tin học tập của tôi]\n{context_block}\n\n"
+        )
