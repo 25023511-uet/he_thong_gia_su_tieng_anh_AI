@@ -1,0 +1,30 @@
+from typing import List
+from repositories.base_repository import BaseRepository
+from models.quiz_models import AIInteractionLog
+
+class AILogRepository(BaseRepository):
+
+    def log_interaction(self, log: AIInteractionLog) -> int:
+        sql = """
+            INSERT INTO ai_interaction_logs (
+                log_code, user_id, interaction_type, model_name, 
+                prompt_text, raw_response, validation_status, latency_ms, notes
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+        """
+        params = (
+            log.log_code,
+            log.user_id,
+            log.interaction_type.value if hasattr(log.interaction_type, 'value') else str(log.interaction_type),
+            log.model_name,
+            log.prompt_text,
+            log.raw_response,
+            log.validation_status.value if hasattr(log.validation_status, 'value') else str(log.validation_status),
+            log.latency_ms,
+            log.notes
+        )
+        return self.execute_write(sql, params)
+
+    def get_logs_by_user(self, user_id: int, limit: int = 50) -> List[dict]:
+        sql = "SELECT * FROM ai_interaction_logs WHERE user_id = %s ORDER BY created_at DESC LIMIT %s"
+        return self.execute_query(sql, (user_id, limit))
