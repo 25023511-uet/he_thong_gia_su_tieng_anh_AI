@@ -66,3 +66,15 @@ logs/
 **/.impeccable/review/
 **/.impeccable/questions/
 # impeccable-ignore-end
+# Cấu hình Antigravity và Spec Kit
+.agy/
+.spec/
+specs/
+# Cấu hình Antigravity và Spec Kit
+.agy/
+.spec/
+specs/
+.github/
+.specify/
+
+

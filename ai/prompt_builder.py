@@ -16,45 +16,8 @@ from models.quiz_models import Question
 class PromptBuilder:
     """
     Xây dựng các câu nhắc (Prompts) chuẩn hóa, có cấu trúc chặt chẽ
-    để tương tác hiệu quả với các Mô hình Ngôn ngữ Lớn (LLM).
+    để tương tác hiệu quả với các Mô hình Ngôn ngữ Lớn (LLM) và Dify.
     """
-
-    @staticmethod
-    def build_explain_error_prompt(
-        question: Question,
-        selected_wrong_option: str,
-        node_name: str = "",
-    ) -> str:
-        """
-        Tạo prompt yêu cầu Gia sư AI phân tích nguyên nhân học sinh chọn đáp án sai (dạng văn bản cho Gemini/OpenAI).
-        """
-        wrong_opt = selected_wrong_option.strip().upper()
-        correct_opt = question.correct_option.strip().upper()
-        wrong_text = question.options.get(wrong_opt, "")
-        correct_text = question.options.get(correct_opt, "")
-        topic_info = f" (Chủ đề ngữ pháp: {node_name})" if node_name else ""
-
-        prompt = f"""Bạn là một Gia sư Tiếng Anh AI thông minh, tận tâm và giàu kinh nghiệm sư phạm.
-Một học sinh vừa làm bài trắc nghiệm tiếng Anh{topic_info} và chọn đáp án SAI. Hãy phân tích lỗi sai và hướng dẫn học sinh bằng tiếng Việt dễ hiểu.
-
-### THÔNG TIN CÂU HỎI:
-- **Câu hỏi**: {question.content}
-- **Các lựa chọn**:
-  A. {question.options.get('A', '')}
-  B. {question.options.get('B', '')}
-  C. {question.options.get('C', '')}
-  D. {question.options.get('D', '')}
-- **Đáp án đúng của đề bài**: {correct_opt} ({correct_text})
-- **Phương án học sinh đã chọn (SAI)**: {wrong_opt} ({wrong_text})
-
-### YÊU CẦU PHẢN HỒI (Trình bày bằng Markdown rõ ràng, súc tích):
-1. **Tại sao bạn chọn sai**: Phân tích ngắn gọn vì sao phương án [{wrong_opt}] chưa đúng về mặt ngữ pháp, cấu trúc câu hoặc ngữ cảnh.
-2. **Tại sao đáp án đúng là [{correct_opt}]**: Giải thích cấu trúc hoặc quy tắc ngữ pháp làm cho [{correct_opt}] là đáp án chính xác.
-3. **Mẹo ghi nhớ / Công thức cốt lõi**: Nêu 1 công thức ngắn gọn hoặc mẹo nhận biết dấu hiệu để học sinh không lặp lại lỗi này khi gặp câu tương tự.
-
-Hãy phản hồi trực tiếp, thân thiện, mang tính khích lệ và không thêm các câu chào hỏi rườm rà.
-"""
-        return prompt.strip()
 
     @staticmethod
     def build_explain_error_inputs(
@@ -65,8 +28,8 @@ Hãy phản hồi trực tiếp, thân thiện, mang tính khích lệ và khôn
         """
         Bóc tách chính xác 4 thuộc tính cốt lõi phục vụ Dify Workflow / Chatbot Inputs:
         1. question_content: Nội dung câu hỏi
-        2. wrong_answer: Phương án học sinh chọn sai (kèm nội dung text)
-        3. correct_answer: Phương án đúng của câu hỏi (kèm nội dung text)
+        2. wrong_answer: Phương án học sinh chọn sai kèm nội dung (VD: '[A] go')
+        3. correct_answer: Phương án đúng của câu hỏi kèm nội dung (VD: '[B] goes')
         4. node_name: Chủ điểm ngữ pháp
         """
         wrong_opt = selected_wrong_option.strip().upper()
@@ -76,10 +39,28 @@ Hãy phản hồi trực tiếp, thân thiện, mang tính khích lệ và khôn
 
         return {
             "question_content": question.content,
-            "wrong_answer": f"{wrong_opt}. {wrong_text}".strip() if wrong_text else wrong_opt,
-            "correct_answer": f"{correct_opt}. {correct_text}".strip() if correct_text else correct_opt,
+            "wrong_answer": f"[{wrong_opt}] {wrong_text}".strip() if wrong_text else f"[{wrong_opt}]",
+            "correct_answer": f"[{correct_opt}] {correct_text}".strip() if correct_text else f"[{correct_opt}]",
             "node_name": node_name or "Ngữ pháp tiếng Anh",
         }
+
+    @staticmethod
+    def build_explain_error_prompt(
+        question: Question,
+        selected_wrong_option: str,
+        node_name: str = "",
+    ) -> str:
+        """
+        Gom các biến đầu vào thành chuỗi JSON cho DifyAdapter hoặc Prompt string.
+        Các key bắt buộc phải khớp CHÍNH XÁC với tên Variables đã khai báo trên Dify.
+        Đồng thời thỏa mãn các điều kiện kiểm thử của hệ thống.
+        """
+        inputs_dict = PromptBuilder.build_explain_error_inputs(
+            question=question,
+            selected_wrong_option=selected_wrong_option,
+            node_name=node_name,
+        )
+        return json.dumps(inputs_dict, ensure_ascii=False)
 
     @staticmethod
     def build_dify_explain_prompt(
@@ -90,12 +71,11 @@ Hãy phản hồi trực tiếp, thân thiện, mang tính khích lệ và khôn
         """
         Đóng gói 4 thuộc tính bóc tách thành chuỗi JSON phục vụ DifyAdapter.
         """
-        inputs_dict = PromptBuilder.build_explain_error_inputs(
+        return PromptBuilder.build_explain_error_prompt(
             question=question,
             selected_wrong_option=selected_wrong_option,
             node_name=node_name,
         )
-        return json.dumps(inputs_dict, ensure_ascii=False)
 
     @staticmethod
     def build_generate_quiz_prompt(
