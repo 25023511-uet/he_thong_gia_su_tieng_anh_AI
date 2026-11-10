@@ -67,6 +67,12 @@ class SessionStateManager:
         if "ai_explanations_cache" not in st.session_state:
             st.session_state["ai_explanations_cache"] = {}
 
+        if "chatbot_messages" not in st.session_state:
+            st.session_state["chatbot_messages"] = []
+
+        if "chatbot_conversation_id" not in st.session_state:
+            st.session_state["chatbot_conversation_id"] = ""
+
     @classmethod
     def get_container(cls) -> AppContainer:
         """Lấy instance AppContainer từ session state"""
@@ -482,6 +488,51 @@ class SessionStateManager:
             color: #F8FAFC !important;
             font-weight: 600;
             margin-top: 4px;
+        }
+        /* FLOATING CHATBOT BUTTON & CHAT BUBBLES (DESIGN.md) */
+        div[data-testid="stPopover"] {
+            position: fixed !important;
+            bottom: 24px !important;
+            right: 28px !important;
+            z-index: 999999 !important;
+        }
+        div[data-testid="stPopover"] > button {
+            background: #2563EB !important;
+            color: #FFFFFF !important;
+            border: none !important;
+            border-radius: 9999px !important;
+            padding: 12px 20px !important;
+            font-size: 0.95rem !important;
+            font-weight: 700 !important;
+            box-shadow: 0 8px 24px rgba(37, 99, 235, 0.35) !important;
+            transition: all 0.2s ease !important;
+        }
+        div[data-testid="stPopover"] > button:hover {
+            background: #1D4ED8 !important;
+            transform: scale(1.05) !important;
+            box-shadow: 0 12px 28px rgba(37, 99, 235, 0.45) !important;
+        }
+        .chat-bubble-user {
+            background: #2563EB;
+            color: white;
+            padding: 10px 14px;
+            border-radius: 14px 14px 2px 14px;
+            margin: 6px 0;
+            font-size: 0.88rem;
+            max-width: 85%;
+            margin-left: auto;
+        }
+        .chat-bubble-ai {
+            background: #F1F5F9;
+            color: #0F172A;
+            border: 1px solid #E2E8F0;
+            padding: 10px 14px;
+            border-radius: 14px 14px 14px 2px;
+            margin: 6px 0;
+            font-size: 0.88rem;
+            max-width: 90%;
+            margin-right: auto;
+            line-height: 1.5;
         }
         </style>
         """

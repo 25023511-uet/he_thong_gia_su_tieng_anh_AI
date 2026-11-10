@@ -17,7 +17,7 @@ from controllers.dashboard_controller import DashboardController
 from controllers.navigation_controller import NavigationController
 from controllers.quiz_controller import QuizController
 from controllers.tutor_controller import TutorController
-from models.dto import DashboardViewModel, ExplanationResult, QuizGradingResult, ServiceResponse
+from models.dto import DashboardViewModel, ChatResponseDTO, ExplanationResult, QuizGradingResult, ServiceResponse
 from models.enums import QuizType
 from models.quiz_models import Question, QuizSession
 from models.user import User
@@ -167,3 +167,27 @@ def test_tutor_controller_flow():
     )
     assert res_invalid.success is False
     assert res_invalid.error_code in ("VALIDATION_ERROR", "VALIDATION_ERR")
+
+
+def test_tutor_controller_chat_flow():
+    tutor_ctrl = TutorController()
+
+    # 1. Chat câu hỏi thông thường
+    res = tutor_ctrl.chat_with_tutor(
+        user_id=1,
+        message="Khi nào dùng thì hiện tại đơn?",
+        conversation_id="test_conv_1",
+    )
+    assert res.success is True
+    assert res.data is not None
+    chat_dto: ChatResponseDTO = res.data
+    assert chat_dto.answer != ""
+    assert chat_dto.conversation_id == "test_conv_1"
+
+    # 2. Chat với message rỗng -> fail
+    res_empty = tutor_ctrl.chat_with_tutor(
+        user_id=1,
+        message="   ",
+    )
+    assert res_empty.success is False
+    assert res_empty.error_code in ("VALIDATION_ERR", "VALIDATION_ERROR")

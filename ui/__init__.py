@@ -1,9 +1,10 @@
 """
 UI Package (Presentation Layer)
-Chứa các thành phần giao diện Streamlit: SessionStateManager, AuthView, DashboardView, QuizView, GraphVisualizer.
+Chứa các thành phần giao diện Streamlit: SessionStateManager, AuthView, DashboardView, QuizView, GraphVisualizer, FloatingChatbotWidget.
 """
 
 from ui.auth_view import AuthView
+from ui.chatbot_widget import FloatingChatbotWidget
 from ui.dashboard_view import DashboardView
 from ui.graph_visualizer import GraphVisualizer
 from ui.quiz_view import QuizView
@@ -15,4 +16,5 @@ __all__ = [
     "DashboardView",
     "QuizView",
     "GraphVisualizer",
+    "FloatingChatbotWidget",
 ]
