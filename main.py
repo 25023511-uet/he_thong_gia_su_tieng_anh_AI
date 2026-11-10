@@ -19,6 +19,7 @@ import streamlit as st
 from ui.auth_view import AuthView
 from ui.chatbot_widget import FloatingChatbotWidget
 from ui.dashboard_view import DashboardView
+from ui.chat_view import ChatTutorView
 from ui.quiz_view import QuizView
 from ui.state_manager import SessionStateManager
 
@@ -104,6 +105,7 @@ def main() -> None:
         nav_options = [
             ("DASHBOARD", "🏠 Tổng quan & Lộ trình"),
             ("QUIZ", "✍️ Phòng Luyện tập"),
+            ("CHAT", "💬 Nhắn tin với Gia sư AI"),
         ]
 
         st.markdown(
@@ -139,6 +141,9 @@ def main() -> None:
             tutor_controller=container.tutor_controller,
         )
         quiz_view.render(user_id=user_id)
+    elif active_page == "CHAT":
+        chat_view = ChatTutorView(tutor_controller=container.tutor_controller)
+        chat_view.render(user_id=user_id, user_full_name=current_user.full_name)
     else:
         dashboard_view = DashboardView(
             dashboard_controller=container.dashboard_controller,
@@ -146,9 +151,10 @@ def main() -> None:
         )
         dashboard_view.render(user_id=user_id)
 
-    # 6. Hiển thị Cửa sổ AI Chatbot Hỏi đáp nổi toàn cục trên mọi màn hình (REQ-14 / INT-08)
-    chatbot_widget = FloatingChatbotWidget(tutor_controller=container.tutor_controller)
-    chatbot_widget.render(user_id=user_id, user_full_name=current_user.full_name)
+    # 6. Hiển thị Cửa sổ AI Chatbot Hỏi đáp nổi toàn cục trên các màn hình khác (ẩn khi đang ở trang CHAT)
+    if active_page != "CHAT":
+        chatbot_widget = FloatingChatbotWidget(tutor_controller=container.tutor_controller)
+        chatbot_widget.render(user_id=user_id, user_full_name=current_user.full_name)
 
 
 if __name__ == "__main__":

@@ -56,6 +56,10 @@ class FloatingChatbotWidget:
                 unsafe_allow_html=True,
             )
 
+            if st.button("↗️ Mở rộng sang màn hình Nhắn tin 1-1", key="btn_expand_to_chat_page", use_container_width=True):
+                st.session_state["active_page"] = "CHAT"
+                st.rerun()
+
             # Khung hiển thị lịch sử hội thoại cuộn
             chat_container = st.container(height=310)
             with chat_container:
