@@ -16,7 +16,7 @@ from models.quiz_models import Question
 class PromptBuilder:
     """
     Xây dựng các câu nhắc (Prompts) chuẩn hóa, có cấu trúc chặt chẽ
-    để tương tác hiệu quả với các Mô hình Ngôn ngữ Lớn (LLM).
+    để tương tác hiệu quả với các Mô hình Ngôn ngữ Lớn (LLM) và Dify.
     """
 
     @staticmethod
@@ -65,8 +65,8 @@ Hãy phản hồi trực tiếp, thân thiện, mang tính khích lệ và khôn
         """
         Bóc tách chính xác 4 thuộc tính cốt lõi phục vụ Dify Workflow / Chatbot Inputs:
         1. question_content: Nội dung câu hỏi
-        2. wrong_answer: Phương án học sinh chọn sai (kèm nội dung text)
-        3. correct_answer: Phương án đúng của câu hỏi (kèm nội dung text)
+        2. wrong_answer: Phương án học sinh chọn sai kèm nội dung (VD: '[A] go')
+        3. correct_answer: Phương án đúng của câu hỏi kèm nội dung (VD: '[B] goes')
         4. node_name: Chủ điểm ngữ pháp
         """
         wrong_opt = selected_wrong_option.strip().upper()
@@ -76,8 +76,8 @@ Hãy phản hồi trực tiếp, thân thiện, mang tính khích lệ và khôn
 
         return {
             "question_content": question.content,
-            "wrong_answer": f"{wrong_opt}. {wrong_text}".strip() if wrong_text else wrong_opt,
-            "correct_answer": f"{correct_opt}. {correct_text}".strip() if correct_text else correct_opt,
+            "wrong_answer": f"[{wrong_opt}] {wrong_text}".strip() if wrong_text else f"[{wrong_opt}]",
+            "correct_answer": f"[{correct_opt}] {correct_text}".strip() if correct_text else f"[{correct_opt}]",
             "node_name": node_name or "Ngữ pháp tiếng Anh",
         }
 

@@ -375,14 +375,10 @@ class OpenAIAdapter(LLMApiAdapter):
 
 class DifyAdapter(LLMApiAdapter):
     def __init__(self, config: Optional['AIConfig'] = None):
-        # Không cần đụng đến AIConfig nữa, lấy thẳng từ môi trường (file .env)
+        # Thiết lập Base URL gốc và thời gian chờ
+        self.base_url = os.getenv('DIFY_API_URL', 'https://api.dify.ai/v1').rstrip('/')
         self.api_key = os.getenv('DIFY_API_KEY', '')
-        
-        # Nếu vẫn muốn dùng timeout từ settings cũ thì giữ, không thì hardcode 20s
-        self.timeout_sec = 20 
-        
-        if not self.api_key:
-            raise AIServiceUnavailableError("Chưa cấu hình DIFY_API_KEY trong file .env.")
+        self.timeout_sec = 30
 
     def call_api_explain(self, prompt: str) -> LLMResponse:
         start_time = time.perf_counter()
@@ -390,24 +386,32 @@ class DifyAdapter(LLMApiAdapter):
         if requests is None:
             raise AIServiceUnavailableError("Thư viện 'requests' chưa được cài đặt. Hãy chạy: pip install requests")
 
+        # 1. Bóc tách chuỗi JSON prompt từ PromptBuilder
         try:
             inputs = json.loads(prompt)
         except json.JSONDecodeError:
             inputs = {"query": prompt}
 
+        # 2. Lấy API Key ĐỘC LẬP của app Error Explainer (hỗ trợ cả DIFY_EXPLAIN_ERROR_API_KEY, DIFY_EXPLAIN_API_KEY và DIFY_API_KEY)
+        api_key = os.getenv("DIFY_EXPLAIN_ERROR_API_KEY") or os.getenv("DIFY_EXPLAIN_API_KEY") or self.api_key
+        if not api_key:
+            raise AIServiceUnavailableError("Chưa cấu hình DIFY_EXPLAIN_ERROR_API_KEY hoặc DIFY_API_KEY trong file .env.")
+
         headers = {
-            "Authorization": f"Bearer {self.api_key}",
+            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         }
 
+        # 3. Payload chuẩn của Dify Text Generator (inputs chứa 4 biến của ta)
         payload = {
             "inputs": inputs,
             "response_mode": "blocking",
             "user": "system_user",
         }
 
+        # 4. Gửi Request và xử lý kết quả
         try:
-            url = os.getenv("DIFY_EXPLAIN_API_URL") or os.getenv("DIFY_API_URL") or "https://api.dify.ai/v1/completion-messages"
+            url = os.getenv("DIFY_EXPLAIN_API_URL") or f"{self.base_url}/completion-messages"
             response = requests.post(url, json=payload, headers=headers, timeout=self.timeout_sec)
             if response.status_code != 200:
                 print(f"[DEBUG DIFY EXPLAIN ERROR]: {response.text}")
@@ -423,37 +427,45 @@ class DifyAdapter(LLMApiAdapter):
                 success=True,
             )
         except Exception as exc:
-            raise AIServiceUnavailableError(f"Lỗi gọi API Dify Explain: {str(exc)}") from exc
+            raise AIServiceUnavailableError(f"Lỗi gọi API Dify Error Explainer: {str(exc)}") from exc
 
     def call_api_generate_quiz(self, prompt: str) -> LLMResponse:
         start_time = time.perf_counter()
-        
+
+        if requests is None:
+            raise AIServiceUnavailableError("Thư viện 'requests' chưa được cài đặt. Hãy chạy: pip install requests")
+
         try:
             inputs = json.loads(prompt)
         except json.JSONDecodeError:
             raise AIServiceError("Prompt truyền vào không phải là JSON hợp lệ.")
 
+        # Lấy API Key ĐỘC LẬP của app GenTest (hỗ trợ cả DIFY_GEN_TEST_API_KEY và DIFY_API_KEY)
+        api_key = os.getenv("DIFY_GEN_TEST_API_KEY") or self.api_key
+        if not api_key:
+            raise AIServiceUnavailableError("Chưa cấu hình DIFY_GEN_TEST_API_KEY hoặc DIFY_API_KEY trong file .env.")
+
         headers = {
-            "Authorization": f"Bearer {self.api_key}",
-            "Content-Type": "application/json"
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
         }
-        
+
         payload = {
             "inputs": inputs,
             "response_mode": "blocking",
-            "user": "system_user"
+            "user": "system_user",
         }
 
         try:
-            url = "https://api.dify.ai/v1/completion-messages" 
+            url = os.getenv("DIFY_QUIZ_API_URL") or f"{self.base_url}/completion-messages"
             response = requests.post(url, json=payload, headers=headers, timeout=self.timeout_sec)
             if response.status_code != 200:
-                print(f"[DEBUG DIFY ERROR]: {response.text}")
+                print(f"[DEBUG DIFY QUIZ ERROR]: {response.text}")
             response.raise_for_status()
-            
+
             raw_text = response.json().get("answer", "")
             latency = int((time.perf_counter() - start_time) * 1000)
-            
+
             return LLMResponse(
                 raw_text=raw_text,
                 model_name="dify-quiz-generator",
@@ -461,7 +473,7 @@ class DifyAdapter(LLMApiAdapter):
                 success=True,
             )
         except Exception as exc:
-            raise AIServiceUnavailableError(f"Lỗi gọi API Dify: {str(exc)}") from exc
+            raise AIServiceUnavailableError(f"Lỗi gọi API Dify Quiz Generator: {str(exc)}") from exc
 
     def call_api_chat(self, query: str, conversation_id: str = "", user_id: str = "student_01") -> ChatResponseDTO:
         """
@@ -482,12 +494,15 @@ class DifyAdapter(LLMApiAdapter):
         }
 
         api_key = os.getenv("DIFY_CHAT_API_KEY") or self.api_key
+        if not api_key:
+            raise AIServiceUnavailableError("Chưa cấu hình DIFY_CHAT_API_KEY hoặc DIFY_API_KEY trong file .env.")
+
         headers = {
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         }
 
-        url = os.getenv("DIFY_CHAT_API_URL") or "https://api.dify.ai/v1/chat-messages"
+        url = os.getenv("DIFY_CHAT_API_URL") or f"{self.base_url}/chat-messages"
 
         try:
             response = requests.post(url, json=payload, headers=headers, timeout=self.timeout_sec)
@@ -507,9 +522,11 @@ class DifyAdapter(LLMApiAdapter):
             )
         except Exception as exc:
             raise AIServiceUnavailableError(f"Lỗi gọi API Dify Chat: {str(exc)}") from exc
+
+
 def get_llm_adapter(config: Optional['AIConfig'] = None) -> LLMApiAdapter:
-    # Lấy provider từ .env luôn cho đồng bộ
-    provider = os.getenv('AI_PROVIDER', 'mock').lower().strip()
+    # Lấy provider từ .env luôn cho đồng bộ (kiểm tra cả AI_PROVIDER và LLM_PROVIDER)
+    provider = (os.getenv('AI_PROVIDER') or os.getenv('LLM_PROVIDER') or 'mock').lower().strip()
 
     if provider == "mock":
         return MockLLMAdapter()
