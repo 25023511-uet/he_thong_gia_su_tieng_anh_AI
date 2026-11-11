@@ -17,7 +17,9 @@ if str(_current_dir) not in sys.path:
 import streamlit as st
 
 from ui.auth_view import AuthView
+from ui.chatbot_widget import FloatingChatbotWidget
 from ui.dashboard_view import DashboardView
+from ui.chat_view import ChatTutorView
 from ui.quiz_view import QuizView
 from ui.state_manager import SessionStateManager
 
@@ -73,16 +75,16 @@ def main() -> None:
             unsafe_allow_html=True,
         )
 
-        # C. Current Goal Mini-Card
+        # C. Current Goal Mini-Card (Đồng bộ 8 Chuyên đề chuẩn hóa theo Knowledge Graph DAG)
         target_id = st.session_state.get("selected_target_node_id", "N8")
         target_name_map = {
-            "N1": "N1 • Động từ To Be",
-            "N2": "N2 • Danh từ số ít / nhiều",
-            "N3": "N3 • Thì Hiện tại đơn",
-            "N4": "N4 • Hòa hợp Chủ ngữ & Động từ",
-            "N5": "N5 • Thì Quá khứ đơn",
-            "N6": "N6 • Thì Hiện tại hoàn thành",
-            "N7": "N7 • Động từ khuyết thiếu",
+            "N1": "N1 • Động từ To Be (am/is/are)",
+            "N2": "N2 • Trợ động từ (Do/Does/Did)",
+            "N3": "N3 • Động từ Bất quy tắc & V3",
+            "N4": "N4 • Thì Hiện tại đơn",
+            "N5": "N5 • Thì Hiện tại tiếp diễn",
+            "N6": "N6 • Thì Quá khứ đơn",
+            "N7": "N7 • Thì Hiện tại hoàn thành",
             "N8": "N8 • Câu bị động cơ bản",
         }
         target_display = target_name_map.get(target_id, f"{target_id} • Chuyên đề mục tiêu")
@@ -103,6 +105,7 @@ def main() -> None:
         nav_options = [
             ("DASHBOARD", "🏠 Tổng quan & Lộ trình"),
             ("QUIZ", "✍️ Phòng Luyện tập"),
+            ("CHAT", "💬 Nhắn tin với Gia sư AI"),
         ]
 
         st.markdown(
@@ -138,12 +141,20 @@ def main() -> None:
             tutor_controller=container.tutor_controller,
         )
         quiz_view.render(user_id=user_id)
+    elif active_page == "CHAT":
+        chat_view = ChatTutorView(tutor_controller=container.tutor_controller)
+        chat_view.render(user_id=user_id, user_full_name=current_user.full_name)
     else:
         dashboard_view = DashboardView(
             dashboard_controller=container.dashboard_controller,
             navigation_controller=container.navigation_controller,
         )
         dashboard_view.render(user_id=user_id)
+
+    # 6. Hiển thị Cửa sổ AI Chatbot Hỏi đáp nổi toàn cục trên các màn hình khác (ẩn khi đang ở trang CHAT)
+    if active_page != "CHAT":
+        chatbot_widget = FloatingChatbotWidget(tutor_controller=container.tutor_controller)
+        chatbot_widget.render(user_id=user_id, user_full_name=current_user.full_name)
 
 
 if __name__ == "__main__":

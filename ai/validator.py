@@ -167,14 +167,63 @@ class AIResponseValidator:
         return valid_questions
 
     @classmethod
-    def validate_explanation(cls, raw_response: str) -> str:
+    def parse_explanation_response(cls, raw_response: str) -> Dict[str, str]:
         """
-        Làm sạch và kiểm tra tính hợp lệ của văn bản giải thích lỗi sai.
+        Bóc tách phản hồi giải thích lỗi sai từ AI (hỗ trợ cả JSON của Dify và Text Markdown).
+        Trả về dictionary gồm:
+        - 'error_type': Loại lỗi ngữ pháp (ví dụ: 'Thiếu -s/-es cho ngôi thứ ba số ít')
+        - 'explanation': Nội dung phân tích lỗi sai
+        - 'advice': Lời khuyên & mẹo ghi nhớ
+        - 'formatted_text': Văn bản Markdown hoàn chỉnh để hiển thị trên giao diện
         """
         if not raw_response or not raw_response.strip():
             raise AIResponseFormatError(
                 message="Nội dung giải thích từ AI rỗng.",
                 raw_response=raw_response,
             )
-        return raw_response.strip()
+
+        cleaned = cls.clean_markdown_json(raw_response.strip())
+
+        # Thử parse JSON từ Dify (chứa error_type, explanation, advice)
+        try:
+            data = json.loads(cleaned)
+            if isinstance(data, dict):
+                error_type = str(data.get("error_type", "")).strip()
+                explanation = str(data.get("explanation", "")).strip()
+                advice = str(data.get("advice", "")).strip()
+
+                parts = []
+                if error_type:
+                    parts.append(f"**🏷️ Phân loại lỗi sai:** {error_type}")
+                if explanation:
+                    parts.append(f"**📝 Chi tiết giải thích:**\n{explanation}")
+                if advice:
+                    parts.append(f"**💡 Lời khuyên & Mẹo ghi nhớ:**\n{advice}")
+
+                formatted = "\n\n".join(parts) if parts else explanation or raw_response.strip()
+                return {
+                    "error_type": error_type,
+                    "explanation": explanation,
+                    "advice": advice,
+                    "formatted_text": formatted,
+                }
+        except Exception:
+            pass
+
+        # Fallback nếu phản hồi là text thường (Gemini / OpenAI / Mock)
+        return {
+            "error_type": "",
+            "explanation": raw_response.strip(),
+            "advice": "",
+            "formatted_text": raw_response.strip(),
+        }
+
+    @classmethod
+    def validate_explanation(cls, raw_response: str) -> str:
+        """
+        Làm sạch và kiểm tra tính hợp lệ của văn bản giải thích lỗi sai.
+        Tự động nhận diện JSON của Dify để format thành văn bản Markdown chuẩn cho UI.
+        """
+        parsed = cls.parse_explanation_response(raw_response)
+        return parsed["formatted_text"]
 

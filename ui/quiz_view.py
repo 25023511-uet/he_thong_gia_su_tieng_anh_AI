@@ -33,10 +33,26 @@ class QuizView:
         """Render giao diện làm bài tập hoặc xem kết quả chi tiết"""
         active_session: Optional[QuizSession] = st.session_state.get("active_quiz_session")
 
-        # Nếu chưa có phiên làm bài, tạo một phiên mẫu / lấy từ controller
+        # Nếu chưa có phiên làm bài, tạo từ QuizController hoặc phiên mẫu
         if not active_session:
-            active_session = self._initialize_sample_quiz_session(user_id)
-            st.session_state["active_quiz_session"] = active_session
+            current_topic = st.session_state.get("current_quiz_topic")
+            if current_topic and self.quiz_controller and hasattr(self.quiz_controller, "start_remedial_quiz"):
+                try:
+                    res = self.quiz_controller.start_remedial_quiz(
+                        user_id=user_id,
+                        node_id=current_topic,
+                        count=5,
+                        use_ai_generation=True,
+                    )
+                    if res.success and res.data:
+                        active_session = res.data
+                        st.session_state["active_quiz_session"] = active_session
+                except Exception:
+                    pass
+
+            if not active_session:
+                active_session = self._initialize_sample_quiz_session(user_id)
+                st.session_state["active_quiz_session"] = active_session
 
         questions = active_session.questions if hasattr(active_session, "questions") else []
         is_submitted = st.session_state.get("quiz_submitted", False)
@@ -146,6 +162,8 @@ class QuizView:
                                     question_id=q.question_id or idx,
                                     wrong_option=user_ans or "A",
                                     session_id=active_session.session_id or 1,
+                                    question=q,
+                                    node_name=q.node_id,
                                 )
 
                         # Render khung giải thích nếu đã có trong cache
@@ -237,8 +255,16 @@ class QuizView:
         st.session_state["last_grading_result"] = grading_result
         st.rerun()
 
-    def on_click_explain_error(self, user_id: int, question_id: int, wrong_option: str, session_id: int) -> None:
-        """Xử lý sự kiện yêu cầu AI giải thích nguyên nhân làm sai"""
+    def on_click_explain_error(
+        self,
+        user_id: int,
+        question_id: int,
+        wrong_option: str,
+        session_id: int,
+        question: Optional[Question] = None,
+        node_name: str = "",
+    ) -> None:
+        """Xử lý sự kiện yêu cầu AI giải thích nguyên nhân làm sai (INT-06)"""
         if self.tutor_controller and hasattr(self.tutor_controller, "get_error_explanation"):
             try:
                 res = self.tutor_controller.get_error_explanation(
@@ -246,6 +272,8 @@ class QuizView:
                     question_id=question_id,
                     wrong_option=wrong_option,
                     session_id=session_id,
+                    question=question,
+                    node_name=node_name,
                 )
                 if res.success and res.data:
                     cache = st.session_state.get("ai_explanations_cache", {})
@@ -260,16 +288,16 @@ class QuizView:
         sample_explanation = ExplanationResult(
             question_id=question_id,
             selected_option=wrong_option,
-            correct_option="B",
+            correct_option=question.correct_option if question else "B",
             explanation_text="""
 **1. Vì sao lựa chọn của bạn chưa chính xác:**
-Phương án bạn chọn chia động từ ở dạng nguyên thể không có *-s/-es*, trong khi chủ ngữ trong câu là ngôi thứ ba số ít (*He/She/It*).
+Phương án bạn chọn chưa phù hợp với chủ ngữ hoặc thì của câu trong ngữ cảnh này.
 
 **2. Quy tắc ngữ pháp cần nhớ:**
-Trong thì Hiện tại đơn, với chủ ngữ số ít, động từ thường phải thêm đuôi *-s* hoặc *-es* (ví dụ: *He walks*, *She watches*).
+Hãy chú ý xác định chủ ngữ (số ít hay số nhiều) và dấu hiệu nhận biết thời gian trong câu trước khi chọn trợ động từ hoặc dạng phân từ thích hợp.
 
 **3. Mẹo áp dụng nhanh:**
-Hãy nhìn ngay vào chủ ngữ phía trước: nếu không có *-s* ở danh từ chủ ngữ (chủ ngữ số ít), động từ theo sau thường phải có *-s*.
+Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi đưa ra đáp án cuối cùng.
             """.strip(),
             is_ai_generated=True,
         )
@@ -304,41 +332,41 @@ Hãy nhìn ngay vào chủ ngữ phía trước: nếu không có *-s* ở danh 
 
     @staticmethod
     def _initialize_sample_quiz_session(user_id: int) -> QuizSession:
-        """Tạo phiên câu hỏi mẫu chuẩn kiến trúc phục vụ luyện tập"""
+        """Tạo phiên câu hỏi mẫu chuẩn kiến trúc phục vụ luyện tập (Chuẩn nút N2 - Trợ động từ)"""
         q1 = Question(
             question_id=1,
             node_id="N2",
-            content="She has two _____ in her pencil case.",
-            options={"A": "pensil", "B": "pencils", "C": "penciles", "D": "pencil"},
+            content="She _____ not like spicy food at all.",
+            options={"A": "do", "B": "does", "C": "did", "D": "is"},
             correct_option="B",
             difficulty=1,
             source_type=QuestionSource.BANK_STATIC,
-            static_explanation="Sau từ chỉ số lượng 'two' cần danh từ số nhiều thêm -s: pencils.",
+            static_explanation="Ở thì Hiện tại đơn, chủ ngữ ngôi thứ ba số ít 'She' đi kèm trợ động từ phủ định 'does not'.",
         )
         q2 = Question(
             question_id=2,
             node_id="N2",
-            content="Look at those _____ playing in the garden.",
-            options={"A": "childs", "B": "child", "C": "children", "D": "childrens"},
+            content="_____ you finish your English homework yesterday evening?",
+            options={"A": "Do", "B": "Does", "C": "Did", "D": "Are"},
             correct_option="C",
-            difficulty=2,
+            difficulty=1,
             source_type=QuestionSource.BANK_STATIC,
-            static_explanation="Danh từ bất quy tắc của 'child' khi chuyển sang số nhiều là 'children'.",
+            static_explanation="Dấu hiệu thời gian 'yesterday evening' (quá khứ) trong câu hỏi dùng trợ động từ 'Did'.",
         )
         q3 = Question(
             question_id=3,
             node_id="N2",
-            content="There are three _____ on the table.",
-            options={"A": "boxs", "B": "boxes", "C": "box", "D": "boxies"},
+            content="Where _____ your parents usually go on summer vacation?",
+            options={"A": "does", "B": "do", "C": "is", "D": "are"},
             correct_option="B",
-            difficulty=1,
+            difficulty=2,
             source_type=QuestionSource.BANK_STATIC,
-            static_explanation="Danh từ tận cùng bằng -x khi sang số nhiều ta thêm -es: boxes.",
+            static_explanation="Chủ ngữ số nhiều 'your parents' trong câu hỏi hiện tại đơn đi kèm trợ động từ 'do'.",
         )
 
         session = QuizSession(
             user_id=user_id,
-            quiz_type=QuizType.REMEDIAL,
+            quiz_type=QuizType.REMEDIAL_AI,
             target_node_id="N2",
             session_id=201,
             status=SessionStatus.IN_PROGRESS,

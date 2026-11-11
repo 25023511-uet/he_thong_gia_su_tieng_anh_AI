@@ -37,6 +37,13 @@ class AppContainer:
 
 
 def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
+    # Dong bo AI_PROVIDER va LLM_PROVIDER tranh bat dong bo giua cac module
+    import os
+    if "AI_PROVIDER" not in os.environ and "LLM_PROVIDER" in os.environ:
+        os.environ["AI_PROVIDER"] = os.environ["LLM_PROVIDER"]
+    elif "LLM_PROVIDER" not in os.environ and "AI_PROVIDER" in os.environ:
+        os.environ["LLM_PROVIDER"] = os.environ["AI_PROVIDER"]
+
     """
     Khởi tạo và kết nối các thành phần của hệ thống:
     1. Nạp cấu hình ứng dụng từ môi trường (.env).

@@ -36,7 +36,7 @@ def run_test():
     )
 
     # 2. Đóng gói JSON Payload
-    prompt = PromptBuilder.build_explain_error_prompt(
+    prompt = PromptBuilder.build_dify_explain_prompt(
         question=mock_question,
         selected_wrong_option="A",
         node_name="Thì Hiện tại đơn"

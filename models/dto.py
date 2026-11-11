@@ -48,9 +48,33 @@ class LLMResponse:
 
 
 @dataclass
+class ChatResponseDTO:
+    """
+    Phản hồi từ Chatbot hỏi đáp 1-1 với Gia sư AI (Dify / LLM).
+    """
+    answer: str
+    conversation_id: str
+    latency_ms: int = 0
+    message_id: Optional[str] = None
+    success: bool = True
+    error_message: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "answer": self.answer,
+            "conversation_id": self.conversation_id,
+            "latency_ms": self.latency_ms,
+            "message_id": self.message_id,
+            "success": self.success,
+            "error_message": self.error_message,
+        }
+
+
+@dataclass
 class ExplanationResult:
     """
     Kết quả giải thích lỗi sai cá nhân hóa trả về cho học sinh (Tính năng Explain Error).
+    Hỗ trợ cả error_type và advice từ Dify Chatbot.
     """
     question_id: int
     selected_option: str
@@ -58,6 +82,8 @@ class ExplanationResult:
     explanation_text: str
     is_ai_generated: bool
     log_code: Optional[str] = None
+    error_type: Optional[str] = None
+    advice: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -67,6 +93,8 @@ class ExplanationResult:
             "explanation_text": self.explanation_text,
             "is_ai_generated": self.is_ai_generated,
             "log_code": self.log_code,
+            "error_type": self.error_type,
+            "advice": self.advice,
         }
 
 
@@ -107,11 +135,11 @@ class DiagnosticSummary:
     suggested_focus_node: Optional[str] = None
 
 
-@dataclass
+@dataclass(frozen=True)
 class GeneratedQuestionDTO:
     """
-    DTO trung gian đại diện cho một câu hỏi được bóc tách từ chuỗi JSON của LLM.
-    Dùng để kiểm chứng cấu trúc trước khi khởi tạo thực thể Question chính thức.
+    DTO câu hỏi trắc nghiệm do AI sinh ra, đã qua kiểm chứng (Validation).
+    Dùng để chuyển đổi thành Question Entity trước khi ghi vào Database.
     """
     content: str
     options: Dict[str, str]
@@ -143,3 +171,38 @@ class ChatReplyResult:
     is_ai_generated: bool
     log_code: Optional[str] = None
 
+
+@dataclass
+class DashboardViewModel:
+    """
+    DTO tổng hợp dữ liệu cho DashboardView (Presentation Layer).
+    Đóng gói thông tin học viên, đồ thị tri thức, bản đồ tiến độ điểm yếu,
+    lộ trình học tập thích ứng hiện tại và các chỉ số thống kê tổng hợp.
+    """
+    user_id: int
+    target_node_id: str
+    focus_node_id: str
+    knowledge_graph: Optional[Any] = None
+    progress_map: Dict[str, Any] = field(default_factory=dict)
+    learning_path: Optional[Any] = None
+    mastery_percent_map: Dict[str, int] = field(default_factory=dict)
+    average_mastery_pct: int = 0
+    mastered_count: int = 0
+    in_progress_count: int = 0
+    locked_count: int = 0
+    decision_message: str = ""
+    is_target_unlocked: bool = False
+    recent_history: List[Any] = field(default_factory=list)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "user_id": self.user_id,
+            "target_node_id": self.target_node_id,
+            "focus_node_id": self.focus_node_id,
+            "average_mastery_pct": self.average_mastery_pct,
+            "mastered_count": self.mastered_count,
+            "in_progress_count": self.in_progress_count,
+            "locked_count": self.locked_count,
+            "is_target_unlocked": self.is_target_unlocked,
+            "decision_message": self.decision_message,
+        }

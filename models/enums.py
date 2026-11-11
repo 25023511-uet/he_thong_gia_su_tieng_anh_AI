@@ -37,6 +37,7 @@ class AIInteractionType(str, Enum):
     EXPLAIN_ERROR = "EXPLAIN_ERROR"   # Yêu cầu AI giải thích nguyên nhân làm sai
     GENERATE_QUIZ = "GENERATE_QUIZ"   # Yêu cầu AI sinh câu hỏi trắc nghiệm mới
     CHATBOT_QUERY = "CHATBOT_QUERY"   # Hội thoại tự do với AI Chatbot tư vấn hỗ trợ
+    CHAT_TUTOR = "CHAT_TUTOR"         # Trò chuyện hỏi đáp 1-1 với Gia sư AI
 
 
 class ValidationStatus(str, Enum):
