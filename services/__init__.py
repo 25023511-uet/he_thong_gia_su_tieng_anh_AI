@@ -23,6 +23,7 @@ from services.routing_strategies import (
     GreedyThresholdRoutingStrategy,
     RoutingStrategy,
 )
+from services.speaking_service import SpeakingService
 from services.user_service import UserService
 
 __all__ = [
@@ -38,4 +39,5 @@ __all__ = [
     "AITutorService",
     "DiagnosticService",
     "QuizGradingService",
+    "SpeakingService",
 ]

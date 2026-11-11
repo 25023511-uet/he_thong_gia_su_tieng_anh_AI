@@ -227,3 +227,50 @@ class AIResponseValidator:
         parsed = cls.parse_explanation_response(raw_response)
         return parsed["formatted_text"]
 
+    @classmethod
+    def validate_read_aloud_feedback(cls, raw_response: str) -> Dict[str, Any]:
+        """
+        Kiểm chứng và phân tích phản hồi JSON từ LLM cho chế độ Read-Aloud.
+
+        Returns:
+            Dict chứa:
+            - 'phonetic_tips': List các dict {expected_word, spoken_word, ipa_phonetic, tip}
+            - 'general_actionable_tips': List các chuỗi lời khuyên chung
+        """
+        if not raw_response or not raw_response.strip():
+            return {"phonetic_tips": [], "general_actionable_tips": []}
+
+        cleaned_json = cls.clean_markdown_json(raw_response)
+        try:
+            data = json.loads(cleaned_json)
+            if not isinstance(data, dict):
+                return {"phonetic_tips": [], "general_actionable_tips": []}
+
+            raw_phonetics = data.get("phonetic_tips", [])
+            valid_phonetics = []
+            if isinstance(raw_phonetics, list):
+                for item in raw_phonetics:
+                    if isinstance(item, dict):
+                        valid_phonetics.append({
+                            "expected_word": str(item.get("expected_word", "")).strip().lower(),
+                            "spoken_word": str(item.get("spoken_word", "")).strip().lower(),
+                            "ipa_phonetic": str(item.get("ipa_phonetic", "")).strip(),
+                            "tip": str(item.get("tip", "")).strip(),
+                        })
+
+            raw_general = data.get("general_actionable_tips", [])
+            valid_general = []
+            if isinstance(raw_general, list):
+                valid_general = [str(t).strip() for t in raw_general if str(t).strip()]
+
+            return {
+                "phonetic_tips": valid_phonetics,
+                "general_actionable_tips": valid_general,
+            }
+        except (json.JSONDecodeError, Exception):
+            # Fallback nếu LLM trả về văn bản tự do không đúng khuôn JSON
+            return {
+                "phonetic_tips": [],
+                "general_actionable_tips": [raw_response.strip()] if raw_response.strip() else [],
+            }
+

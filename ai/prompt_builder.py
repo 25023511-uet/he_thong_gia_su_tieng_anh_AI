@@ -161,3 +161,54 @@ Hãy phản hồi trực tiếp, thân thiện, mang tính khích lệ và khôn
         return (
             f"[Thông tin học tập của tôi]\n{context_block}\n\n"
         )
+
+    @staticmethod
+    def build_read_aloud_prompt(
+        expected_text: str,
+        spoken_text: str,
+        problematic_words: list[dict[str, str]],
+    ) -> str:
+        """
+        Xây dựng prompt yêu cầu LLM phân tích phiên âm IPA và hướng dẫn phát âm
+        cho các từ phát âm chưa chuẩn hoặc bị bỏ sót trong chế độ Luyện đọc câu mẫu (Read-Aloud).
+        """
+        words_desc = []
+        for idx, item in enumerate(problematic_words, start=1):
+            exp = item.get("expected_word", "")
+            spk = item.get("spoken_word", "")
+            status = item.get("status", "MISPRONOUNCED")
+            if status == "OMITTED":
+                words_desc.append(f"{idx}. Từ bị bỏ sót không đọc: '{exp}'")
+            elif status == "INSERTED":
+                words_desc.append(f"{idx}. Từ nói thừa: '{spk}' (không có trong câu mẫu)")
+            else:
+                words_desc.append(f"{idx}. Từ phát âm chưa chuẩn: mẫu là '{exp}', nhưng học sinh phát âm thành '{spk}'")
+
+        words_list_str = "\n".join(words_desc) if words_desc else "Học sinh phát âm chuẩn xác toàn bộ các từ."
+
+        return f"""Bạn là một Chuyên gia Luyện ngữ âm Tiếng Anh (English Phonetics & Pronunciation Coach).
+Học sinh vừa thực hiện bài tập luyện đọc câu mẫu (Read-Aloud):
+- **Câu mẫu chuẩn**: "{expected_text}"
+- **Câu gỡ băng được từ lời đọc của học sinh**: "{spoken_text}"
+- **Danh sách các từ cần lưu ý**:
+{words_list_str}
+
+### YÊU CẦU:
+Hãy phân tích phiên âm quốc tế chuẩn (IPA) và đưa ra mẹo phát âm khẩu hình cụ thể cho từng từ bị phát âm chưa chuẩn hoặc bị bỏ sót.
+BẮT BUỘC trả về duy nhất một khối JSON hợp lệ theo cấu trúc sau (không kèm markdown ngoài khối json):
+
+```json
+{{
+  "phonetic_tips": [
+    {{
+      "expected_word": "từ mẫu chuẩn",
+      "spoken_word": "từ học sinh đọc hoặc rỗng",
+      "ipa_phonetic": "ký hiệu IPA chuẩn (ví dụ: /ˈlɪvd/)",
+      "tip": "Mẹo đặt vị trí lưỡi, môi, hoặc bật âm đuôi (ending sound) bằng tiếng Việt ngắn gọn, dễ hiểu"
+    }}
+  ],
+  "general_actionable_tips": [
+    "Lời khuyên ngắn gọn về ngữ điệu, nối âm hoặc trọng âm của câu này"
+  ]
+}}
+```"""
