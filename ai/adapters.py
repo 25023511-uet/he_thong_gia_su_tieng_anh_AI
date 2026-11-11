@@ -7,6 +7,7 @@ toàn bộ giao tiếp với các nhà cung cấp LLM API (Google Gemini, OpenAI
 from __future__ import annotations
 
 import os
+import io
 import json
 import time
 try:
@@ -17,7 +18,7 @@ from abc import ABC, abstractmethod
 from typing import Optional
 
 from config.settings import AIConfig, settings
-from models.dto import ChatResponseDTO, LLMResponse
+from models.dto import ChatResponseDTO, LLMResponse, SpeechTranscriptionResult
 from utils.exceptions import (
     AIRateLimitError,
     AIServiceError,
@@ -504,3 +505,150 @@ def get_llm_adapter(config: Optional['AIConfig'] = None) -> LLMApiAdapter:
         return DifyAdapter(config)
 
     return MockLLMAdapter()
+
+
+# ==============================================================================
+# SPEECH-TO-TEXT (STT) ADAPTERS (Module 2 - Speaking Coach)
+# ==============================================================================
+
+
+class SpeechAdapterInterface(ABC):
+    """
+    Interface trừu tượng cho mọi bộ chuyển đổi Speech-to-Text (STT) trong hệ thống.
+    Cho phép thay đổi nhà cung cấp STT mà không ảnh hưởng tới tầng Service.
+    """
+
+    @abstractmethod
+    def transcribe(self, audio_bytes: bytes, filename: str = "recording.wav") -> SpeechTranscriptionResult:
+        """
+        Nhận mảng byte âm thanh thô và gỡ băng thành văn bản tiếng Anh.
+
+        Args:
+            audio_bytes: Dữ liệu âm thanh thô dạng nhị phân (WAV, MP3, WebM, M4A).
+            filename: Tên tệp âm thanh giả định kèm phần mở rộng.
+
+        Returns:
+            SpeechTranscriptionResult chứa văn bản gỡ băng, độ trễ và trạng thái.
+        """
+        pass
+
+
+class OpenAIWhisperAdapter(SpeechAdapterInterface):
+    """
+    Triển khai Speech-to-Text sử dụng OpenAI Whisper Cloud API (`whisper-1`).
+    """
+
+    def __init__(self, api_key: Optional[str] = None, model: str = "whisper-1", timeout_sec: int = 30):
+        if api_key is not None:
+            self.api_key = api_key.strip()
+        else:
+            self.api_key = os.getenv("OPENAI_API_KEY", "").strip()
+        self.model = model or os.getenv("WHISPER_MODEL", "whisper-1")
+        self.timeout_sec = timeout_sec
+
+    def transcribe(self, audio_bytes: bytes, filename: str = "recording.wav") -> SpeechTranscriptionResult:
+        if not audio_bytes or len(audio_bytes) < 10:
+            return SpeechTranscriptionResult(
+                transcript="",
+                is_success=False,
+                error_message="Dữ liệu âm thanh rỗng hoặc quá ngắn.",
+                latency_ms=0,
+            )
+
+        if not self.api_key:
+            return SpeechTranscriptionResult(
+                transcript="",
+                is_success=False,
+                error_message="Thiếu OPENAI_API_KEY trong cấu hình hệ thống.",
+                latency_ms=0,
+            )
+
+        start_time = time.time()
+        try:
+            from openai import OpenAI
+
+            client = OpenAI(api_key=self.api_key, timeout=self.timeout_sec)
+
+            # Đóng gói audio bytes vào in-memory file object có tên
+            audio_file = io.BytesIO(audio_bytes)
+            audio_file.name = filename
+
+            response = client.audio.transcriptions.create(
+                model=self.model,
+                file=audio_file,
+                language="en",
+            )
+            latency_ms = int((time.time() - start_time) * 1000)
+            transcript_text = getattr(response, "text", "") or ""
+
+            return SpeechTranscriptionResult(
+                transcript=transcript_text.strip(),
+                language="en",
+                duration_seconds=0.0,
+                latency_ms=latency_ms,
+                is_success=True,
+                error_message=None,
+            )
+        except Exception as e:
+            latency_ms = int((time.time() - start_time) * 1000)
+            return SpeechTranscriptionResult(
+                transcript="",
+                is_success=False,
+                error_message=f"Lỗi gọi OpenAI Whisper API: {str(e)}",
+                latency_ms=latency_ms,
+            )
+
+
+class MockSpeechAdapter(SpeechAdapterInterface):
+    """
+    Adapter giả lập phục vụ kiểm thử tự động offline (CI/CD) và chạy không cần micro/API key.
+    """
+
+    def __init__(self, default_transcript: str = "She has lived in London for five years"):
+        self.default_transcript = default_transcript
+
+    def set_mock_transcript(self, transcript: str) -> None:
+        """Thiết lập văn bản gỡ băng mong đợi cho lượt test tiếp theo."""
+        self.default_transcript = transcript
+
+    def transcribe(self, audio_bytes: bytes, filename: str = "recording.wav") -> SpeechTranscriptionResult:
+        if not audio_bytes or len(audio_bytes) < 10:
+            return SpeechTranscriptionResult(
+                transcript="",
+                is_success=False,
+                error_message="Dữ liệu âm thanh rỗng hoặc không hợp lệ.",
+                latency_ms=5,
+            )
+
+        return SpeechTranscriptionResult(
+            transcript=self.default_transcript,
+            language="en",
+            duration_seconds=3.5,
+            latency_ms=45,
+            is_success=True,
+            error_message=None,
+        )
+
+
+class SpeechAdapterFactory:
+    """
+    Factory khởi tạo bộ chuyển đổi giọng nói phù hợp dựa trên cấu hình môi trường (.env).
+    """
+
+    @staticmethod
+    def get_adapter(provider: Optional[str] = None) -> SpeechAdapterInterface:
+        resolved_provider = (provider or os.getenv("SPEECH_PROVIDER", "MOCK")).strip().upper()
+
+        if resolved_provider in ("OPENAI_WHISPER", "WHISPER"):
+            api_key = os.getenv("OPENAI_API_KEY", "").strip()
+            if api_key:
+                return OpenAIWhisperAdapter(api_key=api_key)
+            # Fallback an toàn nếu chưa cấu hình API key
+            return MockSpeechAdapter()
+
+        return MockSpeechAdapter()
+
+
+def get_speech_adapter(provider: Optional[str] = None) -> SpeechAdapterInterface:
+    """Hàm tiện ích tương tự get_llm_adapter() để lấy SpeechAdapter."""
+    return SpeechAdapterFactory.get_adapter(provider)
