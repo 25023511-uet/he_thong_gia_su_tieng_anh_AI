@@ -18,7 +18,7 @@ class QuizSessionRepository(BaseRepository):
             session.correct_count,
             session.score_percentage
         )
-        session_id = self.execute_write(sql, params)
+        session_id = self.execute_write(sql, params, return_last_id=True)
         session.session_id = session_id
         return session
 

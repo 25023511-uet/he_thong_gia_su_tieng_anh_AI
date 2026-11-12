@@ -1,6 +1,8 @@
 """
 Application Dependency Injection & Bootstrap Container Module
-Quản lý khởi tạo cấu hình, dịch vụ và bộ 5 Controllers theo mô hình Modular Layered Architecture.
+Quản lý khởi tạo cấu hình, kết nối CSDL MySQL, khởi tạo Repositories,
+tiêm phụ thuộc (Dependency Injection) vào Services và bộ 5 Controllers
+theo mô hình Modular Layered Architecture (Module 4 & Architecture Spec).
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ logger = logging.getLogger("PrepAI.Container")
 class AppContainer:
     """
     Dependency Injection Container trung tâm của ứng dụng.
-    Lưu giữ các instance của bộ 5 Controllers và các dịch vụ dùng chung.
+    Lưu giữ các instance của bộ 5 Controllers, các Core Services và Repositories.
     """
 
     def __init__(
@@ -27,60 +29,193 @@ class AppContainer:
         navigation_controller: Optional[Any] = None,
         quiz_controller: Optional[Any] = None,
         tutor_controller: Optional[Any] = None,
+        # Core Services
+        user_service: Optional[Any] = None,
+        progress_service: Optional[Any] = None,
+        navigation_service: Optional[Any] = None,
+        diagnostic_service: Optional[Any] = None,
+        grading_service: Optional[Any] = None,
+        ai_tutor_service: Optional[Any] = None,
+        # Repositories
+        user_repo: Optional[Any] = None,
+        question_repo: Optional[Any] = None,
+        quiz_repo: Optional[Any] = None,
+        progress_repo: Optional[Any] = None,
+        path_repo: Optional[Any] = None,
     ) -> None:
         self.config: AppConfig = config or AppConfig.from_env()
+        # Controllers
         self.auth_controller: Any = auth_controller
         self.dashboard_controller: Any = dashboard_controller
         self.navigation_controller: Any = navigation_controller
         self.quiz_controller: Any = quiz_controller
         self.tutor_controller: Any = tutor_controller
+        # Services
+        self.user_service: Any = user_service
+        self.progress_service: Any = progress_service
+        self.navigation_service: Any = navigation_service
+        self.diagnostic_service: Any = diagnostic_service
+        self.grading_service: Any = grading_service
+        self.ai_tutor_service: Any = ai_tutor_service
+        # Repositories
+        self.user_repo: Any = user_repo
+        self.question_repo: Any = question_repo
+        self.quiz_repo: Any = quiz_repo
+        self.progress_repo: Any = progress_repo
+        self.path_repo: Any = path_repo
 
 
 def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
     """
     Khởi tạo và kết nối các thành phần của hệ thống:
     1. Nạp cấu hình ứng dụng từ môi trường (.env).
-    2. Khởi tạo Controllers hoặc các Fallback Handler nếu đang phát triển từng phần.
-    3. Đóng gói vào đối tượng AppContainer.
+    2. Khởi tạo CSDL MySQL & nạp dữ liệu gốc (schema.sql & seed_questions.sql).
+    3. Khởi tạo tầng Data Access (Repositories).
+    4. Tiêm Repositories vào tầng Nghiệp vụ (Core Services).
+    5. Tiêm Core Services vào bộ 5 Controllers.
+    6. Đóng gói vào đối tượng AppContainer.
     """
     app_config = config or AppConfig.from_env()
 
+    # 1. Tự động kiểm tra và nạp CSDL & Seed Data nếu có kết nối MySQL
+    try:
+        from database.initializer import DatabaseInitializer
+        DatabaseInitializer.ensure_schema_and_seed()
+    except Exception as exc:
+        logger.debug(f"Không thể chạy DatabaseInitializer tại bootstrap: {exc}")
+
+    # 2. Khởi tạo các Repositories (Data Access Layer - Module 4)
+    user_repo = None
+    question_repo = None
+    quiz_repo = None
+    progress_repo = None
+    history_repo = None
+    path_repo = None
+    ai_log_repo = None
+
+    try:
+        from repositories.user_repository import UserRepository
+        from repositories.question_repository import QuestionRepository
+        from repositories.quiz_session_repository import QuizSessionRepository
+        from repositories.user_progress_repository import UserProgressRepository
+        from repositories.weakness_history_repository import WeaknessHistoryRepository
+        from repositories.learning_path_repository import LearningPathRepository
+        from repositories.ai_log_repository import AILogRepository
+
+        user_repo = UserRepository()
+        question_repo = QuestionRepository()
+        quiz_repo = QuizSessionRepository()
+        progress_repo = UserProgressRepository()
+        history_repo = WeaknessHistoryRepository()
+        path_repo = LearningPathRepository()
+        ai_log_repo = AILogRepository()
+        logger.info("Đã kết nối và khởi tạo thành công 7 Repositories CSDL MySQL.")
+    except Exception as exc:
+        logger.warning(f"Không thể khởi tạo Repositories MySQL, chuyển sang chế độ in-memory: {exc}")
+
+    # 3. Khởi tạo Đồ thị tri thức DAG 8 nút dùng chung
+    try:
+        from models.graph_models import KnowledgeGraph
+        shared_graph = KnowledgeGraph.create_default_8_node_graph()
+    except Exception:
+        shared_graph = None
+
+    # 4. Khởi tạo các Core Services và tiêm Repositories
+    user_service = None
+    progress_service = None
+    nav_service = None
+    diagnostic_service = None
+    grading_service = None
+    ai_tutor_service = None
+
+    try:
+        from services.user_service import UserService
+        from services.progress_service import ProgressService
+        from services.navigation_service import NavigationService
+        from services.diagnostic_service import DiagnosticService
+        from services.grading_service import QuizGradingService
+        from services.ai_tutor_service import AITutorService
+
+        user_service = UserService(user_repo=user_repo)
+        progress_service = ProgressService(
+            graph=shared_graph,
+            progress_repo=progress_repo,
+            history_repo=history_repo,
+        )
+        nav_service = NavigationService(
+            graph=shared_graph,
+            progress_service=progress_service,
+            path_repo=path_repo,
+        )
+        diagnostic_service = DiagnosticService(
+            question_repo=question_repo,
+            quiz_repo=quiz_repo,
+            progress_repo=progress_repo,
+        )
+        grading_service = QuizGradingService(
+            quiz_repo=quiz_repo,
+            progress_repo=progress_repo,
+        )
+        ai_tutor_service = AITutorService(
+            question_repo=question_repo,
+            ai_log_repo=ai_log_repo,
+        )
+    except Exception as exc:
+        logger.warning(f"Lỗi khởi tạo Services: {exc}")
+
+    # 5. Khởi tạo Controllers và tiêm Services
     auth_ctrl = None
     dash_ctrl = None
     nav_ctrl = None
     quiz_ctrl = None
     tutor_ctrl = None
 
-    # Thử nạp các Controllers nếu đã được triển khai trong tầng controllers/
     try:
         from controllers.auth_controller import AuthController
-        auth_ctrl = AuthController()
+        auth_ctrl = AuthController(user_service=user_service)
     except Exception as exc:
-        logger.debug(f"AuthController chưa sẵn sàng hoặc đang khởi tạo stub: {exc}")
+        logger.debug(f"AuthController chưa sẵn sàng: {exc}")
 
     try:
         from controllers.dashboard_controller import DashboardController
-        dash_ctrl = DashboardController()
+        dash_ctrl = DashboardController(
+            progress_service=progress_service,
+            navigation_service=nav_service,
+            user_service=user_service,
+            graph=shared_graph,
+        )
     except Exception as exc:
-        logger.debug(f"DashboardController chưa sẵn sàng hoặc đang khởi tạo stub: {exc}")
+        logger.debug(f"DashboardController chưa sẵn sàng: {exc}")
 
     try:
         from controllers.navigation_controller import NavigationController
-        nav_ctrl = NavigationController()
+        nav_ctrl = NavigationController(
+            navigation_service=nav_service,
+            progress_service=progress_service,
+            user_service=user_service,
+            graph=shared_graph,
+        )
     except Exception as exc:
-        logger.debug(f"NavigationController chưa sẵn sàng hoặc đang khởi tạo stub: {exc}")
+        logger.debug(f"NavigationController chưa sẵn sàng: {exc}")
 
     try:
         from controllers.quiz_controller import QuizController
-        quiz_ctrl = QuizController()
+        quiz_ctrl = QuizController(
+            diagnostic_service=diagnostic_service,
+            grading_service=grading_service,
+            ai_tutor_service=ai_tutor_service,
+            progress_service=progress_service,
+            navigation_service=nav_service,
+            user_service=user_service,
+        )
     except Exception as exc:
-        logger.debug(f"QuizController chưa sẵn sàng hoặc đang khởi tạo stub: {exc}")
+        logger.debug(f"QuizController chưa sẵn sàng: {exc}")
 
     try:
         from controllers.tutor_controller import TutorController
-        tutor_ctrl = TutorController()
+        tutor_ctrl = TutorController(ai_tutor_service=ai_tutor_service)
     except Exception as exc:
-        logger.debug(f"TutorController chưa sẵn sàng hoặc đang khởi tạo stub: {exc}")
+        logger.debug(f"TutorController chưa sẵn sàng: {exc}")
 
     container = AppContainer(
         config=app_config,
@@ -89,5 +224,16 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         navigation_controller=nav_ctrl,
         quiz_controller=quiz_ctrl,
         tutor_controller=tutor_ctrl,
+        user_service=user_service,
+        progress_service=progress_service,
+        navigation_service=nav_service,
+        diagnostic_service=diagnostic_service,
+        grading_service=grading_service,
+        ai_tutor_service=ai_tutor_service,
+        user_repo=user_repo,
+        question_repo=question_repo,
+        quiz_repo=quiz_repo,
+        progress_repo=progress_repo,
+        path_repo=path_repo,
     )
     return container

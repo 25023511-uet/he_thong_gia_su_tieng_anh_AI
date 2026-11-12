@@ -23,7 +23,7 @@ class AILogRepository(BaseRepository):
             log.latency_ms,
             log.notes
         )
-        return self.execute_write(sql, params)
+        return self.execute_write(sql, params, return_last_id=True)
 
     def get_logs_by_user(self, user_id: int, limit: int = 50) -> List[dict]:
         sql = "SELECT * FROM ai_interaction_logs WHERE user_id = %s ORDER BY created_at DESC LIMIT %s"

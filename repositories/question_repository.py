@@ -63,3 +63,7 @@ class QuestionRepository(BaseRepository):
             self.execute_write(sql, params)
         return True
 
+# Bí danh tương thích ngược
+ExerciseRepository = QuestionRepository
+
+

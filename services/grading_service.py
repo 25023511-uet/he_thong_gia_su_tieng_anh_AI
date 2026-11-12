@@ -130,6 +130,13 @@ class QuizGradingService:
         # Đánh dấu hoàn tất phiên thi
         session.mark_completed()
 
+        # Lưu kết quả vào CSDL nếu có Repository
+        if self._quiz_repo is not None and hasattr(self._quiz_repo, "update_session_result"):
+            try:
+                self._quiz_repo.update_session_result(session)
+            except Exception:
+                pass
+
         # Tính toán điểm yếu mới (nếu có current_weakness truyền vào)
         new_weakness: Optional[float] = None
         unlocked_nodes: List[str] = []

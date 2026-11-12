@@ -37,7 +37,7 @@ class UserRepository(BaseRepository):
             user.target_node_id,
             user.focus_node_id,
         )
-        user_id = self.execute_write(sql, params, cursor=cursor)
+        user_id = self.execute_write(sql, params, cursor=cursor, return_last_id=True)
         user.user_id = user_id
         return user
 

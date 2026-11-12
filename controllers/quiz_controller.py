@@ -164,6 +164,22 @@ class QuizController(BaseController):
                 except Exception:
                     pass
 
+                # Đồng bộ điểm yếu ban đầu sang ProgressService để Dashboard hiển thị chính xác
+                for n_id, score in diag_summary.node_weakness_map.items():
+                    try:
+                        self._progress_service.update_weakness_score(
+                            user_id=user_id,
+                            node_id=n_id,
+                            new_score=score,
+                            session_id=session_id,
+                        )
+                    except Exception:
+                        pass
+                try:
+                    self._progress_service.evaluate_and_unlock_nodes(user_id)
+                except Exception:
+                    pass
+
                 # Chuyển đổi sang QuizGradingResult để trả về UI thống nhất
                 question_results = []
                 for order, q in enumerate(session.questions, start=1):
