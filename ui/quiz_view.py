@@ -34,16 +34,26 @@ class QuizView:
         active_session: Optional[QuizSession] = st.session_state.get("active_quiz_session")
 
         # Nếu chưa có phiên làm bài, tạo từ QuizController hoặc phiên mẫu
+        current_topic = st.session_state.get("current_quiz_topic")
+        if not current_topic:
+            current_user = SessionStateManager.get_current_user()
+            current_topic = (
+                (getattr(current_user, "focus_node_id", None) if current_user else None)
+                or st.session_state.get("selected_target_node_id")
+                or "N1"
+            )
+            st.session_state["current_quiz_topic"] = current_topic
+
         if not active_session:
-            current_topic = st.session_state.get("current_quiz_topic")
-            if current_topic and self.quiz_controller and hasattr(self.quiz_controller, "start_remedial_quiz"):
+            if self.quiz_controller and hasattr(self.quiz_controller, "start_remedial_quiz"):
                 try:
-                    res = self.quiz_controller.start_remedial_quiz(
-                        user_id=user_id,
-                        node_id=current_topic,
-                        count=5,
-                        use_ai_generation=True,
-                    )
+                    with st.spinner(f"🤖 Gia sư AI đang tạo bộ câu hỏi mới cho chuyên đề {current_topic}..."):
+                        res = self.quiz_controller.start_remedial_quiz(
+                            user_id=user_id,
+                            node_id=current_topic,
+                            count=5,
+                            use_ai_generation=True,
+                        )
                     if res.success and res.data:
                         active_session = res.data
                         st.session_state["active_quiz_session"] = active_session
@@ -94,6 +104,49 @@ class QuizView:
                                 st.success("Đã sinh thành công bộ đề mới!")
                                 st.rerun()
 
+        # Thanh công cụ chọn chuyên đề & Sinh đề mới bằng AI
+        topic_options = {
+            "N1": "N1 • Động từ To Be (am/is/are)",
+            "N2": "N2 • Trợ động từ (Do/Does/Did)",
+            "N3": "N3 • Động từ Bất quy tắc & V3",
+            "N4": "N4 • Thì Hiện tại đơn",
+            "N5": "N5 • Thì Hiện tại tiếp diễn",
+            "N6": "N6 • Thì Quá khứ đơn",
+            "N7": "N7 • Thì Hiện tại hoàn thành",
+            "N8": "N8 • Câu bị động cơ bản",
+        }
+        topic_keys = list(topic_options.keys())
+        selected_idx = topic_keys.index(current_topic) if current_topic in topic_keys else 0
+
+        with st.container(border=True):
+            col_sel, col_btn = st.columns([3, 2])
+            with col_sel:
+                chosen_node = st.selectbox(
+                    "Chọn chuyên đề muốn luyện tập:",
+                    options=topic_keys,
+                    index=selected_idx,
+                    format_func=lambda k: topic_options.get(k, k),
+                    key="select_quiz_node",
+                )
+            with col_btn:
+                st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
+                if st.button("✨ Sinh đề mới bằng AI", key="btn_generate_ai_quiz", type="primary", use_container_width=True):
+                    SessionStateManager.reset_quiz_session_state()
+                    st.session_state["current_quiz_topic"] = chosen_node
+                    if self.quiz_controller and hasattr(self.quiz_controller, "start_remedial_quiz"):
+                        with st.spinner("✨ Gia sư AI đang sinh 5 câu hỏi mới..."):
+                            res = self.quiz_controller.start_remedial_quiz(
+                                user_id=user_id,
+                                node_id=chosen_node,
+                                count=5,
+                                use_ai_generation=True,
+                            )
+                            if res.success and res.data:
+                                st.session_state["active_quiz_session"] = res.data
+                    st.rerun()
+
+        st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
+
         # Hiển thị tóm tắt kết quả nếu đã nộp bài
         last_result: Optional[QuizGradingResult] = st.session_state.get("last_grading_result")
         if is_submitted and last_result:
@@ -133,12 +186,13 @@ class QuizView:
                     except ValueError:
                         pass
 
+                session_tag = active_session.session_id or 0
                 selected_label = st.radio(
                     label=f"Đáp án câu {idx}",
                     options=options_labels,
                     index=current_choice_idx,
                     disabled=is_submitted,
-                    key=f"radio_q_{q.question_id}",
+                    key=f"radio_s{session_tag}_q_{q.question_id}",
                     label_visibility="collapsed",
                 )
 
@@ -176,7 +230,7 @@ class QuizView:
                         with col_ai_btn:
                             if st.button(
                                 "💡 Giải thích chi tiết từ Gia sư AI",
-                                key=f"btn_explain_{q.question_id}",
+                                key=f"btn_explain_s{session_tag}_q_{q.question_id}",
                                 use_container_width=True,
                             ):
                                 self.on_click_explain_error(
@@ -208,6 +262,17 @@ class QuizView:
             else:
                 if st.button("🔄 Làm bài tập ôn luyện mới", type="primary", use_container_width=True):
                     SessionStateManager.reset_quiz_session_state()
+                    topic = st.session_state.get("current_quiz_topic", "N1")
+                    if self.quiz_controller and hasattr(self.quiz_controller, "start_remedial_quiz"):
+                        with st.spinner("✨ Gia sư AI đang sinh bộ câu hỏi mới..."):
+                            res = self.quiz_controller.start_remedial_quiz(
+                                user_id=user_id,
+                                node_id=topic,
+                                count=5,
+                                use_ai_generation=True,
+                            )
+                            if res.success and res.data:
+                                st.session_state["active_quiz_session"] = res.data
                     st.rerun()
 
         with col_back:
@@ -222,6 +287,20 @@ class QuizView:
         border_color = "#86EFAC" if is_passed else "#FCD34D"
         text_color = "#15803D" if is_passed else "#B45309"
 
+        weakness_info = ""
+        if result.previous_weakness is not None and result.new_weakness is not None:
+            weakness_info = (
+                f" &nbsp;|&nbsp; Điểm yếu: <strong>{result.previous_weakness:.2f} → {result.new_weakness:.2f}</strong>"
+            )
+
+        unlock_info = ""
+        if result.unlocked_nodes:
+            unlock_info = (
+                f"<div style='margin-top: 6px; font-weight: 600; color: #15803D;'>"
+                f"🔓 Chúc mừng! Bạn vừa mở khóa chuyên đề mới: {', '.join(result.unlocked_nodes)}"
+                f"</div>"
+            )
+
         st.markdown(
             f"""
             <div style="background-color: {bg_color}; border: 1px solid {border_color}; border-radius: 12px; padding: 16px 20px; margin-bottom: 20px;">
@@ -230,8 +309,9 @@ class QuizView:
                 </div>
                 <div style="font-size: 0.95rem; color: #1E293B; margin-top: 6px;">
                     Điểm số: <strong class="tabular-nums" style="font-size: 1.05rem;">{result.score_percentage:.1f}%</strong> 
-                    ({result.correct_count}/{result.total_questions} câu đúng).
+                    ({result.correct_count}/{result.total_questions} câu đúng).{weakness_info}
                 </div>
+                {unlock_info}
             </div>
             """,
             unsafe_allow_html=True,
@@ -240,6 +320,7 @@ class QuizView:
     def handle_submission(self, user_id: int, session_id: int, submitted_answers: Dict[int, str]) -> None:
         """Xử lý nộp bài thi, chống bấm đúp và chấm điểm"""
         st.session_state["quiz_submitted"] = True
+        st.session_state["current_learning_path"] = None  # Ép Dashboard tính lại lộ trình & nút mở khóa mới
 
         if self.quiz_controller and hasattr(self.quiz_controller, "submit_quiz"):
             try:

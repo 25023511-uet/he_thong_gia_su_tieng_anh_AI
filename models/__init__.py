@@ -9,8 +9,12 @@ from models.dto import (
     ExplanationResult,
     GeneratedQuestionDTO,
     LLMResponse,
+    NaturalExpressionImprovementDTO,
     QuizGradingResult,
     ServiceResponse,
+    SpeakingEvaluationResult,
+    SpeechTranscriptionResult,
+    WordPronunciationDTO,
 )
 from models.enums import (
     AIInteractionType,
@@ -19,8 +23,10 @@ from models.enums import (
     QuestionSource,
     QuizType,
     SessionStatus,
+    SpeakingPracticeMode,
     UserRole,
     ValidationStatus,
+    WordPronunciationStatus,
 )
 from models.graph_models import (
     KnowledgeGraph,
@@ -56,6 +62,8 @@ __all__ = [
     "ValidationStatus",
     "NodeColorStatus",
     "MasteryStatus",
+    "SpeakingPracticeMode",
+    "WordPronunciationStatus",
     # User Model
     "User",
     # Module 1: Graph & Navigation Models
@@ -80,4 +88,8 @@ __all__ = [
     "DiagnosticSummary",
     "GeneratedQuestionDTO",
     "DashboardViewModel",
+    "SpeechTranscriptionResult",
+    "WordPronunciationDTO",
+    "NaturalExpressionImprovementDTO",
+    "SpeakingEvaluationResult",
 ]

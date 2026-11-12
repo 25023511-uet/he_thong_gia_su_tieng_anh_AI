@@ -109,7 +109,7 @@ class QuizController(BaseController):
 
             if not questions:
                 # Ngân hàng câu hỏi dự phòng
-                questions = self._grading_service._get_fallback_questions(clean_node_id, count=count)
+                questions = self._ai_tutor_service._get_fallback_questions(clean_node_id, count=count)
 
             # 3. Tạo phiên thi luyện tập
             # Đảm bảo mỗi câu hỏi đều có question_id hợp lệ

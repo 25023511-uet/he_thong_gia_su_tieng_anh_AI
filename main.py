@@ -14,6 +14,15 @@ _current_dir = Path(__file__).resolve().parent
 if str(_current_dir) not in sys.path:
     sys.path.insert(0, str(_current_dir))
 
+# Nạp file .env ngay từ đầu khi Streamlit khởi động
+try:
+    from dotenv import load_dotenv
+    _env_path = _current_dir / ".env"
+    if _env_path.exists():
+        load_dotenv(_env_path, override=True)
+except Exception:
+    pass
+
 import streamlit as st
 try:
     import streamlit_antd_components as sac

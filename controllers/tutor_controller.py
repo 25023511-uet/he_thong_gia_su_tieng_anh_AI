@@ -85,6 +85,7 @@ class TutorController(BaseController):
                     conversation_id=conversation_id,
                 )
             except (NotImplementedError, Exception) as exc:
+                print(f"[ERROR TUTOR CONTROLLER CHAT]: {type(exc).__name__} - {str(exc)}")
                 self.logger.warning(f"Fallback Chatbot do adapter lỗi hoặc chưa cài đặt: {exc}")
                 msg_lower = message.lower()
                 if "do" in msg_lower or "does" in msg_lower or "did" in msg_lower:

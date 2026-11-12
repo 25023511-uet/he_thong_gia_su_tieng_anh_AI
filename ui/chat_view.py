@@ -110,6 +110,8 @@ class ChatTutorView:
         """Gửi tin nhắn tới TutorController và cập nhật giao diện"""
         st.session_state["chatbot_messages"].append({"role": "user", "content": query_text})
         conv_id = st.session_state.get("chatbot_conversation_id", "")
+        if conv_id in ("fallback-session", "mock-conv-001", "None") or not str(conv_id).strip():
+            conv_id = ""
 
         reply_text = ""
         if self.tutor_controller and hasattr(self.tutor_controller, "chat_with_tutor"):

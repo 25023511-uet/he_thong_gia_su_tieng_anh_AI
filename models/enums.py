@@ -36,7 +36,24 @@ class AIInteractionType(str, Enum):
     """Phân loại tác vụ gọi tới LLM API"""
     EXPLAIN_ERROR = "EXPLAIN_ERROR"   # Yêu cầu AI giải thích nguyên nhân làm sai
     GENERATE_QUIZ = "GENERATE_QUIZ"   # Yêu cầu AI sinh câu hỏi trắc nghiệm mới
+    CHATBOT_QUERY = "CHATBOT_QUERY"   # Hội thoại tự do với AI Chatbot tư vấn hỗ trợ
     CHAT_TUTOR = "CHAT_TUTOR"         # Trò chuyện hỏi đáp 1-1 với Gia sư AI
+    SPEAKING_COACH = "SPEAKING_COACH" # Trợ lý Gia sư Luyện Nói AI (Module 2)
+
+
+class SpeakingPracticeMode(str, Enum):
+    """Phân loại chế độ luyện nói tiếng Anh"""
+    READ_ALOUD = "READ_ALOUD"                   # Luyện đọc câu mẫu chuẩn xác từng từ
+    TOPIC_CONVERSATION = "TOPIC_CONVERSATION"   # Luyện nói tự do theo chủ đề giao tiếp
+    TOPIC_SPEECH = "TOPIC_SPEECH"               # Luyện nói tự do theo chủ đề (Topic Speech)
+
+
+class WordPronunciationStatus(str, Enum):
+    """Trạng thái phát âm của từng từ khi so khớp âm thanh với câu mẫu"""
+    CORRECT = "CORRECT"               # Phát âm chuẩn xác, khớp câu mẫu
+    MISPRONOUNCED = "MISPRONOUNCED"   # Đọc sai, sai trọng âm hoặc thiếu âm đuôi
+    OMITTED = "OMITTED"               # Bị nuốt âm / bỏ sót không đọc
+    INSERTED = "INSERTED"             # Đọc thừa từ so với câu mẫu
 
 
 class ValidationStatus(str, Enum):

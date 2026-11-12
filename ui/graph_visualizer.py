@@ -152,11 +152,14 @@ class GraphVisualizer:
 
         # 2. Cố định hàng dọc cho từng Cấp độ (Rank Subgraphs)
         if tier1_nodes:
-            dot_lines.append(f"    {{ rank=same; {'; '.join(f'\"{n}\"' for n in sorted(tier1_nodes))}; }}")
+            t1_str = "; ".join(f'"{n}"' for n in sorted(tier1_nodes))
+            dot_lines.append(f"    {{ rank=same; {t1_str}; }}")
         if tier2_nodes:
-            dot_lines.append(f"    {{ rank=same; {'; '.join(f'\"{n}\"' for n in sorted(tier2_nodes))}; }}")
+            t2_str = "; ".join(f'"{n}"' for n in sorted(tier2_nodes))
+            dot_lines.append(f"    {{ rank=same; {t2_str}; }}")
         if tier3_nodes:
-            dot_lines.append(f"    {{ rank=same; {'; '.join(f'\"{n}\"' for n in sorted(tier3_nodes))}; }}")
+            t3_str = "; ".join(f'"{n}"' for n in sorted(tier3_nodes))
+            dot_lines.append(f"    {{ rank=same; {t3_str}; }}")
 
         dot_lines.append("")
 

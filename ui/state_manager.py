@@ -113,6 +113,7 @@ class SessionStateManager:
         st.session_state["draft_answers"] = {}
         st.session_state["quiz_submitted"] = False
         st.session_state["last_grading_result"] = None
+        st.session_state["ai_explanations_cache"] = {}
 
     @staticmethod
     def weakness_to_mastery_pct(weakness_score: float) -> int:

@@ -227,3 +227,132 @@ class AIResponseValidator:
         parsed = cls.parse_explanation_response(raw_response)
         return parsed["formatted_text"]
 
+    @classmethod
+    def validate_read_aloud_feedback(cls, raw_response: str) -> Dict[str, Any]:
+        """
+        Kiểm chứng và phân tích phản hồi JSON từ LLM cho chế độ Read-Aloud.
+
+        Returns:
+            Dict chứa:
+            - 'phonetic_tips': List các dict {expected_word, spoken_word, ipa_phonetic, tip}
+            - 'general_actionable_tips': List các chuỗi lời khuyên chung
+        """
+        if not raw_response or not raw_response.strip():
+            return {"phonetic_tips": [], "general_actionable_tips": []}
+
+        cleaned_json = cls.clean_markdown_json(raw_response)
+        try:
+            data = json.loads(cleaned_json)
+            if not isinstance(data, dict):
+                return {"phonetic_tips": [], "general_actionable_tips": []}
+
+            raw_phonetics = data.get("phonetic_tips", [])
+            valid_phonetics = []
+            if isinstance(raw_phonetics, list):
+                for item in raw_phonetics:
+                    if isinstance(item, dict):
+                        valid_phonetics.append({
+                            "expected_word": str(item.get("expected_word", "")).strip().lower(),
+                            "spoken_word": str(item.get("spoken_word", "")).strip().lower(),
+                            "ipa_phonetic": str(item.get("ipa_phonetic", "")).strip(),
+                            "tip": str(item.get("tip", "")).strip(),
+                        })
+
+            raw_general = data.get("general_actionable_tips", [])
+            valid_general = []
+            if isinstance(raw_general, list):
+                valid_general = [str(t).strip() for t in raw_general if str(t).strip()]
+
+            return {
+                "phonetic_tips": valid_phonetics,
+                "general_actionable_tips": valid_general,
+            }
+        except (json.JSONDecodeError, Exception):
+            # Fallback nếu LLM trả về văn bản tự do không đúng khuôn JSON
+            return {
+                "phonetic_tips": [],
+                "general_actionable_tips": [raw_response.strip()] if raw_response.strip() else [],
+            }
+
+    @classmethod
+    def validate_topic_feedback(cls, raw_response: str) -> Dict[str, Any]:
+        """
+        Kiểm chứng và phân tích phản hồi JSON từ LLM cho chế độ Luyện nói theo Chủ đề (Topic Speech).
+
+        Returns:
+            Dict chứa:
+            - overall_score (float)
+            - pronunciation_score (float)
+            - fluency_score (float)
+            - naturalness_score (float)
+            - expression_improvements (List[Dict[str, str]])
+            - native_full_response_rephrasing (str)
+            - general_actionable_tips (List[str])
+        """
+        default_result = {
+            "overall_score": 75.0,
+            "pronunciation_score": 75.0,
+            "fluency_score": 75.0,
+            "naturalness_score": 75.0,
+            "expression_improvements": [],
+            "native_full_response_rephrasing": "",
+            "general_actionable_tips": ["Hãy tiếp tục duy trì luyện tập nói mỗi ngày."],
+        }
+
+        if not raw_response or not raw_response.strip():
+            return default_result
+
+        cleaned_json = cls.clean_markdown_json(raw_response)
+        try:
+            data = json.loads(cleaned_json)
+            if not isinstance(data, dict):
+                return default_result
+
+            # Trích xuất và giới hạn điểm số trong khoảng 0.0 - 100.0
+            def _clean_score(key: str, default: float) -> float:
+                try:
+                    val = float(data.get(key, default))
+                    return max(0.0, min(100.0, round(val, 1)))
+                except (ValueError, TypeError):
+                    return default
+
+            overall = _clean_score("overall_score", 75.0)
+            pron = _clean_score("pronunciation_score", overall)
+            fluency = _clean_score("fluency_score", overall)
+            naturalness = _clean_score("naturalness_score", overall)
+
+            # Trích xuất expression_improvements
+            raw_exprs = data.get("expression_improvements", [])
+            valid_exprs = []
+            if isinstance(raw_exprs, list):
+                for item in raw_exprs:
+                    if isinstance(item, dict) and "original_phrase" in item and "improved_phrase" in item:
+                        valid_exprs.append({
+                            "original_phrase": str(item.get("original_phrase", "")).strip(),
+                            "improved_phrase": str(item.get("improved_phrase", "")).strip(),
+                            "explanation": str(item.get("explanation", "")).strip(),
+                        })
+
+            # Trích xuất rephrasing
+            rephrasing = str(data.get("native_full_response_rephrasing", "")).strip()
+
+            # Trích xuất tips
+            raw_tips = data.get("general_actionable_tips", [])
+            valid_tips = []
+            if isinstance(raw_tips, list):
+                valid_tips = [str(t).strip() for t in raw_tips if str(t).strip()]
+            if not valid_tips:
+                valid_tips = ["Hãy tiếp tục duy trì phản xạ tự nhiên khi nói tiếng Anh."]
+
+            return {
+                "overall_score": overall,
+                "pronunciation_score": pron,
+                "fluency_score": fluency,
+                "naturalness_score": naturalness,
+                "expression_improvements": valid_exprs,
+                "native_full_response_rephrasing": rephrasing,
+                "general_actionable_tips": valid_tips,
+            }
+        except (json.JSONDecodeError, Exception):
+            return default_result
+
