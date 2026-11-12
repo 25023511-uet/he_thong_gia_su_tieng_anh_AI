@@ -27,6 +27,7 @@ class AppContainer:
         navigation_controller: Optional[Any] = None,
         quiz_controller: Optional[Any] = None,
         tutor_controller: Optional[Any] = None,
+        speaking_service: Optional[Any] = None,
     ) -> None:
         self.config: AppConfig = config or AppConfig.from_env()
         self.auth_controller: Any = auth_controller
@@ -34,6 +35,7 @@ class AppContainer:
         self.navigation_controller: Any = navigation_controller
         self.quiz_controller: Any = quiz_controller
         self.tutor_controller: Any = tutor_controller
+        self.speaking_service: Any = speaking_service
 
 
 def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
@@ -123,6 +125,13 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
     except Exception as exc:
         logger.debug(f"TutorController chưa sẵn sàng hoặc đang khởi tạo stub: {exc}")
 
+    speaking_srv = None
+    try:
+        from services.speaking_service import SpeakingService
+        speaking_srv = SpeakingService()
+    except Exception as exc:
+        logger.debug(f"SpeakingService chưa sẵn sàng hoặc đang khởi tạo stub: {exc}")
+
     container = AppContainer(
         config=app_config,
         auth_controller=auth_ctrl,
@@ -130,5 +139,6 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         navigation_controller=nav_ctrl,
         quiz_controller=quiz_ctrl,
         tutor_controller=tutor_ctrl,
+        speaking_service=speaking_srv,
     )
     return container

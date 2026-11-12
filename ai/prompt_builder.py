@@ -212,3 +212,45 @@ BẮT BUỘC trả về duy nhất một khối JSON hợp lệ theo cấu trúc
   ]
 }}
 ```"""
+
+    @staticmethod
+    def build_topic_speech_prompt(
+        topic_title: str,
+        topic_prompt: str,
+        spoken_text: str,
+    ) -> str:
+        """
+        Tạo prompt yêu cầu Gia sư AI chấm điểm và sửa lỗi diễn đạt cho chế độ Luyện nói theo Chủ đề (Topic Speech).
+        """
+        prompt_guideline = topic_prompt if topic_prompt else topic_title
+
+        return f"""Bạn là một Giám khảo & Gia sư Luyện Nói Tiếng Anh (English Speaking Coach).
+Học sinh vừa thực hiện bài nói tự do theo chủ đề giao tiếp:
+- **Chủ đề**: {topic_title}
+- **Yêu cầu gợi ý**: {prompt_guideline}
+- **Văn bản gỡ băng từ bài nói của học sinh**: "{spoken_text}"
+
+### YÊU CẦU ĐÁNH GIÁ:
+Hãy đánh giá bài nói của học sinh theo các tiêu chí: Phát âm (Pronunciation), Độ trôi chảy (Fluency), và Độ tự nhiên / Ngữ pháp (Naturalness).
+Đồng thời phát hiện các lỗi diễn đạt gượng gạo (Vinglish) và gợi ý cách diễn đạt chuẩn như người bản xứ.
+
+BẮT BUỘC trả về duy nhất một khối JSON hợp lệ theo cấu trúc sau (không kèm markdown ngoài khối json):
+```json
+{{
+  "overall_score": 85.0,
+  "pronunciation_score": 80.0,
+  "fluency_score": 85.0,
+  "naturalness_score": 90.0,
+  "expression_improvements": [
+    {{
+      "original_phrase": "cụm từ học sinh dùng chưa tự nhiên",
+      "improved_phrase": "cách diễn đạt tự nhiên hơn của người bản xứ",
+      "explanation": "giải thích ngắn gọn bằng tiếng Việt vì sao nên nói như vậy"
+    }}
+  ],
+  "native_full_response_rephrasing": "Toàn bộ bài nói được viết lại một cách trôi chảy, tự nhiên và chuẩn văn phong bản xứ",
+  "general_actionable_tips": [
+    "Lời khuyên cụ thể để học sinh cải thiện ngữ điệu, từ vựng hoặc cấu trúc câu"
+  ]
+}}
+```"""

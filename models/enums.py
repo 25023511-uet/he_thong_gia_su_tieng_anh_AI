@@ -45,6 +45,7 @@ class SpeakingPracticeMode(str, Enum):
     """Phân loại chế độ luyện nói tiếng Anh"""
     READ_ALOUD = "READ_ALOUD"                   # Luyện đọc câu mẫu chuẩn xác từng từ
     TOPIC_CONVERSATION = "TOPIC_CONVERSATION"   # Luyện nói tự do theo chủ đề giao tiếp
+    TOPIC_SPEECH = "TOPIC_SPEECH"               # Luyện nói tự do theo chủ đề (Topic Speech)
 
 
 class WordPronunciationStatus(str, Enum):

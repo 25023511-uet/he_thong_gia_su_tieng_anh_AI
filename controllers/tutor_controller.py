@@ -85,6 +85,7 @@ class TutorController(BaseController):
                     conversation_id=conversation_id,
                 )
             except (NotImplementedError, Exception) as exc:
+                print(f"[ERROR TUTOR CONTROLLER CHAT]: {type(exc).__name__} - {str(exc)}")
                 self.logger.warning(f"Fallback Chatbot do adapter lỗi hoặc chưa cài đặt: {exc}")
                 return ChatResponseDTO(
                     answer=(
@@ -93,7 +94,7 @@ class TutorController(BaseController):
                         "1. **Xác định Chủ ngữ** (Số ít hay Số nhiều, đại từ nhân xưng).\n"
                         "2. **Tìm trạng từ chỉ thời gian** để nhận diện thì của câu chính xác nhé!"
                     ),
-                    conversation_id=conversation_id or "fallback-session",
+                    conversation_id=conversation_id or "",
                     latency_ms=10,
                     success=True,
                 )
