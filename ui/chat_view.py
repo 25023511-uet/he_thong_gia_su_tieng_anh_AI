@@ -50,7 +50,7 @@ class ChatTutorView:
             st.markdown(
                 """
                 <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 12px;">
-                    <div style="font-size: 2.2rem; background: #EEF2FF; padding: 6px 12px; border-radius: 12px; border: 1px solid #C7D2FE;">
+                    <div style="font-size: 2.2rem; background: #EFF6FF; padding: 6px 12px; border-radius: 12px; border: 1px solid #BFDBFE;">
                         🤖
                     </div>
                     <div>

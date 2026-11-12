@@ -86,16 +86,54 @@ class TutorController(BaseController):
                 )
             except (NotImplementedError, Exception) as exc:
                 self.logger.warning(f"Fallback Chatbot do adapter lỗi hoặc chưa cài đặt: {exc}")
+                msg_lower = message.lower()
+                if "do" in msg_lower or "does" in msg_lower or "did" in msg_lower:
+                    fallback_reply = (
+                        "**Gia sư AI giải đáp về Trợ động từ (Do / Does / Did):**\n\n"
+                        "• **Does** (kết thúc bằng *-es*): Dùng với chủ ngữ ngôi thứ 3 số ít (*He, She, It, Danh từ số ít*) ở hiện tại.\n"
+                        "• **Do**: Dùng với các ngôi còn lại (*I, You, We, They, Danh từ số nhiều*) ở hiện tại.\n"
+                        "• **Did**: Dùng cho tất cả các ngôi khi hành động đã xảy ra trong quá khứ.\n\n"
+                        "💡 *Lưu ý vàng:* Khi đã mượn trợ động từ Do/Does/Did trong câu phủ định hoặc nghi vấn, động từ chính luôn ở dạng **nguyên thể không chia**!"
+                    )
+                elif "bị động" in msg_lower or "passive" in msg_lower:
+                    fallback_reply = (
+                        "**Gia sư AI giải đáp về Câu bị động (Passive Voice):**\n\n"
+                        "Công thức nền tảng bất biến: $$\\text{S} + \\text{be (chia theo thì)} + \\text{V3/V-ed} + (\\text{by O})$$\n\n"
+                        "• *Hiện tại đơn:* S + am/is/are + V3\n"
+                        "• *Quá khứ đơn:* S + was/were + V3\n"
+                        "• *Hiện tại hoàn thành:* S + have/has been + V3\n\n"
+                        "👉 Nếu tân ngữ là *by them, by people, by someone* thì thường có thể lược bỏ."
+                    )
+                elif "to be" in msg_lower or "am/is/are" in msg_lower or "was/were" in msg_lower:
+                    fallback_reply = (
+                        "**Gia sư AI giải đáp về Động từ To Be:**\n\n"
+                        "• Hiện tại: *I* đi với **am**; *He/She/It/Số ít* đi với **is**; *You/We/They/Số nhiều* đi với **are**.\n"
+                        "• Quá khứ: *I/He/She/It/Số ít* đi với **was**; *You/We/They/Số nhiều* đi với **were**."
+                    )
+                elif "hoàn thành" in msg_lower or "perfect" in msg_lower:
+                    fallback_reply = (
+                        "**Gia sư AI giải đáp về Thì Hiện tại hoàn thành (Present Perfect):**\n\n"
+                        "• Công thức: $$\\text{S} + \\text{have/has} + \\text{V3/V-ed}$$\n"
+                        "• Dấu hiệu thường gặp: *since* (mốc thời gian), *for* (khoảng thời gian), *already, yet, just, ever, never*."
+                    )
+                else:
+                    fallback_reply = (
+                        f"Gia sư AI đã ghi nhận thắc mắc của bạn về: *'{message.strip()}'*.\n\n"
+                        "💡 **Chiến lược ngữ pháp cốt lõi:**\n"
+                        "1. **Xác định Chủ ngữ:** Là danh từ số ít hay số nhiều để chọn trợ động từ phù hợp.\n"
+                        "2. **Tìm trạng từ nhận diện thời gian:** Xem câu đang ở Hiện tại, Quá khứ hay Tương lai.\n"
+                        "3. **Kiểm tra dạng động từ:** Cần dạng nguyên thể, thêm -s/-es hay phân từ 2 (V3)?"
+                    )
+
                 return ChatResponseDTO(
-                    answer=(
-                        f"Gia sư AI đã ghi nhận câu hỏi của bạn: *'{message.strip()}'*.\n\n"
-                        "💡 **Lời khuyên ngữ pháp:** Khi làm các câu trắc nghiệm ngữ pháp, bạn hãy luôn thực hiện 2 bước:\n"
-                        "1. **Xác định Chủ ngữ** (Số ít hay Số nhiều, đại từ nhân xưng).\n"
-                        "2. **Tìm trạng từ chỉ thời gian** để nhận diện thì của câu chính xác nhé!"
-                    ),
-                    conversation_id=conversation_id or "fallback-session",
+                    answer=fallback_reply,
+                    conversation_id=conversation_id or "smart-fallback-session",
                     latency_ms=10,
                     success=True,
                 )
 
         return self._safe_execute("chat_with_tutor", _action)
+
+    def chat(self, user_id: int, message: str, conversation_id: str = "") -> ServiceResponse[ChatResponseDTO]:
+        """Bí danh (alias) tiện ích cho chat_with_tutor"""
+        return self.chat_with_tutor(user_id=user_id, message=message, conversation_id=conversation_id)

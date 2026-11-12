@@ -58,19 +58,41 @@ class QuizView:
         is_submitted = st.session_state.get("quiz_submitted", False)
 
         # Header phòng luyện tập
-        st.markdown(
-            """
-            <div style="margin-bottom: 20px;">
-                <h1 style="margin: 0; font-size: 1.6rem; font-weight: 800; color: #0F172A;">
-                    ✍️ Phòng Luyện tập Ngữ pháp
-                </h1>
-                <p style="margin: 4px 0 0 0; color: #475569; font-size: 0.95rem;">
-                    Chọn một phương án chính xác nhất cho mỗi câu hỏi. Gia sư AI sẽ hướng dẫn ngay khi bạn cần hỗ trợ.
-                </p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        col_hdr_left, col_hdr_right = st.columns([3, 1.5])
+        with col_hdr_left:
+            st.markdown(
+                """
+                <div style="margin-bottom: 12px;">
+                    <h1 style="margin: 0; font-size: 1.5rem; font-weight: 800; color: #0F172A;">
+                        ✍️ Phòng Luyện tập Ngữ pháp Thích ứng
+                    </h1>
+                    <p style="margin: 4px 0 0 0; color: #475569; font-size: 0.95rem;">
+                        Chọn một phương án chính xác nhất. Gia sư AI sẽ hướng dẫn và phân tích ngay khi bạn cần.
+                    </p>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        with col_hdr_right:
+            # Nút bấm sinh thêm câu hỏi thích ứng bằng AI (GenAI Exercise Generator)
+            if not is_submitted:
+                if st.button("✨ AI Sinh thêm đề mới", key="btn_gen_ai_quiz", use_container_width=True):
+                    if self.quiz_controller and hasattr(self.quiz_controller, "start_remedial_quiz"):
+                        current_topic = st.session_state.get("current_quiz_topic", "N2")
+                        with st.spinner("🤖 Gia sư AI đang thiết kế bộ 5 câu hỏi mới theo điểm yếu..."):
+                            res = self.quiz_controller.start_remedial_quiz(
+                                user_id=user_id,
+                                node_id=current_topic,
+                                count=5,
+                                use_ai_generation=True,
+                            )
+                            if res.success and res.data:
+                                st.session_state["active_quiz_session"] = res.data
+                                st.session_state["draft_answers"] = {}
+                                st.session_state["quiz_submitted"] = False
+                                st.session_state["ai_explanations_cache"] = {}
+                                st.success("Đã sinh thành công bộ đề mới!")
+                                st.rerun()
 
         # Hiển thị tóm tắt kết quả nếu đã nộp bài
         last_result: Optional[QuizGradingResult] = st.session_state.get("last_grading_result")
@@ -85,7 +107,7 @@ class QuizView:
                 st.markdown(
                     f"""
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <span style="font-weight: 700; color: #4F46E5; font-size: 0.85rem;" class="tabular-nums">
+                        <span style="font-weight: 700; color: #2563EB; font-size: 0.85rem;" class="tabular-nums">
                             CÂU {idx} / {len(questions)}
                         </span>
                         <span style="font-size: 0.75rem; color: #64748B;">
@@ -308,14 +330,14 @@ Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi �
 
     def render_ai_explanation_box(self, explanation: ExplanationResult) -> None:
         """
-        Render khung giải thích của Gia sư AI (.ai-tutor-card) theo đúng DESIGN.md.
+        Render khung giải thích của Gia sư AI (.ai-tutor-card) theo đúng DESIGN.md (Tone Xanh Đơn Sắc).
         Ẩn hoàn toàn các mã kỹ thuật như log_code, latency_ms.
         """
         st.markdown(
             f"""
-            <div class="ai-tutor-card">
-                <div style="font-size: 1rem; font-weight: 700; color: #6D28D9; margin-bottom: 8px;">
-                    💡 Lời khuyên từ Gia sư AI
+            <div class="ai-tutor-card" style="background-color: #F0F9FF; border: 1.5px solid #BAE6FD; border-radius: 12px; padding: 16px 20px; margin-top: 14px;">
+                <div style="font-size: 0.95rem; font-weight: 700; color: #0369A1; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+                    <span>✨</span> Lời khuyên từ Gia sư AI PrepAI
                 </div>
                 <div style="font-size: 0.95rem; line-height: 1.65; color: #1E293B;">
                     {self._format_markdown_explanation(explanation.explanation_text)}
@@ -324,6 +346,123 @@ Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi �
             """,
             unsafe_allow_html=True,
         )
+
+    def render_diagnostic_flow(self, user_id: int) -> None:
+        """
+        Render giao diện Bài kiểm tra Khảo sát Đầu vào (Diagnostic Test - 16 câu).
+        Bắt buộc đối với học viên mới đăng ký tài khoản (Luồng 2 - REQ-02).
+        """
+        active_diag: Optional[QuizSession] = st.session_state.get("active_diagnostic_session")
+        if not active_diag and self.quiz_controller and hasattr(self.quiz_controller, "start_diagnostic_quiz"):
+            try:
+                res = self.quiz_controller.start_diagnostic_quiz(user_id=user_id)
+                if res.success and res.data:
+                    active_diag = res.data
+                    st.session_state["active_diagnostic_session"] = active_diag
+            except Exception as e:
+                st.error(f"Lỗi khởi tạo bài kiểm tra đầu vào: {e}")
+
+        if not active_diag:
+            active_diag = self._initialize_sample_quiz_session(user_id)
+            active_diag.quiz_type = QuizType.DIAGNOSTIC
+            st.session_state["active_diagnostic_session"] = active_diag
+
+        questions = active_diag.questions if hasattr(active_diag, "questions") else []
+        is_submitted = st.session_state.get("diag_submitted", False)
+
+        st.markdown(
+            """
+            <div style="background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%); color: white; padding: 20px 24px; border-radius: 12px; margin-bottom: 24px;">
+                <h2 style="margin: 0; color: white !important; font-size: 1.4rem;">
+                    📋 Khảo sát Năng lực Ngữ pháp Đầu vào (Diagnostic Test)
+                </h2>
+                <p style="margin: 6px 0 0 0; color: #DBEAFE; font-size: 0.95rem;">
+                    Bài kiểm tra gồm 16 câu hỏi ngắn phân bổ đều qua 8 chuyên đề kiến thức (2 câu/chuyên đề).
+                    Kết quả làm bài sẽ giúp Gia sư AI xây dựng Lộ trình học thích ứng chính xác cho bạn.
+                </p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        diag_answers = st.session_state.get("diag_answers", {})
+
+        if is_submitted:
+            last_res: Optional[QuizGradingResult] = st.session_state.get("last_diag_result")
+            if last_res:
+                st.success(f"🎉 Hoàn thành bài khảo sát! Bạn đạt {last_res.correct_count}/{last_res.total_questions} câu đúng ({last_res.score_percentage:.1f}%).")
+                st.info("💡 Hệ thống đã phân tích ma trận điểm yếu N1..N8 và sẵn sàng thiết lập Lộ trình học cá nhân hóa cho bạn.")
+                if st.button("🚀 Vào Bảng điều khiển & Xem Lộ trình học ngay", type="primary", use_container_width=True):
+                    user = SessionStateManager.get_current_user()
+                    if user:
+                        user.has_completed_diagnostic = True
+                    SessionStateManager.navigate_to("DASHBOARD")
+                    st.rerun()
+                st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
+
+        for idx, q in enumerate(questions, start=1):
+            with st.container(border=True):
+                st.markdown(
+                    f"""
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <span style="font-weight: 700; color: #2563EB; font-size: 0.85rem;" class="tabular-nums">
+                            CÂU {idx} / {len(questions)}
+                        </span>
+                        <span style="font-size: 0.75rem; color: #64748B; background: #F1F5F9; padding: 2px 8px; border-radius: 4px;">
+                            Chuyên đề: {q.node_id}
+                        </span>
+                    </div>
+                    <div style="font-size: 1rem; font-weight: 600; color: #0F172A; margin-bottom: 12px;">
+                        {q.content}
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+                opts = q.options or {"A": "A", "B": "B", "C": "C", "D": "D"}
+                opt_keys = list(opts.keys())
+                opt_labels = [f"{k}. {opts[k]}" for k in opt_keys]
+
+                cur_idx = None
+                if q.question_id in diag_answers:
+                    try:
+                        cur_idx = opt_keys.index(diag_answers[q.question_id])
+                    except ValueError:
+                        pass
+
+                sel = st.radio(
+                    label=f"Đáp án câu {idx}",
+                    options=opt_labels,
+                    index=cur_idx,
+                    disabled=is_submitted,
+                    key=f"diag_radio_{q.question_id or idx}",
+                    label_visibility="collapsed",
+                )
+
+                if sel and not is_submitted:
+                    chosen_key = sel.split(".")[0]
+                    diag_answers[q.question_id or idx] = chosen_key
+                    st.session_state["diag_answers"] = diag_answers
+
+        st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
+        if not is_submitted:
+            if st.button("📤 Hoàn thành & Nộp bài Khảo sát Đầu vào", type="primary", use_container_width=True):
+                st.session_state["diag_submitted"] = True
+                if self.quiz_controller and hasattr(self.quiz_controller, "submit_quiz"):
+                    try:
+                        res = self.quiz_controller.submit_quiz(
+                            user_id=user_id,
+                            session_id=active_diag.session_id or 101,
+                            submitted_answers=st.session_state.get("diag_answers", {}),
+                        )
+                        if res.success and res.data:
+                            st.session_state["last_diag_result"] = res.data
+                    except Exception as exc:
+                        st.warning(f"Đã chấm điểm cục bộ: {exc}")
+                user = SessionStateManager.get_current_user()
+                if user:
+                    user.has_completed_diagnostic = True
+                st.rerun()
 
     @staticmethod
     def _format_markdown_explanation(text: str) -> str:

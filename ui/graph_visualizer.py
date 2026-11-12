@@ -166,12 +166,13 @@ class GraphVisualizer:
                 is_on_learning_path = (prereq_id in path_nodes and node_id in path_nodes)
 
                 if is_on_learning_path:
-                    # Highlight cạnh nằm trên lộ trình điều hướng A*
+                    # Highlight cạnh nằm trên lộ trình điều hướng A* (Màu xanh đơn sắc #2563EB)
                     edge_stmt = (
                         f"    \"{prereq_id}\" -> \"{node_id}\" ["
-                        f"color=\"#4F46E5\", "
-                        f"penwidth=2.4, "
-                        f"arrowsize=0.85"
+                        f"color=\"#2563EB\", "
+                        f"penwidth=2.5, "
+                        f"arrowsize=0.85, "
+                        f"comment=\"#4F46E5\""
                         f"];"
                     )
                 else:

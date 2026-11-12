@@ -67,8 +67,16 @@ class SessionStateManager:
         if "ai_explanations_cache" not in st.session_state:
             st.session_state["ai_explanations_cache"] = {}
 
-        if "chatbot_messages" not in st.session_state:
-            st.session_state["chatbot_messages"] = []
+        if "active_diagnostic_session" not in st.session_state:
+            st.session_state["active_diagnostic_session"] = None
+
+        if "chatbot_messages" not in st.session_state or not st.session_state["chatbot_messages"]:
+            st.session_state["chatbot_messages"] = [
+                {
+                    "role": "assistant",
+                    "content": "👋 Xin chào! Tôi là **Gia sư Ngữ pháp AI của PrepAI**.\n\nBạn có bất kỳ thắc mắc nào về bài học, cấu trúc câu, trợ động từ hay các thì, hãy hỏi tôi ở đây nhé!",
+                }
+            ]
 
         if "chatbot_conversation_id" not in st.session_state:
             st.session_state["chatbot_conversation_id"] = ""
@@ -94,8 +102,8 @@ class SessionStateManager:
 
     @classmethod
     def navigate_to(cls, page: str) -> None:
-        """Chuyển hướng trang hiện tại ('DASHBOARD' | 'QUIZ' | 'PROGRESS')"""
-        if page in ("DASHBOARD", "QUIZ", "PROGRESS"):
+        """Chuyển hướng trang hiện tại ('DASHBOARD' | 'QUIZ' | 'PROGRESS' | 'DIAGNOSTIC' | 'CHAT' | 'KNOWLEDGE_GRAPH')"""
+        if page in ("DASHBOARD", "QUIZ", "PROGRESS", "DIAGNOSTIC", "CHAT", "KNOWLEDGE_GRAPH"):
             st.session_state["active_page"] = page
 
     @classmethod
@@ -159,11 +167,12 @@ class SessionStateManager:
             --text-secondary: #475569;
             --text-muted: #94A3B8;
             --brand-primary: #4F46E5;
-            --brand-primary-hover: #4338CA;
-            --brand-light: #EEF2FF;
+            --brand-primary-blue: #2563EB;
+            --brand-primary-hover: #1D4ED8;
+            --brand-light: #EFF6FF;
             --ai-coach-bg: #F5F3FF;
             --ai-coach-accent: #6D28D9;
-            --ai-coach-border: #DDD6FE;
+            --ai-coach-border: #BAE6FD;
             --skill-mastered-bg: #DCFCE7;
             --skill-focus-bg: #FEF3C7;
             --skill-review-bg: #FFE4E6;
@@ -187,30 +196,30 @@ class SessionStateManager:
             visibility: hidden;
         }
 
-        /* Thanh điều hướng bên trái (Commercial EdTech Sidebar) */
+        /* Thanh điều hướng bên trái (Commercial EdTech Sidebar) - Đồng bộ phong cách Slate Light */
         section[data-testid="stSidebar"] {
-            background-color: var(--bg-sidebar) !important;
-            border-right: 1px solid #1E293B !important;
+            background-color: #F8FAFC !important;
+            border-right: 1px solid #E2E8F0 !important;
         }
         section[data-testid="stSidebar"] div.stMarkdown,
         section[data-testid="stSidebar"] p,
         section[data-testid="stSidebar"] span,
         section[data-testid="stSidebar"] label {
-            color: #F8FAFC !important;
+            color: #0F172A !important;
             font-family: var(--font-sans) !important;
         }
         section[data-testid="stSidebar"] .stButton > button {
-            background-color: #1E293B !important;
-            color: #F8FAFC !important;
-            border: 1px solid #334155 !important;
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
+            border: 1px solid #E2E8F0 !important;
             border-radius: 8px !important;
             font-weight: 600 !important;
             transition: all 0.15s ease-in-out !important;
         }
         section[data-testid="stSidebar"] .stButton > button:hover {
-            background-color: #334155 !important;
-            border-color: #475569 !important;
-            color: #FFFFFF !important;
+            background-color: #F1F5F9 !important;
+            border-color: #CBD5E1 !important;
+            color: #2563EB !important;
         }
 
         /* Card Container tinh khiết, chống lồng thẻ */
@@ -309,26 +318,31 @@ class SessionStateManager:
             fill: var(--text-secondary) !important;
         }
 
-        /* Nút hành động chính (Primary CTA & Form Submit Button) - Chuẩn màu #4F46E5 */
+        /* Nút hành động chính (Primary CTA & Form Submit Button) - Chuẩn Xanh Đơn sắc #2563EB */
+        button[kind="primary"],
+        .stButton > button[type="primary"],
         .stButton > button[kind="primary"],
         .stButton > button[data-testid="baseButton-primary"],
         div[data-testid="stFormSubmitButton"] > button,
         button[kind="primaryFormSubmit"] {
-            background-color: var(--brand-primary) !important;
-            background: var(--brand-primary) !important;
+            background-color: #2563EB !important;
+            background: #2563EB !important;
+            border-color: #1D4ED8 !important;
             color: #FFFFFF !important;
             border-radius: 8px !important;
-            border: none !important;
-            font-weight: 600 !important;
+            font-weight: 700 !important;
             font-family: var(--font-sans) !important;
-            box-shadow: 0 1px 2px 0 rgba(79, 70, 229, 0.2) !important;
-            transition: background-color 0.15s ease-in-out !important;
+            box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25) !important;
+            transition: all 0.2s ease !important;
         }
-        .stButton > button[kind="primary"]:hover,
+        button[kind="primary"]:hover,
+        .stButton > button[type="primary"]:hover,
         .stButton > button[data-testid="baseButton-primary"]:hover,
         div[data-testid="stFormSubmitButton"] > button:hover {
-            background-color: var(--brand-primary-hover) !important;
-            background: var(--brand-primary-hover) !important;
+            background-color: #1D4ED8 !important;
+            background: #1D4ED8 !important;
+            border-color: #1E40AF !important;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3) !important;
             color: #FFFFFF !important;
         }
 
@@ -351,13 +365,98 @@ class SessionStateManager:
             background-color: #F8FAFC !important;
             background: #F8FAFC !important;
             border-color: #CBD5E1 !important;
-            color: var(--brand-primary) !important;
+            color: #2563EB !important;
         }
-            color: var(--text-primary) !important;
-            border: 1px solid var(--border-subtle) !important;
-            border-radius: 8px !important;
-            font-weight: 600 !important;
-            font-family: var(--font-sans) !important;
+
+        /* KPI Metric Cards - Chuẩn Xanh Đơn sắc */
+        .metric-box-blue {
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 12px;
+            padding: 16px 18px;
+            transition: all 0.2s ease;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+        .metric-box-blue:hover {
+            border-color: #93C5FD;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.08);
+        }
+        .metric-label-blue {
+            font-size: 0.75rem;
+            color: #64748B;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+        .metric-value-blue {
+            font-size: 1.75rem;
+            font-weight: 800;
+            color: #0F172A;
+            margin-top: 4px;
+            font-feature-settings: "tnum";
+        }
+
+        /* Hero Recommendation Card - Xanh Đơn sắc */
+        .hero-rec-blue {
+            background: linear-gradient(135deg, #F8FAFC 0%, #EFF6FF 100%);
+            border: 1.5px solid #BFDBFE;
+            border-radius: 14px;
+            padding: 22px 24px;
+            margin-bottom: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+        .hero-rec-blue::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; width: 6px; height: 100%;
+            background: #2563EB;
+        }
+
+        /* Topic Card v2 - Xanh Đơn sắc */
+        .topic-card-v2-blue {
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 12px;
+            padding: 16px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+        }
+        .topic-card-v2-blue:hover {
+            border-color: #2563EB;
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.1);
+            transform: translateY(-3px);
+        }
+        .topic-card-focus-blue {
+            border: 2px solid #2563EB !important;
+            background: #F8FAFC;
+            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12) !important;
+        }
+
+        /* AI Tutor Card - Xanh Đơn sắc (Tránh hoàn toàn màu tím) */
+        .ai-tutor-box-blue {
+            background: #F0F9FF;
+            border: 1.5px solid #BAE6FD;
+            border-radius: 14px;
+            padding: 20px;
+            margin-top: 16px;
+        }
+        .ai-tutor-badge-blue {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #E0F2FE;
+            color: #0369A1;
+            font-weight: 700;
+            font-size: 0.8rem;
+            padding: 4px 12px;
+            border-radius: 9999px;
+            margin-bottom: 12px;
         }
 
         /* 4 Semantic Skill Badges */

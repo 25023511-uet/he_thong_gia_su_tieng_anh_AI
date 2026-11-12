@@ -31,7 +31,7 @@ class AuthView:
             st.markdown(
                 """
                 <div style="text-align: center; margin-bottom: 24px; padding-top: 20px;">
-                    <div style="font-size: 2.2rem; font-weight: 800; color: #4F46E5; letter-spacing: -0.03em;">
+                    <div style="font-size: 2.2rem; font-weight: 800; color: #1D4ED8; letter-spacing: -0.03em;">
                         🎓 PrepAI English
                     </div>
                     <div style="font-size: 0.95rem; color: #475569; margin-top: 6px;">
@@ -135,8 +135,12 @@ class AuthView:
                         )
                         if response.success and response.data:
                             SessionStateManager.set_current_user(response.data)
-                            SessionStateManager.navigate_to("DASHBOARD")
-                            st.success("Đăng ký tài khoản thành công! Đang chuyển hướng...")
+                            if not response.data.has_completed_diagnostic:
+                                SessionStateManager.navigate_to("DIAGNOSTIC")
+                                st.success("Đăng ký thành công! Đang chuyển đến Bài kiểm tra khảo sát đầu vào...")
+                            else:
+                                SessionStateManager.navigate_to("DASHBOARD")
+                                st.success("Đăng ký tài khoản thành công! Đang chuyển hướng...")
                             st.rerun()
                         else:
                             st.error(response.message or "Đăng ký không thành công.")
@@ -153,6 +157,6 @@ class AuthView:
                         has_completed_diagnostic=False,
                     )
                     SessionStateManager.set_current_user(new_user)
-                    SessionStateManager.navigate_to("DASHBOARD")
-                    st.success("Tạo tài khoản thành công! Đang chuyển hướng...")
+                    SessionStateManager.navigate_to("DIAGNOSTIC")
+                    st.success("Tạo tài khoản thành công! Đang chuyển đến Bài kiểm tra khảo sát đầu vào...")
                     st.rerun()

@@ -50,6 +50,16 @@ def test_session_state_initialization(monkeypatch):
 
     assert st.session_state["active_page"] == "DASHBOARD"
 
+    # Kiểm tra navigate_to bao gồm KNOWLEDGE_GRAPH
+    SessionStateManager.navigate_to("KNOWLEDGE_GRAPH")
+    assert st.session_state["active_page"] == "KNOWLEDGE_GRAPH"
+    SessionStateManager.navigate_to("QUIZ")
+    assert st.session_state["active_page"] == "QUIZ"
+    SessionStateManager.navigate_to("CHAT")
+    assert st.session_state["active_page"] == "CHAT"
+    SessionStateManager.navigate_to("DASHBOARD")
+    assert st.session_state["active_page"] == "DASHBOARD"
+
 
 def test_weakness_to_mastery_pct_converter():
     """Kiểm tra công thức quy đổi: mastery_pct = int(round((10.0 - weakness_score) * 10))"""
