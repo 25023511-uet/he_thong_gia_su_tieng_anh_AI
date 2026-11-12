@@ -94,7 +94,7 @@ class TutorController(BaseController):
                         "1. **Xác định Chủ ngữ** (Số ít hay Số nhiều, đại từ nhân xưng).\n"
                         "2. **Tìm trạng từ chỉ thời gian** để nhận diện thì của câu chính xác nhé!"
                     ),
-                    conversation_id=conversation_id or "",
+                    conversation_id="",
                     latency_ms=10,
                     success=True,
                 )

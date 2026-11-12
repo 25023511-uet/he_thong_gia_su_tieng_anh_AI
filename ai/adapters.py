@@ -895,7 +895,77 @@ class DifyAdapter(LLMApiAdapter):
         raw_url = os.getenv('DIFY_API_URL', 'https://api.dify.ai/v1') or 'https://api.dify.ai/v1'
         self.base_url = raw_url.strip().strip('"').strip("'").rstrip('/')
         self.api_key = (os.getenv('DIFY_API_KEY', '') or '').strip().strip('"').strip("'")
-        self.timeout_sec = 30
+        raw_timeout = os.getenv("DIFY_TIMEOUT_SEC") or os.getenv("LLM_TIMEOUT_SEC")
+        self.timeout_sec = int(raw_timeout) if raw_timeout else 60
+        self.max_retries = int(os.getenv("LLM_MAX_RETRIES", 2))
+
+    def _execute_dify_request(
+        self,
+        url: str,
+        payload: dict,
+        headers: dict,
+        is_chat: bool = False,
+    ) -> requests.Response:
+        """
+        Thực hiện HTTP POST tới Dify API với cơ chế tự phục hồi toàn diện:
+        1. Tự động thử lại khi Timeout hoặc mất kết nối mạng.
+        2. Tự động reset conversation_id khi gặp lỗi 404 (Not Found) hoặc 400 (UUID không tồn tại/hết hạn trên Dify).
+        3. Tự động retry khi mô hình phía sau Dify (Gemini) bị quá tải tạm thời (high demand / spikes in demand).
+        4. Tự động retry khi gặp HTTP 429 hoặc 5xx.
+        """
+        last_exception = None
+        max_attempts = max(1, self.max_retries + 1)
+
+        for attempt in range(max_attempts):
+            try:
+                response = requests.post(url, json=payload, headers=headers, timeout=self.timeout_sec)
+
+                # Trường hợp 1: conversation_id không tồn tại (404) hoặc không hợp lệ (400)
+                if is_chat and payload.get("conversation_id"):
+                    err_text = response.text.lower()
+                    if response.status_code == 404 or (
+                        response.status_code == 400 and any(
+                            k in err_text for k in ("conversation", "not found", "not exist", "invalid_param")
+                        )
+                    ):
+                        print(f"[DIFY AUTO-RECOVERY]: Reset conversation_id '{payload.get('conversation_id')}' về rỗng do không tồn tại trên Dify (HTTP {response.status_code}). Tạo phiên hội thoại mới...")
+                        payload["conversation_id"] = ""
+                        response = requests.post(url, json=payload, headers=headers, timeout=self.timeout_sec)
+
+                # Trường hợp 2: Mô hình AI phía sau Dify bị quá tải tạm thời (Gemini spikes / high demand)
+                if response.status_code in (400, 429, 500, 502, 503, 504):
+                    err_text = response.text.lower()
+                    is_transient = any(
+                        k in err_text for k in ("high demand", "spikes in demand", "try again later", "temporarily", "overloaded", "rate limit")
+                    ) or response.status_code in (429, 502, 503, 504)
+
+                    if is_transient and attempt < max_attempts - 1:
+                        sleep_s = 2.0 * (attempt + 1)
+                        print(f"[DIFY RETRY]: Dify trả về lỗi tạm thời (HTTP {response.status_code}): {response.text[:120]}. Thử lại lần {attempt + 2}/{max_attempts} sau {sleep_s}s...")
+                        time.sleep(sleep_s)
+                        continue
+
+                if response.status_code != 200:
+                    print(f"[DEBUG DIFY API ERROR {response.status_code}]: {response.text}")
+                response.raise_for_status()
+                return response
+
+            except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
+                last_exception = exc
+                if attempt < max_attempts - 1:
+                    sleep_s = 2.0 * (attempt + 1)
+                    print(f"[DIFY RETRY]: Quá thời gian chờ ({self.timeout_sec}s) hoặc gián đoạn mạng ({exc}). Thử lại lần {attempt + 2}/{max_attempts} sau {sleep_s}s...")
+                    time.sleep(sleep_s)
+                    continue
+                raise AIServiceUnavailableError(
+                    f"Kết nối tới Dify API bị quá thời gian ({self.timeout_sec}s) hoặc mất mạng sau {max_attempts} lần thử: {str(exc)}"
+                ) from exc
+            except requests.exceptions.HTTPError as exc:
+                last_exception = exc
+                raise
+
+        if last_exception:
+            raise last_exception
 
     def call_api_explain(self, prompt: str) -> LLMResponse:
         start_time = time.perf_counter()
@@ -931,10 +1001,7 @@ class DifyAdapter(LLMApiAdapter):
         try:
             raw_target_url = os.getenv("DIFY_EXPLAIN_API_URL") or f"{self.base_url}/completion-messages"
             url = raw_target_url.strip().strip('"').strip("'")
-            response = requests.post(url, json=payload, headers=headers, timeout=self.timeout_sec)
-            if response.status_code != 200:
-                print(f"[DEBUG DIFY EXPLAIN ERROR]: {response.text}")
-            response.raise_for_status()
+            response = self._execute_dify_request(url, payload, headers, is_chat=False)
 
             raw_text = response.json().get("answer", "")
             latency = int((time.perf_counter() - start_time) * 1000)
@@ -979,10 +1046,7 @@ class DifyAdapter(LLMApiAdapter):
         try:
             raw_target_url = os.getenv("DIFY_QUIZ_API_URL") or f"{self.base_url}/completion-messages"
             url = raw_target_url.strip().strip('"').strip("'")
-            response = requests.post(url, json=payload, headers=headers, timeout=self.timeout_sec)
-            if response.status_code != 200:
-                print(f"[DEBUG DIFY QUIZ ERROR]: {response.text}")
-            response.raise_for_status()
+            response = self._execute_dify_request(url, payload, headers, is_chat=False)
 
             raw_text = response.json().get("answer", "")
             latency = int((time.perf_counter() - start_time) * 1000)
@@ -1053,15 +1117,7 @@ class DifyAdapter(LLMApiAdapter):
         }
 
         try:
-            response = requests.post(url, json=payload, headers=headers, timeout=self.timeout_sec)
-            # Tự động retry nếu mã hội thoại cũ không tồn tại hoặc hết hạn trên Dify
-            if response.status_code == 400 and ("conversation_id" in response.text or "not found" in response.text):
-                payload["conversation_id"] = ""
-                response = requests.post(url, json=payload, headers=headers, timeout=self.timeout_sec)
-
-            if response.status_code != 200:
-                print(f"[DEBUG DIFY CHAT ERROR]: {response.status_code} - {response.text}")
-            response.raise_for_status()
+            response = self._execute_dify_request(url, payload, headers, is_chat=True)
 
             res_data = response.json()
             answer = res_data.get("answer", "")
