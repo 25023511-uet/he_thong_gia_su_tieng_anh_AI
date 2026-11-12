@@ -58,34 +58,68 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
     quiz_ctrl = None
     tutor_ctrl = None
 
-    # Thử nạp các Controllers nếu đã được triển khai trong tầng controllers/
+    # Khởi tạo các Service dùng chung (Shared Singletons) để đồng bộ trạng thái giữa Dashboard & Quiz
+    from models.graph_models import KnowledgeGraph
+    from services.ai_tutor_service import AITutorService
+    from services.diagnostic_service import DiagnosticService
+    from services.grading_service import QuizGradingService
+    from services.navigation_service import NavigationService
+    from services.progress_service import ProgressService
+    from services.user_service import UserService
+
+    shared_graph = KnowledgeGraph.create_default_8_node_graph()
+    shared_user_service = UserService()
+    shared_progress_service = ProgressService(graph=shared_graph)
+    shared_nav_service = NavigationService(graph=shared_graph, progress_service=shared_progress_service)
+    shared_ai_tutor_service = AITutorService()
+    shared_diagnostic_service = DiagnosticService()
+    shared_grading_service = QuizGradingService()
+
+    # Thử nạp các Controllers và tiêm các Service dùng chung
     try:
         from controllers.auth_controller import AuthController
-        auth_ctrl = AuthController()
+        auth_ctrl = AuthController(user_service=shared_user_service)
     except Exception as exc:
         logger.debug(f"AuthController chưa sẵn sàng hoặc đang khởi tạo stub: {exc}")
 
     try:
         from controllers.dashboard_controller import DashboardController
-        dash_ctrl = DashboardController()
+        dash_ctrl = DashboardController(
+            progress_service=shared_progress_service,
+            navigation_service=shared_nav_service,
+            user_service=shared_user_service,
+            graph=shared_graph,
+        )
     except Exception as exc:
         logger.debug(f"DashboardController chưa sẵn sàng hoặc đang khởi tạo stub: {exc}")
 
     try:
         from controllers.navigation_controller import NavigationController
-        nav_ctrl = NavigationController()
+        nav_ctrl = NavigationController(
+            navigation_service=shared_nav_service,
+            progress_service=shared_progress_service,
+            user_service=shared_user_service,
+            graph=shared_graph,
+        )
     except Exception as exc:
         logger.debug(f"NavigationController chưa sẵn sàng hoặc đang khởi tạo stub: {exc}")
 
     try:
         from controllers.quiz_controller import QuizController
-        quiz_ctrl = QuizController()
+        quiz_ctrl = QuizController(
+            diagnostic_service=shared_diagnostic_service,
+            grading_service=shared_grading_service,
+            ai_tutor_service=shared_ai_tutor_service,
+            progress_service=shared_progress_service,
+            navigation_service=shared_nav_service,
+            user_service=shared_user_service,
+        )
     except Exception as exc:
         logger.debug(f"QuizController chưa sẵn sàng hoặc đang khởi tạo stub: {exc}")
 
     try:
         from controllers.tutor_controller import TutorController
-        tutor_ctrl = TutorController()
+        tutor_ctrl = TutorController(ai_tutor_service=shared_ai_tutor_service)
     except Exception as exc:
         logger.debug(f"TutorController chưa sẵn sàng hoặc đang khởi tạo stub: {exc}")
 

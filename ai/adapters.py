@@ -10,12 +10,13 @@ import os
 import io
 import json
 import time
+import uuid
 try:
     import requests
 except ImportError:
     requests = None
 from abc import ABC, abstractmethod
-from typing import Optional
+from typing import Dict, List, Optional
 
 from config.settings import AIConfig, settings
 from models.dto import ChatResponseDTO, LLMResponse, SpeechTranscriptionResult
@@ -213,13 +214,14 @@ class GeminiAdapter(LLMApiAdapter):
 
         # Khởi tạo client kết nối (hỗ trợ SDK mới google.genai hoặc google.generativeai)
         self._client = self._init_gemini_client()
+        self._chat_histories: Dict[str, List[Dict[str, str]]] = {}
 
     def _init_gemini_client(self):
         """Khởi tạo client từ thư viện khả dụng"""
         try:
-            # Thử thư viện thế hệ mới chính thức: google-genai
+            # Thử thư viện thế hệ mới chính thức: google-genai (dùng v1beta để hỗ trợ các model mới nhất)
             from google import genai
-            return genai.Client(api_key=self.api_key)
+            return genai.Client(api_key=self.api_key, http_options={"api_version": "v1beta"})
         except ImportError:
             pass
 
@@ -261,19 +263,70 @@ class GeminiAdapter(LLMApiAdapter):
             f"Không thể kết nối tới Google Gemini API sau {self.max_retries + 1} lần thử: {str(last_exception)}"
         ) from last_exception
 
+    def _expand_explain_prompt(self, prompt: str) -> str:
+        """Nếu prompt là chuỗi JSON 4 biến của Dify, tự động chuyển thành prompt chi tiết cho Gemini."""
+        try:
+            data = json.loads(prompt)
+            if isinstance(data, dict) and "question_content" in data:
+                return (
+                    "Bạn là Gia sư Tiếng Anh AI chuyên nghiệp của hệ thống PrepAI.\n"
+                    "Hãy phân tích lỗi sai của học sinh bằng tiếng Việt dễ hiểu.\n"
+                    f"- Chủ đề ngữ pháp: {data.get('node_name', 'Ngữ pháp tiếng Anh')}\n"
+                    f"- Câu hỏi: {data.get('question_content', '')}\n"
+                    f"- Học sinh chọn sai: {data.get('wrong_answer', '')}\n"
+                    f"- Đáp án đúng: {data.get('correct_answer', '')}\n\n"
+                    "Trả về duy nhất 1 JSON object hợp lệ (không bọc markdown) với 3 trường:\n"
+                    '{"error_type": "Tên loại lỗi ngữ pháp ngắn gọn", '
+                    '"explanation": "Giải thích chi tiết vì sao lựa chọn của học sinh sai và vì sao đáp án đúng chính xác", '
+                    '"advice": "Mẹo ghi nhớ nhanh hoặc công thức cốt lõi"}'
+                )
+        except (json.JSONDecodeError, TypeError):
+            pass
+        return prompt
+
+    def _expand_quiz_prompt(self, prompt: str) -> str:
+        """Nếu prompt là chuỗi JSON 4 biến của Dify, tự động chuyển thành prompt sinh đề JSON chuẩn cho Gemini."""
+        try:
+            data = json.loads(prompt)
+            if isinstance(data, dict) and ("node_id" in data or "node_name" in data):
+                node_id = data.get("node_id", "N1")
+                node_name = data.get("node_name", "Ngữ pháp tiếng Anh")
+                count = data.get("count", "5")
+                weakness = data.get("weakness_score", "5.0")
+                return (
+                    f"Bạn là chuyên gia ra đề thi tiếng Anh.\n"
+                    f"Hãy tạo đúng {count} câu hỏi trắc nghiệm tiếng Anh hoàn toàn mới, đa dạng, không trùng lặp "
+                    f"cho chuyên đề: '{node_name}' (mã {node_id}), phù hợp với học sinh có điểm yếu {weakness}/10.0.\n\n"
+                    "BẮT BUỘC trả về duy nhất một mảng JSON (JSON array) gồm các object có đúng cấu trúc sau:\n"
+                    '[\n'
+                    '  {\n'
+                    '    "content": "Nội dung câu hỏi điền từ hoặc chọn đáp án...",\n'
+                    '    "options": {"A": "...", "B": "...", "C": "...", "D": "..."},\n'
+                    '    "correct_option": "A",\n'
+                    '    "difficulty": 1,\n'
+                    '    "explanation": "Giải thích ngắn gọn bằng tiếng Việt vì sao đáp án này đúng"\n'
+                    '  }\n'
+                    ']\n'
+                    "Lưu ý: correct_option chỉ được là 'A', 'B', 'C' hoặc 'D'; difficulty là số nguyên 1, 2 hoặc 3."
+                )
+        except (json.JSONDecodeError, TypeError):
+            pass
+        return prompt
+
     def call_api_explain(self, prompt: str) -> LLMResponse:
         start_time = time.perf_counter()
+        final_prompt = self._expand_explain_prompt(prompt)
 
         def _call() -> str:
             # Nếu là client của google-genai mới
             if hasattr(self._client, "models"):
                 response = self._client.models.generate_content(
                     model=self.model_name,
-                    contents=prompt,
+                    contents=final_prompt,
                 )
                 return response.text
             # Nếu là client của google.generativeai
-            response = self._client.generate_content(prompt)
+            response = self._client.generate_content(final_prompt)
             return response.text
 
         try:
@@ -292,20 +345,21 @@ class GeminiAdapter(LLMApiAdapter):
 
     def call_api_generate_quiz(self, prompt: str) -> LLMResponse:
         start_time = time.perf_counter()
+        final_prompt = self._expand_quiz_prompt(prompt)
 
         def _call() -> str:
             if hasattr(self._client, "models"):
                 # google-genai SDK mới hỗ trợ config mime-type
                 response = self._client.models.generate_content(
                     model=self.model_name,
-                    contents=prompt,
+                    contents=final_prompt,
                     config={"response_mime_type": "application/json", "temperature": self.temperature},
                 )
                 return response.text
 
             # google-generativeai SDK legacy
             generation_config = {"response_mime_type": "application/json", "temperature": self.temperature}
-            response = self._client.generate_content(prompt, generation_config=generation_config)
+            response = self._client.generate_content(final_prompt, generation_config=generation_config)
             return response.text
 
         try:
@@ -321,6 +375,63 @@ class GeminiAdapter(LLMApiAdapter):
             raise
         except Exception as exc:
             raise AIServiceUnavailableError(f"Lỗi không xác định khi gọi Gemini Generate Quiz: {str(exc)}") from exc
+
+    def call_api_chat(
+        self,
+        query: str = "",
+        conversation_id: str = "",
+        user_id: str = "student_01",
+        **kwargs,
+    ) -> ChatResponseDTO:
+        """
+        Trò chuyện hỏi đáp 1-1 đa lượt với Google Gemini API.
+        Tự động lưu và nối tiếp lịch sử hội thoại theo conversation_id.
+        """
+        start_time = time.perf_counter()
+        actual_query = (query or kwargs.get("user_message") or "").strip()
+        conv_id = conversation_id or f"gemini-conv-{uuid.uuid4().hex[:12]}"
+
+        history = self._chat_histories.setdefault(conv_id, [])
+        history_text = ""
+        if history:
+            recent = history[-8:]  # Giữ 4 cặp hội thoại gần nhất để tiết kiệm token
+            history_lines = [f"{'Học sinh' if m['role'] == 'user' else 'Gia sư'}: {m['text']}" for m in recent]
+            history_text = "Lịch sử trò chuyện gần đây:\n" + "\n".join(history_lines) + "\n\n"
+
+        full_prompt = (
+            "Bạn là Gia sư Tiếng Anh AI (PrepAI English) thân thiện, tận tâm và giàu kinh nghiệm sư phạm.\n"
+            "Hãy trả lời câu hỏi của học sinh bằng tiếng Việt rõ ràng, dễ hiểu, kèm ví dụ minh họa và công thức ngắn gọn nếu có.\n\n"
+            f"{history_text}"
+            f"Câu hỏi hiện tại của học sinh ({user_id}): {actual_query}"
+        )
+
+        def _call() -> str:
+            if hasattr(self._client, "models"):
+                response = self._client.models.generate_content(
+                    model=self.model_name,
+                    contents=full_prompt,
+                    config={"temperature": self.temperature},
+                )
+                return response.text
+            response = self._client.generate_content(full_prompt)
+            return response.text
+
+        try:
+            reply_text = self._execute_with_retry(_call) or ""
+            history.append({"role": "user", "text": actual_query})
+            history.append({"role": "model", "text": reply_text})
+            latency = int((time.perf_counter() - start_time) * 1000)
+
+            return ChatResponseDTO(
+                answer=reply_text.strip(),
+                conversation_id=conv_id,
+                latency_ms=latency,
+                success=True,
+            )
+        except AIServiceError:
+            raise
+        except Exception as exc:
+            raise AIServiceUnavailableError(f"Lỗi gọi API Gemini Chat: {str(exc)}") from exc
 
 
 class OpenAIAdapter(LLMApiAdapter):

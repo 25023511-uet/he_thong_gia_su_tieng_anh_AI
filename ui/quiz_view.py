@@ -35,15 +35,21 @@ class QuizView:
 
         # Nếu chưa có phiên làm bài, tạo từ QuizController hoặc phiên mẫu
         if not active_session:
-            current_topic = st.session_state.get("current_quiz_topic")
-            if current_topic and self.quiz_controller and hasattr(self.quiz_controller, "start_remedial_quiz"):
+            current_user = SessionStateManager.get_current_user()
+            current_topic = st.session_state.get("current_quiz_topic") or (
+                getattr(current_user, "focus_node_id", None) if current_user else None
+            ) or "N1"
+            st.session_state["current_quiz_topic"] = current_topic
+
+            if self.quiz_controller and hasattr(self.quiz_controller, "start_remedial_quiz"):
                 try:
-                    res = self.quiz_controller.start_remedial_quiz(
-                        user_id=user_id,
-                        node_id=current_topic,
-                        count=5,
-                        use_ai_generation=True,
-                    )
+                    with st.spinner(f"🤖 Gia sư AI đang tạo bộ câu hỏi mới cho chuyên đề {current_topic}..."):
+                        res = self.quiz_controller.start_remedial_quiz(
+                            user_id=user_id,
+                            node_id=current_topic,
+                            count=5,
+                            use_ai_generation=True,
+                        )
                     if res.success and res.data:
                         active_session = res.data
                         st.session_state["active_quiz_session"] = active_session
@@ -111,12 +117,13 @@ class QuizView:
                     except ValueError:
                         pass
 
+                session_tag = active_session.session_id or 0
                 selected_label = st.radio(
                     label=f"Đáp án câu {idx}",
                     options=options_labels,
                     index=current_choice_idx,
                     disabled=is_submitted,
-                    key=f"radio_q_{q.question_id}",
+                    key=f"radio_s{session_tag}_q_{q.question_id}",
                     label_visibility="collapsed",
                 )
 
@@ -154,7 +161,7 @@ class QuizView:
                         with col_ai_btn:
                             if st.button(
                                 "💡 Giải thích chi tiết từ Gia sư AI",
-                                key=f"btn_explain_{q.question_id}",
+                                key=f"btn_explain_s{session_tag}_q_{q.question_id}",
                                 use_container_width=True,
                             ):
                                 self.on_click_explain_error(
@@ -200,6 +207,20 @@ class QuizView:
         border_color = "#86EFAC" if is_passed else "#FCD34D"
         text_color = "#15803D" if is_passed else "#B45309"
 
+        weakness_info = ""
+        if result.previous_weakness is not None and result.new_weakness is not None:
+            weakness_info = (
+                f" &nbsp;|&nbsp; Điểm yếu: <strong>{result.previous_weakness:.2f} → {result.new_weakness:.2f}</strong>"
+            )
+
+        unlock_info = ""
+        if result.unlocked_nodes:
+            unlock_info = (
+                f"<div style='margin-top: 6px; font-weight: 600; color: #15803D;'>"
+                f"🔓 Chúc mừng! Bạn vừa mở khóa chuyên đề mới: {', '.join(result.unlocked_nodes)}"
+                f"</div>"
+            )
+
         st.markdown(
             f"""
             <div style="background-color: {bg_color}; border: 1px solid {border_color}; border-radius: 12px; padding: 16px 20px; margin-bottom: 20px;">
@@ -208,8 +229,9 @@ class QuizView:
                 </div>
                 <div style="font-size: 0.95rem; color: #1E293B; margin-top: 6px;">
                     Điểm số: <strong class="tabular-nums" style="font-size: 1.05rem;">{result.score_percentage:.1f}%</strong> 
-                    ({result.correct_count}/{result.total_questions} câu đúng).
+                    ({result.correct_count}/{result.total_questions} câu đúng).{weakness_info}
                 </div>
+                {unlock_info}
             </div>
             """,
             unsafe_allow_html=True,
@@ -218,6 +240,7 @@ class QuizView:
     def handle_submission(self, user_id: int, session_id: int, submitted_answers: Dict[int, str]) -> None:
         """Xử lý nộp bài thi, chống bấm đúp và chấm điểm"""
         st.session_state["quiz_submitted"] = True
+        st.session_state["current_learning_path"] = None  # Ép Dashboard tính lại lộ trình & nút mở khóa mới
 
         if self.quiz_controller and hasattr(self.quiz_controller, "submit_quiz"):
             try:
