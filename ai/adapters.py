@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import io
 import json
+import random
 import time
 import uuid
 try:
@@ -293,10 +294,35 @@ class GeminiAdapter(LLMApiAdapter):
                 node_name = data.get("node_name", "Ngữ pháp tiếng Anh")
                 count = data.get("count", "5")
                 weakness = data.get("weakness_score", "5.0")
+                exclude_list = data.get("exclude_questions", [])
+
+                themes = [
+                    "Công nghệ & Đời sống hiện đại",
+                    "Du lịch & Khám phá văn hóa",
+                    "Thể thao & Sức khỏe",
+                    "Môi trường & Thiên nhiên",
+                    "Ẩm thực & Mua sắm",
+                    "Học đường & Công việc văn phòng",
+                    "Âm nhạc, Phim ảnh & Nghệ thuật",
+                    "Khoa học & Vũ trụ",
+                ]
+                chosen_theme = random.choice(themes)
+                seed_code = uuid.uuid4().hex[:6]
+
+                exclude_block = ""
+                if exclude_list:
+                    joined = "\n".join(f"- {q}" for q in exclude_list)
+                    exclude_block = (
+                        "\nQUAN TRỌNG - TUYỆT ĐỐI KHÔNG ĐƯỢC lặp lại hoặc viết na ná các câu đã làm sau đây:\n"
+                        f"{joined}\n"
+                    )
+
                 return (
                     f"Bạn là chuyên gia ra đề thi tiếng Anh.\n"
-                    f"Hãy tạo đúng {count} câu hỏi trắc nghiệm tiếng Anh hoàn toàn mới, đa dạng, không trùng lặp "
-                    f"cho chuyên đề: '{node_name}' (mã {node_id}), phù hợp với học sinh có điểm yếu {weakness}/10.0.\n\n"
+                    f"Hãy tạo đúng {count} câu hỏi trắc nghiệm tiếng Anh HOÀN TOÀN MỚI, sáng tạo, đa dạng ngữ cảnh "
+                    f"(Ưu tiên chủ đề ngữ cảnh: '{chosen_theme}', Mã phiên ngẫu nhiên: {seed_code}) "
+                    f"cho chuyên đề ngữ pháp: '{node_name}' (mã {node_id}), phù hợp với học sinh có điểm yếu {weakness}/10.0.\n"
+                    f"{exclude_block}\n"
                     "BẮT BUỘC trả về duy nhất một mảng JSON (JSON array) gồm các object có đúng cấu trúc sau:\n"
                     '[\n'
                     '  {\n'
@@ -346,6 +372,7 @@ class GeminiAdapter(LLMApiAdapter):
     def call_api_generate_quiz(self, prompt: str) -> LLMResponse:
         start_time = time.perf_counter()
         final_prompt = self._expand_quiz_prompt(prompt)
+        quiz_temp = max(float(self.temperature or 0.4), 0.85)
 
         def _call() -> str:
             if hasattr(self._client, "models"):
@@ -353,12 +380,12 @@ class GeminiAdapter(LLMApiAdapter):
                 response = self._client.models.generate_content(
                     model=self.model_name,
                     contents=final_prompt,
-                    config={"response_mime_type": "application/json", "temperature": self.temperature},
+                    config={"response_mime_type": "application/json", "temperature": quiz_temp},
                 )
                 return response.text
 
             # google-generativeai SDK legacy
-            generation_config = {"response_mime_type": "application/json", "temperature": self.temperature}
+            generation_config = {"response_mime_type": "application/json", "temperature": quiz_temp}
             response = self._client.generate_content(final_prompt, generation_config=generation_config)
             return response.text
 

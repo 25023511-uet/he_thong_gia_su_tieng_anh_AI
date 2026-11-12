@@ -44,6 +44,8 @@ class AITutorService:
         self._ai_log_repo = ai_log_repo
         self._prompt_builder = prompt_builder or PromptBuilder()
         self._validator = validator or AIResponseValidator()
+        # Lưu các câu hỏi đã sinh gần đây theo (user_id, node_id) để tránh AI sinh trùng
+        self._recent_questions: dict[str, List[str]] = {}
 
     @staticmethod
     def _generate_log_code() -> str:
@@ -178,6 +180,8 @@ class AITutorService:
         """
         normalized_node_id = node_id.strip().upper()
         log_code = self._generate_log_code()
+        history_key = f"{user_id}:{normalized_node_id}"
+        recent_contents = self._recent_questions.get(history_key, [])
 
         prompt = self._prompt_builder.build_generate_quiz_prompt(
             node_id=normalized_node_id,
@@ -185,6 +189,17 @@ class AITutorService:
             count=count,
             weakness_score=weakness_score,
         )
+
+        # Gắn thêm danh sách câu hỏi đã làm gần đây để tránh AI sinh trùng câu cũ
+        if recent_contents:
+            try:
+                import json
+                p_data = json.loads(prompt)
+                if isinstance(p_data, dict):
+                    p_data["exclude_questions"] = recent_contents[-15:]
+                    prompt = json.dumps(p_data, ensure_ascii=False)
+            except Exception:
+                pass
 
         try:
             llm_res = self._adapter.call_api_generate_quiz(prompt)
@@ -208,6 +223,13 @@ class AITutorService:
                     is_active=True,
                 )
                 generated_questions.append(q)
+
+            # Cập nhật bộ nhớ lịch sử câu hỏi đã sinh để tránh trùng ở lần sau
+            history_list = self._recent_questions.setdefault(history_key, [])
+            for q in generated_questions:
+                if q.content not in history_list:
+                    history_list.append(q.content)
+            self._recent_questions[history_key] = history_list[-25:]
 
             # Lưu vào Database nếu repository khả dụng
             if self._question_repo is not None and hasattr(self._question_repo, "bulk_insert_questions"):
