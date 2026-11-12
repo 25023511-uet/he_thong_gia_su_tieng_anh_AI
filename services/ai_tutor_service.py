@@ -266,7 +266,49 @@ class AITutorService:
                 Question("N2", "They ___ not go to the cinema last night.", {"A": "did", "B": "do", "C": "does", "D": "were"}, "A", "Thì quá khứ đơn phủ định dùng 'did not'."),
                 Question("N2", "Where ___ your parents live?", {"A": "does", "B": "do", "C": "is", "D": "are"}, "B", "Chủ ngữ số nhiều 'your parents' dùng trợ động từ 'do'."),
                 Question("N2", "He ___ not have any brothers or sisters.", {"A": "does", "B": "do", "C": "is", "D": "has"}, "A", "Chủ ngữ ngôi thứ 3 số ít dùng 'does not'."),
-            ]
+            ],
+            "N3": [
+                Question("N3", "He has ___ this book three times.", {"A": "read", "B": "reads", "C": "reading", "D": "readed"}, "A", "Động từ 'read' ở dạng phân từ 2 giữ nguyên cách viết."),
+                Question("N3", "The glass was ___ by the careless boy.", {"A": "break", "B": "broke", "C": "broken", "D": "breaking"}, "C", "Phân từ 2 (V3) của 'break' là 'broken'."),
+                Question("N3", "She has ___ in Hanoi since 2015.", {"A": "live", "B": "lived", "C": "living", "D": "lives"}, "B", "Phân từ 2 của động từ có quy tắc 'live' là 'lived'."),
+                Question("N3", "Have you ever ___ to a native speaker?", {"A": "spoke", "B": "spoken", "C": "speak", "D": "speaking"}, "B", "Sau 'Have you ever' dùng V3: 'spoken'."),
+                Question("N3", "The letter had been ___ before he arrived.", {"A": "write", "B": "wrote", "C": "written", "D": "writing"}, "C", "Phân từ 2 (V3) của 'write' là 'written'."),
+            ],
+            "N4": [
+                Question("N4", "She usually ___ to work by bus.", {"A": "go", "B": "goes", "C": "went", "D": "going"}, "B", "Hiện tại đơn, chủ ngữ số ít 'She' thêm -es thành 'goes'."),
+                Question("N4", "The sun ___ in the East.", {"A": "rise", "B": "rises", "C": "rose", "D": "rising"}, "B", "Sự thật hiển nhiên dùng Hiện tại đơn, chủ ngữ số ít thêm 's'."),
+                Question("N4", "He never ___ alcohol in the evening.", {"A": "drink", "B": "drinks", "C": "drank", "D": "drinking"}, "B", "Thói quen hiện tại, chủ ngữ 'He' thêm 's'."),
+                Question("N4", "They ___ English fluently.", {"A": "speaks", "B": "speak", "C": "spoke", "D": "speaking"}, "B", "Chủ ngữ số nhiều 'They' dùng động từ nguyên mẫu."),
+                Question("N4", "Water ___ at 100 degrees Celsius.", {"A": "boil", "B": "boils", "C": "boiled", "D": "boiling"}, "B", "Chân lý hiển nhiên chia hiện tại đơn số ít."),
+            ],
+            "N5": [
+                Question("N5", "Look! The baby ___ peacefully.", {"A": "sleeps", "B": "is sleeping", "C": "are sleeping", "D": "slept"}, "B", "Dấu hiệu 'Look!', hành động đang xảy ra: 'is sleeping'."),
+                Question("N5", "Listen! Someone ___ the piano.", {"A": "play", "B": "is playing", "C": "are playing", "D": "played"}, "B", "Dấu hiệu 'Listen!', chia thì Hiện tại tiếp diễn: 'is playing'."),
+                Question("N5", "We ___ an English test right now.", {"A": "take", "B": "are taking", "C": "is taking", "D": "took"}, "B", "Dấu hiệu 'right now', chủ ngữ 'We' dùng 'are taking'."),
+                Question("N5", "What ___ you ___ at the moment?", {"A": "are - doing", "B": "do - do", "C": "did - do", "D": "is - doing"}, "A", "Hỏi hành động đang diễn ra tại thời điểm nói: 'are you doing'."),
+                Question("N5", "The children ___ in the pool now.", {"A": "swims", "B": "are swimming", "C": "is swimming", "D": "swam"}, "B", "Chủ ngữ số nhiều 'The children' dùng 'are swimming'."),
+            ],
+            "N6": [
+                Question("N6", "I ___ a new bicycle yesterday.", {"A": "buy", "B": "bought", "C": "buying", "D": "buys"}, "B", "Dấu hiệu 'yesterday', dùng V2 của 'buy' là 'bought'."),
+                Question("N6", "They ___ to Da Lat last summer holiday.", {"A": "go", "B": "went", "C": "gone", "D": "going"}, "B", "Dấu hiệu 'last summer', dùng V2 của 'go' là 'went'."),
+                Question("N6", "She ___ not attend the meeting yesterday.", {"A": "do", "B": "did", "C": "does", "D": "was"}, "B", "Phủ định quá khứ đơn dùng trợ động từ 'did not'."),
+                Question("N6", "When ___ you finish university?", {"A": "do", "B": "did", "C": "does", "D": "have"}, "B", "Câu hỏi quá khứ đơn dùng trợ động từ 'did'."),
+                Question("N6", "He ___ his keys two hours ago.", {"A": "lose", "B": "lost", "C": "losing", "D": "loses"}, "B", "Dấu hiệu 'ago', dùng V2 của 'lose' là 'lost'."),
+            ],
+            "N7": [
+                Question("N7", "He has lived in this city ___ 5 years.", {"A": "since", "B": "for", "C": "in", "D": "at"}, "B", "Khoảng thời gian trong thì Hiện tại hoàn thành dùng 'for'."),
+                Question("N7", "I have not seen her ___ last Monday.", {"A": "for", "B": "since", "C": "during", "D": "from"}, "B", "Mốc thời gian trong thì Hiện tại hoàn thành dùng 'since'."),
+                Question("N7", "Have you ___ eaten sushi before?", {"A": "never", "B": "ever", "C": "yet", "D": "already"}, "B", "Hỏi trải nghiệm trong câu nghi vấn dùng 'ever'."),
+                Question("N7", "She has ___ finished her assignment.", {"A": "yet", "B": "already", "C": "still", "D": "ever"}, "B", "'Already' đứng giữa have/has và V3 trong câu khẳng định."),
+                Question("N7", "They haven't arrived at the airport ___.", {"A": "already", "B": "yet", "C": "since", "D": "for"}, "B", "'Yet' đứng cuối câu phủ định trong thì Hiện tại hoàn thành."),
+            ],
+            "N8": [
+                Question("N8", "English ___ in many countries worldwide.", {"A": "is spoken", "B": "spoke", "C": "speaks", "D": "is speaking"}, "A", "Bị động hiện tại đơn: is + V3 (is spoken)."),
+                Question("N8", "The cake ___ by my mother yesterday.", {"A": "is made", "B": "was made", "C": "made", "D": "makes"}, "B", "Bị động quá khứ đơn: was + V3 (was made)."),
+                Question("N8", "A new school ___ in our town next month.", {"A": "will build", "B": "will be built", "C": "is built", "D": "was built"}, "B", "Bị động tương lai đơn: will be + V3."),
+                Question("N8", "These documents must ___ carefully.", {"A": "check", "B": "be checked", "C": "checked", "D": "checking"}, "B", "Bị động với động từ khuyết thiếu: modal + be + V3."),
+                Question("N8", "The house ___ painted when we arrived.", {"A": "was being", "B": "is being", "C": "has been", "D": "were"}, "A", "Bị động quá khứ tiếp diễn: was being + V3."),
+            ],
         }
 
         questions = static_bank.get(node_id, static_bank["N1"])

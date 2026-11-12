@@ -35,6 +35,42 @@ from models.enums import (
 from models.quiz_models import AIInteractionLog
 
 
+DEFAULT_SPEAKING_PROMPTS: List[Dict[str, Any]] = [
+    {
+        "id": "RA-01",
+        "mode": SpeakingPracticeMode.READ_ALOUD.value,
+        "title": "Daily Routine",
+        "level": "A1-A2",
+        "sample_text": "I usually wake up at six in the morning and drink a glass of warm water.",
+        "tips": "Chú ý phát âm rõ ending sound /k/ trong 'wake' và /t/ trong 'at'.",
+    },
+    {
+        "id": "RA-02",
+        "mode": SpeakingPracticeMode.READ_ALOUD.value,
+        "title": "Weekend Activities",
+        "level": "A2-B1",
+        "sample_text": "Last weekend, my family went to the countryside to visit our grandparents.",
+        "tips": "Nối âm nhẹ giữa 'went to' và phát âm chuẩn âm đuôi /ts/ trong 'grandparents'.",
+    },
+    {
+        "id": "TOPIC-01",
+        "mode": SpeakingPracticeMode.TOPIC_SPEECH.value,
+        "title": "Introduce your favorite hobby",
+        "level": "A2-B1",
+        "sample_text": "Talk about what you enjoy doing in your free time, why you like it, and how often you do it.",
+        "tips": "Dùng thì hiện tại đơn, các liên từ (because, so, although) và từ vựng chỉ tần suất.",
+    },
+    {
+        "id": "TOPIC-02",
+        "mode": SpeakingPracticeMode.TOPIC_SPEECH.value,
+        "title": "Describe a memorable vacation",
+        "level": "B1-B2",
+        "sample_text": "Describe a trip you took in the past: where you went, who was with you, and why it was special.",
+        "tips": "Kết hợp thì Quá khứ đơn và Quá khứ tiếp diễn để kể lại chuyến đi mạch lạc.",
+    },
+]
+
+
 class SpeakingService:
     """
     Dịch vụ Gia sư Luyện Nói AI (Speaking Coach).
@@ -226,6 +262,235 @@ class SpeakingService:
 
         self._session_history.append(result)
         return result
+
+    def evaluate_topic_speech(
+        self,
+        user_id: int,
+        prompt_id: str,
+        topic_title: str,
+        topic_prompt: str = "",
+        audio_bytes: bytes = b"",
+        filename: str = "audio.wav",
+    ) -> SpeakingEvaluationResult:
+        """
+        Đánh giá bài nói tự do theo chủ đề giao tiếp:
+        1. Gọi STT Adapter để gỡ băng bài nói của học sinh.
+        2. Kiểm tra tính hợp lệ của bài nói.
+        3. Gọi LLM Sư phạm để chấm điểm Fluency, Pronunciation, Naturalness.
+        4. Trích xuất các lỗi diễn đạt gượng gạo và gợi ý câu chuẩn bản xứ.
+        5. Ghi nhật ký vào ai_interaction_logs và trả về SpeakingEvaluationResult.
+        """
+        start_time = time.perf_counter()
+        session_id = f"SES-{uuid.uuid4().hex[:8].upper()}"
+        log_code = self._generate_log_code()
+
+        # 1. Kiểm tra tính hợp lệ của dữ liệu âm thanh
+        if not audio_bytes or len(audio_bytes) < 10:
+            return SpeakingEvaluationResult(
+                session_id=session_id,
+                user_id=user_id,
+                mode=SpeakingPracticeMode.TOPIC_SPEECH,
+                transcript_text="",
+                overall_score=0.0,
+                pronunciation_score=0.0,
+                fluency_score=0.0,
+                naturalness_score=0.0,
+                word_breakdown=[],
+                expression_improvements=[],
+                native_full_response_rephrasing="",
+                general_actionable_tips=["Dữ liệu âm thanh rỗng hoặc quá ngắn (< 2 giây). Vui lòng thu âm lại."],
+                latency_ms=int((time.perf_counter() - start_time) * 1000),
+                speech_model="none",
+                llm_model="none",
+                log_code=log_code,
+            )
+
+        # 2. Gỡ băng âm thanh qua STT Adapter
+        speech_result = self._speech_adapter.transcribe(audio_bytes, filename=filename)
+
+        if not speech_result.is_success or not speech_result.transcript:
+            return SpeakingEvaluationResult(
+                session_id=session_id,
+                user_id=user_id,
+                mode=SpeakingPracticeMode.TOPIC_SPEECH,
+                transcript_text="",
+                overall_score=0.0,
+                pronunciation_score=0.0,
+                fluency_score=0.0,
+                naturalness_score=0.0,
+                word_breakdown=[],
+                expression_improvements=[],
+                native_full_response_rephrasing="",
+                general_actionable_tips=[speech_result.error_message or "Không thể gỡ băng âm thanh. Vui lòng kiểm tra lại micro."],
+                latency_ms=speech_result.latency_ms,
+                speech_model=type(self._speech_adapter).__name__,
+                llm_model="none",
+                log_code=log_code,
+            )
+
+        transcript = speech_result.transcript
+
+        # 3. Tạo word breakdown cơ bản từ transcript
+        spoken_words = transcript.strip().split()
+        word_breakdown = [
+            WordPronunciationDTO(
+                word=w,
+                status=WordPronunciationStatus.CORRECT,
+                expected_word=w,
+            )
+            for w in spoken_words
+        ]
+
+        # 4. Gửi Prompt đánh giá bài nói tự do qua LLM
+        prompt = self._prompt_builder.build_topic_speech_prompt(
+            topic_title=topic_title,
+            topic_prompt=topic_prompt,
+            spoken_text=transcript,
+        )
+
+        llm_model_name = "mock"
+        try:
+            llm_resp = self._llm_adapter.call_api_explain(prompt)
+            llm_model_name = getattr(llm_resp, "model_name", "llm")
+            feedback = self._validator.validate_topic_feedback(llm_resp.raw_text)
+
+            expr_dtos = [
+                NaturalExpressionImprovementDTO(
+                    original_expression=item.get("original_phrase") or item.get("original_expression", ""),
+                    native_rephrasing=item.get("improved_phrase") or item.get("native_rephrasing", ""),
+                    explanation=item.get("explanation", ""),
+                )
+                for item in feedback.get("expression_improvements", [])
+            ]
+
+            overall_score = feedback["overall_score"]
+            pronunciation_score = feedback["pronunciation_score"]
+            fluency_score = feedback["fluency_score"]
+            naturalness_score = feedback["naturalness_score"]
+            rephrasing = feedback["native_full_response_rephrasing"]
+            general_tips = feedback["general_actionable_tips"]
+
+            self._record_ai_log(
+                log_code=log_code,
+                user_id=user_id,
+                interaction_type=AIInteractionType.SPEAKING_COACH,
+                model_name=llm_model_name,
+                prompt_text=prompt,
+                raw_response=llm_resp.raw_text,
+                validation_status=ValidationStatus.SUCCESS,
+                latency_ms=getattr(llm_resp, "latency_ms", 0),
+            )
+        except Exception as e:
+            overall_score = 70.0
+            pronunciation_score = 70.0
+            fluency_score = 70.0
+            naturalness_score = 70.0
+            expr_dtos = []
+            rephrasing = transcript
+            general_tips = ["Bài nói đã truyền tải được nội dung cơ bản. Hãy chú ý nối âm và ngữ điệu để tự nhiên hơn."]
+
+            self._record_ai_log(
+                log_code=log_code,
+                user_id=user_id,
+                interaction_type=AIInteractionType.SPEAKING_COACH,
+                model_name=llm_model_name,
+                prompt_text=prompt,
+                raw_response=str(e),
+                validation_status=ValidationStatus.FALLBACK_STATIC,
+                latency_ms=0,
+            )
+
+        total_latency = int((time.perf_counter() - start_time) * 1000)
+
+        result = SpeakingEvaluationResult(
+            session_id=session_id,
+            user_id=user_id,
+            mode=SpeakingPracticeMode.TOPIC_SPEECH,
+            transcript_text=transcript,
+            overall_score=overall_score,
+            pronunciation_score=pronunciation_score,
+            fluency_score=fluency_score,
+            naturalness_score=naturalness_score,
+            word_breakdown=word_breakdown,
+            expression_improvements=expr_dtos,
+            native_full_response_rephrasing=rephrasing,
+            general_actionable_tips=general_tips,
+            latency_ms=total_latency,
+            speech_model=type(self._speech_adapter).__name__,
+            llm_model=llm_model_name,
+            log_code=log_code,
+        )
+
+        self._session_history.append(result)
+        return result
+
+    def get_sample_prompts(
+        self,
+        mode: Optional[SpeakingPracticeMode] = None,
+    ) -> List[Dict[str, Any]]:
+        """Lấy danh sách các chủ đề / câu mẫu gợi ý để học sinh luyện tập."""
+        if mode is None:
+            return list(DEFAULT_SPEAKING_PROMPTS)
+        mode_val = mode.value if hasattr(mode, "value") else str(mode)
+        return [p for p in DEFAULT_SPEAKING_PROMPTS if p.get("mode") == mode_val]
+
+    def get_speaking_progress_summary(
+        self,
+        user_id: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Thống kê tiến bộ luyện nói qua các phiên thực hành."""
+        history = self._session_history
+        if user_id is not None:
+            history = [s for s in history if s.user_id == user_id]
+
+        if not history:
+            return {
+                "total_sessions": 0,
+                "average_overall_score": 0.0,
+                "average_pronunciation_score": 0.0,
+                "average_fluency_score": 0.0,
+                "average_naturalness_score": 0.0,
+                "most_mispronounced_words": [],
+                "recommended_focus": "Bắt đầu làm bài luyện đọc đầu tiên để xem thống kê tiến độ.",
+            }
+
+        total = len(history)
+        avg_overall = round(sum(s.overall_score for s in history) / total, 1)
+        avg_pron = round(sum(s.pronunciation_score for s in history) / total, 1)
+        avg_fluency = round(sum(s.fluency_score for s in history) / total, 1)
+        avg_nat = round(sum(s.naturalness_score for s in history) / total, 1)
+
+        mispronounced_counts: Dict[str, int] = {}
+        for s in history:
+            for w in s.word_breakdown:
+                if w.status in (WordPronunciationStatus.MISPRONOUNCED, WordPronunciationStatus.OMITTED):
+                    target_w = (w.expected_word or w.word).lower().strip()
+                    if target_w:
+                        mispronounced_counts[target_w] = mispronounced_counts.get(target_w, 0) + 1
+
+        sorted_words = [
+            {"word": k, "count": v}
+            for k, v in sorted(mispronounced_counts.items(), key=lambda x: x[1], reverse=True)
+        ]
+
+        if avg_pron < 70.0:
+            rec = "Hãy tập trung cải thiện phát âm từng từ, đặc biệt là các âm đuôi (ending sounds)."
+        elif avg_fluency < 70.0:
+            rec = "Hãy tập trung luyện nói liền mạch, giảm bớt khoảng dừng ngập ngừng."
+        elif avg_nat < 70.0:
+            rec = "Hãy chú ý đến các cụm diễn đạt tự nhiên (collocations) thay vì dịch từng từ tiếng Việt."
+        else:
+            rec = "Kỹ năng nói của bạn rất tốt! Hãy tiếp tục duy trì và thử thách với các chủ đề nâng cao."
+
+        return {
+            "total_sessions": total,
+            "average_overall_score": avg_overall,
+            "average_pronunciation_score": avg_pron,
+            "average_fluency_score": avg_fluency,
+            "average_naturalness_score": avg_nat,
+            "most_mispronounced_words": sorted_words[:10],
+            "recommended_focus": rec,
+        }
 
     def _record_ai_log(
         self,

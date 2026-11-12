@@ -60,7 +60,7 @@ class AIConfig:
 
     @classmethod
     def from_env(cls) -> AIConfig:
-        provider = os.getenv("LLM_PROVIDER", "gemini").lower().strip()
+        provider = (os.getenv("AI_PROVIDER") or os.getenv("LLM_PROVIDER") or "dify").lower().strip()
         gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
         openai_key = os.getenv("OPENAI_API_KEY", "").strip()
         model_name = os.getenv("LLM_MODEL_NAME", "gemini-2.5-flash").strip()

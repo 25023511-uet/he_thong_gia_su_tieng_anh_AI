@@ -48,6 +48,16 @@ class LLMResponse:
     success: bool
     error_message: Optional[str] = None
 
+    @property
+    def answer(self) -> str:
+        """Tương thích với ChatResponseDTO.answer"""
+        return self.raw_text
+
+    @property
+    def conversation_id(self) -> str:
+        """Tương thích với ChatResponseDTO.conversation_id"""
+        return self.error_message or ""
+
 
 @dataclass
 class ChatResponseDTO:
@@ -60,6 +70,12 @@ class ChatResponseDTO:
     message_id: Optional[str] = None
     success: bool = True
     error_message: Optional[str] = None
+    model_name: str = "ai-chatbot"
+
+    @property
+    def raw_text(self) -> str:
+        """Tương thích với LLMResponse.raw_text"""
+        return self.answer
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -69,6 +85,7 @@ class ChatResponseDTO:
             "message_id": self.message_id,
             "success": self.success,
             "error_message": self.error_message,
+            "model_name": self.model_name,
         }
 
 
@@ -254,12 +271,22 @@ class NaturalExpressionImprovementDTO:
     explanation: str
     grammar_context: str = ""
 
+    @property
+    def original_phrase(self) -> str:
+        return self.original_expression
+
+    @property
+    def improved_phrase(self) -> str:
+        return self.native_rephrasing
+
     def to_dict(self) -> Dict[str, Any]:
         return {
             "original_expression": self.original_expression,
             "native_rephrasing": self.native_rephrasing,
             "explanation": self.explanation,
             "grammar_context": self.grammar_context,
+            "original_phrase": self.original_expression,
+            "improved_phrase": self.native_rephrasing,
         }
 
 
