@@ -117,21 +117,24 @@ class TestOpenAIWhisperAdapter(unittest.TestCase):
         self.assertFalse(result.is_success)
         self.assertIn("Thiếu OPENAI_API_KEY", result.error_message)
 
-    @patch("openai.OpenAI")
-    def test_whisper_transcribe_mocked_success(self, mock_openai_class):
+    def test_whisper_transcribe_mocked_success(self):
+        mock_openai_module = MagicMock()
+        mock_openai_class = MagicMock()
         mock_client = MagicMock()
         mock_response = MagicMock()
         mock_response.text = "She has lived in London for five years"
         mock_client.audio.transcriptions.create.return_value = mock_response
         mock_openai_class.return_value = mock_client
+        mock_openai_module.OpenAI = mock_openai_class
 
-        adapter = OpenAIWhisperAdapter(api_key="sk-test-valid")
-        dummy_audio = b"dummy_audio_bytes_data_123456789"
-        result = adapter.transcribe(dummy_audio, filename="recording.wav")
+        with patch.dict("sys.modules", {"openai": mock_openai_module}):
+            adapter = OpenAIWhisperAdapter(api_key="sk-test-valid")
+            dummy_audio = b"dummy_audio_bytes_data_123456789"
+            result = adapter.transcribe(dummy_audio, filename="recording.wav")
 
-        self.assertTrue(result.is_success)
-        self.assertEqual(result.transcript, "She has lived in London for five years")
-        mock_client.audio.transcriptions.create.assert_called_once()
+            self.assertTrue(result.is_success)
+            self.assertEqual(result.transcript, "She has lived in London for five years")
+            mock_client.audio.transcriptions.create.assert_called_once()
 
 
 if __name__ == "__main__":
