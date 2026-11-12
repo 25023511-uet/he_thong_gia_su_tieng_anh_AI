@@ -10,7 +10,7 @@ class WeaknessHistoryRepository(BaseRepository):
             VALUES (%s, %s, %s, %s, %s, NOW())
         """
         params = (entry.user_id, entry.node_id, entry.session_id, entry.old_score, entry.new_score)
-        return self.execute_write(sql, params, cursor=cursor)
+        return self.execute_write(sql, params, cursor=cursor, return_last_id=True)
 
     def get_by_user(self, user_id: int, node_id: Optional[str] = None) -> List[WeaknessHistoryEntry]:
         if node_id:

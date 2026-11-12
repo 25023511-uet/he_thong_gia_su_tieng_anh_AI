@@ -21,18 +21,20 @@ class BaseRepository:
             cursor.close()
             conn.close()
 
-    def execute_write(self, sql: str, params: tuple = (), cursor=None) -> int:
-        """Chạy lệnh INSERT/UPDATE/DELETE. Có thể dùng chung cursor của transaction"""
+    def execute_write(self, sql: str, params: tuple = (), cursor=None, return_last_id: bool = False) -> int:
+        """Chạy lệnh INSERT/UPDATE/DELETE. Có thể dùng chung cursor của transaction.
+        Nếu return_last_id=True, trả về cursor.lastrowid; ngược lại trả về cursor.rowcount.
+        """
         if cursor:
             cursor.execute(sql, params)
-            return cursor.rowcount
+            return cursor.lastrowid if return_last_id else cursor.rowcount
             
         conn = self._db_manager.get_connection()
         local_cursor = conn.cursor()
         try:
             local_cursor.execute(sql, params)
             conn.commit()
-            return local_cursor.rowcount
+            return local_cursor.lastrowid if return_last_id else local_cursor.rowcount
         except Exception as e:
             conn.rollback()
             raise DatabaseError(f"Lỗi ghi dữ liệu SQL: {e}") from e

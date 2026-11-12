@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 
 from models.dto import DiagnosticSummary
 from models.enums import QuizType
+from models.progress import UserProgress
 from models.quiz_models import Question, QuizAnswer, QuizSession
 from utils.exceptions import DuplicateSubmissionError, ValidationError
 
@@ -169,6 +170,28 @@ class DiagnosticService:
 
             sorted_weak = sorted(weak_nodes, key=_sort_key)
             suggested_focus_node = sorted_weak[0]
+
+        # Lưu kết quả phiên thi và cập nhật tiến độ vào CSDL nếu có Repository
+        if self._quiz_repo is not None and hasattr(self._quiz_repo, "update_session_result"):
+            try:
+                self._quiz_repo.update_session_result(session)
+            except Exception:
+                pass
+
+        if self._progress_repo is not None and hasattr(self._progress_repo, "bulk_upsert_progress"):
+            try:
+                progress_entities = [
+                    UserProgress(
+                        user_id=user_id,
+                        node_id=n_id,
+                        weakness_score=score,
+                        is_unlocked=(score <= pass_threshold),
+                    )
+                    for n_id, score in node_weakness_map.items()
+                ]
+                self._progress_repo.bulk_upsert_progress(progress_entities)
+            except Exception:
+                pass
 
         summary = DiagnosticSummary(
             user_id=user_id,
