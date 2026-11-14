@@ -762,23 +762,43 @@ class GeminiAdapter(LLMApiAdapter):
 
 class OpenAIAdapter(LLMApiAdapter):
     """
-    Bộ chuyển đổi tùy chọn kết nối với OpenAI API (Model: gpt-4o-mini).
+    Bộ chuyển đổi tùy chọn kết nối với OpenAI API (Model: gpt-4o-mini hoặc tùy chỉnh).
+    Hỗ trợ cả OpenAI chính thức và OpenAI-compatible proxies qua OPENAI_BASE_URL.
     """
 
     def __init__(self, config: Optional[AIConfig] = None):
         self.config: AIConfig = config or settings.ai
-        self.api_key: str = self.config.openai_api_key
-        self.model_name: str = self.config.model_name or "gpt-4o-mini"
-        self.timeout_sec: int = self.config.timeout_sec
-        self.max_retries: int = self.config.max_retries
-        self.temperature: float = self.config.temperature
+        raw_key = os.getenv("OPENAI_API_KEY", "") or getattr(self.config, "openai_api_key", "") or ""
+        self.api_key: str = raw_key.strip().strip('"').strip("'")
+        
+        # Ưu tiên lấy model từ OPENAI_MODEL, nếu không có mới dùng config hoặc mặc định gpt-4o-mini
+        self.model_name: str = (
+            os.getenv("OPENAI_MODEL")
+            or os.getenv("OPENAI_MODEL_NAME")
+            or "gpt-4o-mini"
+        ).strip().strip('"').strip("'")
+        
+        # Hỗ trợ Base URL tùy chỉnh nếu dùng proxy hoặc gateway bên thứ 3
+        raw_base_url = (
+            os.getenv("OPENAI_BASE_URL")
+            or os.getenv("OPENAI_API_BASE")
+            or ""
+        ).strip().strip('"').strip("'")
+        self.base_url: Optional[str] = raw_base_url if raw_base_url else None
+
+        self.timeout_sec: int = getattr(self.config, "timeout_sec", 30)
+        self.max_retries: int = getattr(self.config, "max_retries", 2)
+        self.temperature: float = getattr(self.config, "temperature", 0.4)
 
         if not self.api_key:
             raise AIServiceUnavailableError("Chưa cấu hình OPENAI_API_KEY trong file .env.")
 
         try:
             from openai import OpenAI
-            self._client = OpenAI(api_key=self.api_key, timeout=self.timeout_sec)
+            client_kwargs = {"api_key": self.api_key, "timeout": self.timeout_sec}
+            if self.base_url:
+                client_kwargs["base_url"] = self.base_url
+            self._client = OpenAI(**client_kwargs)
         except ImportError:
             raise AIServiceUnavailableError("Chưa cài đặt thư viện openai. Hãy chạy: pip install openai")
 
