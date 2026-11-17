@@ -62,15 +62,15 @@ class LLMResponse:
 @dataclass
 class ChatResponseDTO:
     """
-    Phản hồi từ Chatbot hỏi đáp 1-1 với Gia sư AI (Dify / LLM).
+    Phản hồi từ Chatbot hỏi đáp 1-1 với Gia sư AI (Gemini / Dify / OpenAI / Mock).
     """
     answer: str
-    conversation_id: str
+    conversation_id: str = ""
     latency_ms: int = 0
     message_id: Optional[str] = None
     success: bool = True
     error_message: Optional[str] = None
-    model_name: str = "ai-chatbot"
+    model_name: str = "gemini-2.5-flash"
 
     @property
     def raw_text(self) -> str:

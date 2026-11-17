@@ -214,6 +214,15 @@ class QuizSession(BaseEntity):
         self.started_at: datetime = started_at or datetime.now()
         self.submitted_at: Optional[datetime] = submitted_at
 
+    @property
+    def node_id(self) -> Optional[str]:
+        """Thuộc tính alias tương thích ngược với target_node_id"""
+        return self.target_node_id
+
+    @node_id.setter
+    def node_id(self, value: Optional[str]) -> None:
+        self.target_node_id = value.strip().upper() if value else None
+
     def calculate_score(self) -> float:
         """
         Tính toán tổng số câu đúng và tỷ lệ điểm phần trăm (0.00% - 100.00%).

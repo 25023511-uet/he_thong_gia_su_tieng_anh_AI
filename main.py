@@ -109,7 +109,6 @@ def main() -> None:
                 ],
                 index=cur_idx,
                 color="#2563EB",
-                key="sidebar_sac_nav_menu",
             )
             menu_page_map = {
                 "Tổng quan & Lộ trình": "DASHBOARD",
@@ -419,7 +418,9 @@ def _render_knowledge_graph_page(container: Any, user_id: int) -> None:
                 st.rerun()
 
             if st.button(f"✍️ Luyện tập {sel_node} ngay", key=f"btn_quiz_now_{sel_node}", type="primary", use_container_width=True):
+                SessionStateManager.reset_quiz_session_state()
                 st.session_state["current_quiz_topic"] = sel_node
+                st.session_state["select_quiz_node"] = sel_node
                 SessionStateManager.navigate_to("QUIZ")
                 st.rerun()
 

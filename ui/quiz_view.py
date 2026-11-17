@@ -44,15 +44,21 @@ class QuizView:
             )
             st.session_state["current_quiz_topic"] = current_topic
 
+        # Đảm bảo phiên làm bài khớp với chuyên đề được yêu cầu
+        session_node = getattr(active_session, "target_node_id", None) or getattr(active_session, "node_id", None)
+        if active_session and session_node and session_node != current_topic:
+            SessionStateManager.reset_quiz_session_state()
+            active_session = None
+
         if not active_session:
             if self.quiz_controller and hasattr(self.quiz_controller, "start_remedial_quiz"):
                 try:
-                    with st.spinner(f"🤖 Gia sư AI đang tạo bộ câu hỏi mới cho chuyên đề {current_topic}..."):
+                    with st.spinner(f"Đang tải câu hỏi luyện tập cho chuyên đề {current_topic}..."):
                         res = self.quiz_controller.start_remedial_quiz(
                             user_id=user_id,
                             node_id=current_topic,
                             count=5,
-                            use_ai_generation=True,
+                            use_ai_generation=False,
                         )
                     if res.success and res.data:
                         active_session = res.data
@@ -61,7 +67,7 @@ class QuizView:
                     pass
 
             if not active_session:
-                active_session = self._initialize_sample_quiz_session(user_id)
+                active_session = self._initialize_sample_quiz_session(user_id, node_id=current_topic)
                 st.session_state["active_quiz_session"] = active_session
 
         questions = active_session.questions if hasattr(active_session, "questions") else []
@@ -128,6 +134,10 @@ class QuizView:
                     format_func=lambda k: topic_options.get(k, k),
                     key="select_quiz_node",
                 )
+                if chosen_node != current_topic:
+                    SessionStateManager.reset_quiz_session_state()
+                    st.session_state["current_quiz_topic"] = chosen_node
+                    st.rerun()
             with col_btn:
                 st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
                 if st.button("✨ Sinh đề mới bằng AI", key="btn_generate_ai_quiz", type="primary", use_container_width=True):
@@ -551,46 +561,50 @@ Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi �
         return text.replace("\n", "<br/>")
 
     @staticmethod
-    def _initialize_sample_quiz_session(user_id: int) -> QuizSession:
-        """Tạo phiên câu hỏi mẫu chuẩn kiến trúc phục vụ luyện tập (Chuẩn nút N2 - Trợ động từ)"""
-        q1 = Question(
-            question_id=1,
-            node_id="N2",
-            content="She _____ not like spicy food at all.",
-            options={"A": "do", "B": "does", "C": "did", "D": "is"},
-            correct_option="B",
-            difficulty=1,
-            source_type=QuestionSource.BANK_STATIC,
-            static_explanation="Ở thì Hiện tại đơn, chủ ngữ ngôi thứ ba số ít 'She' đi kèm trợ động từ phủ định 'does not'.",
-        )
-        q2 = Question(
-            question_id=2,
-            node_id="N2",
-            content="_____ you finish your English homework yesterday evening?",
-            options={"A": "Do", "B": "Does", "C": "Did", "D": "Are"},
-            correct_option="C",
-            difficulty=1,
-            source_type=QuestionSource.BANK_STATIC,
-            static_explanation="Dấu hiệu thời gian 'yesterday evening' (quá khứ) trong câu hỏi dùng trợ động từ 'Did'.",
-        )
-        q3 = Question(
-            question_id=3,
-            node_id="N2",
-            content="Where _____ your parents usually go on summer vacation?",
-            options={"A": "does", "B": "do", "C": "is", "D": "are"},
-            correct_option="B",
-            difficulty=2,
-            source_type=QuestionSource.BANK_STATIC,
-            static_explanation="Chủ ngữ số nhiều 'your parents' trong câu hỏi hiện tại đơn đi kèm trợ động từ 'do'.",
-        )
+    def _initialize_sample_quiz_session(user_id: int, node_id: str = "N2") -> QuizSession:
+        """Tạo phiên câu hỏi mẫu chuẩn kiến trúc phục vụ luyện tập theo đúng chuyên đề"""
+        target_node = node_id or "N2"
+        questions: List[Question] = []
+        try:
+            from ai.adapters import MockLLMAdapter
+            from services.ai_tutor_service import AITutorService
+            service = AITutorService(llm_adapter=MockLLMAdapter())
+            questions = service._get_fallback_questions(target_node, 5)
+            for idx, q in enumerate(questions, start=1):
+                q.question_id = idx
+        except Exception:
+            questions = []
+
+        if not questions:
+            q1 = Question(
+                question_id=1,
+                node_id=target_node,
+                content="She _____ not like spicy food at all.",
+                options={"A": "do", "B": "does", "C": "did", "D": "is"},
+                correct_option="B",
+                difficulty=1,
+                source_type=QuestionSource.BANK_STATIC,
+                static_explanation="Ở thì Hiện tại đơn, chủ ngữ ngôi thứ ba số ít 'She' đi kèm trợ động từ phủ định 'does not'.",
+            )
+            q2 = Question(
+                question_id=2,
+                node_id=target_node,
+                content="_____ you finish your English homework yesterday evening?",
+                options={"A": "Do", "B": "Does", "C": "Did", "D": "Are"},
+                correct_option="C",
+                difficulty=1,
+                source_type=QuestionSource.BANK_STATIC,
+                static_explanation="Dấu hiệu thời gian 'yesterday evening' (quá khứ) trong câu hỏi dùng trợ động từ 'Did'.",
+            )
+            questions = [q1, q2]
 
         session = QuizSession(
             user_id=user_id,
             quiz_type=QuizType.REMEDIAL_AI,
-            target_node_id="N2",
+            target_node_id=target_node,
             session_id=201,
             status=SessionStatus.IN_PROGRESS,
-            total_questions=3,
+            total_questions=len(questions),
         )
-        session.questions = [q1, q2, q3]  # type: ignore[attr-defined]
+        session.questions = questions  # type: ignore[attr-defined]
         return session

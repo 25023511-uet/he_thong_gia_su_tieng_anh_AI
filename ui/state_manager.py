@@ -105,6 +105,15 @@ class SessionStateManager:
         """Chuyển hướng trang hiện tại ('DASHBOARD' | 'QUIZ' | 'PROGRESS' | 'DIAGNOSTIC' | 'CHAT' | 'KNOWLEDGE_GRAPH')"""
         if page in ("DASHBOARD", "QUIZ", "PROGRESS", "DIAGNOSTIC", "CHAT", "KNOWLEDGE_GRAPH"):
             st.session_state["active_page"] = page
+            # Đồng bộ trạng thái sac.menu nếu có trong session_state để tránh giật quay lại trang cũ
+            menu_page_sync = {
+                "DASHBOARD": "Tổng quan & Lộ trình",
+                "QUIZ": "Phòng Luyện tập Thích ứng",
+                "KNOWLEDGE_GRAPH": "Đồ thị Tri thức DAG",
+                "CHAT": "Nhắn tin với Gia sư AI",
+            }
+            if page in menu_page_sync and "sidebar_sac_nav_menu" in st.session_state:
+                st.session_state["sidebar_sac_nav_menu"] = menu_page_sync[page]
 
     @classmethod
     def reset_quiz_session_state(cls) -> None:
