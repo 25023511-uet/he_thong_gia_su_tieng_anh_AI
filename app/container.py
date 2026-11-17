@@ -146,7 +146,8 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         from services.grading_service import QuizGradingService
         from services.ai_tutor_service import AITutorService
 
-        user_service = UserService(user_repo=user_repo)
+        local_user_file = Path(__file__).resolve().parent.parent / "data" / "local_users.json"
+        user_service = UserService(user_repo=user_repo, storage_path=local_user_file)
         progress_service = ProgressService(
             graph=shared_graph,
             progress_repo=progress_repo,

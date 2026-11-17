@@ -28,3 +28,18 @@ class AILogRepository(BaseRepository):
     def get_logs_by_user(self, user_id: int, limit: int = 50) -> List[dict]:
         sql = "SELECT * FROM ai_interaction_logs WHERE user_id = %s ORDER BY created_at DESC LIMIT %s"
         return self.execute_query(sql, (user_id, limit))
+
+    def get_logs_for_export(self, limit: int = 100) -> List[dict]:
+        """
+        Lấy danh sách nhật ký tương tác AI để xuất báo cáo kiểm chứng (Sản phẩm 3 - REQ-12).
+        Xuất đầy đủ prompt, response, model, latency và validation_status.
+        """
+        sql = """
+            SELECT 
+                log_id, log_code, user_id, interaction_type, model_name,
+                prompt_text, raw_response, validation_status, latency_ms, notes, created_at
+            FROM ai_interaction_logs 
+            ORDER BY created_at DESC 
+            LIMIT %s
+        """
+        return self.execute_query(sql, (limit,))

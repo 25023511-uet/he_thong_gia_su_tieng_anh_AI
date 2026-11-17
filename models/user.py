@@ -108,3 +108,38 @@ class User(BaseEntity):
         if include_sensitive:
             data["password_hash"] = self._password_hash
         return data
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> User:
+        """Tái tạo thực thể User từ từ điển JSON / Dict."""
+        created_at = None
+        if data.get("created_at"):
+            try:
+                created_at = datetime.fromisoformat(data["created_at"])
+            except Exception:
+                pass
+        updated_at = None
+        if data.get("updated_at"):
+            try:
+                updated_at = datetime.fromisoformat(data["updated_at"])
+            except Exception:
+                pass
+        role_val = data.get("role", "STUDENT")
+        try:
+            role = UserRole(role_val)
+        except Exception:
+            role = UserRole.STUDENT
+
+        return cls(
+            user_id=data.get("user_id"),
+            username=data.get("username", ""),
+            password_hash=data.get("password_hash", ""),
+            full_name=data.get("full_name", ""),
+            role=role,
+            has_completed_diagnostic=bool(data.get("has_completed_diagnostic", False)),
+            target_node_id=data.get("target_node_id"),
+            focus_node_id=data.get("focus_node_id"),
+            created_at=created_at,
+            updated_at=updated_at,
+        )
+

@@ -53,6 +53,8 @@ logs/
 # Database local exports / SQLite if any
 *.sqlite3
 *.db
+data/local_users.json
+data/*.tmp
 
 # Agent skills and customizations
 .agent/
