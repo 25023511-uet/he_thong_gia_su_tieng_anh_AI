@@ -53,7 +53,7 @@ class AIConfig:
     provider: str = "gemini"               # "gemini" | "openai" | "mock"
     gemini_api_key: str = ""
     openai_api_key: str = ""
-    model_name: str = "gemini-3.1-flash-lite"   # Hoặc "gpt-4o-mini"
+    model_name: str = "gemini-2.5-flash"   # Hoặc "gpt-4o-mini"
     timeout_sec: int = 20
     max_retries: int = 2
     temperature: float = 0.4
@@ -63,9 +63,7 @@ class AIConfig:
         provider = (os.getenv("AI_PROVIDER") or os.getenv("LLM_PROVIDER") or "dify").lower().strip()
         gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
         openai_key = os.getenv("OPENAI_API_KEY", "").strip()
-        model_name = (os.getenv("GEMINI_MODEL") or os.getenv("LLM_MODEL_NAME") or "gemini-3.1-flash-lite").strip()
-        if "gemini-1.5" in model_name or "gemini-2." in model_name:
-            model_name = "gemini-3.1-flash-lite"
+        model_name = (os.getenv("GEMINI_MODEL") or os.getenv("LLM_MODEL_NAME") or "gemini-2.5-flash").strip()
         timeout_sec = int(os.getenv("LLM_TIMEOUT_SEC", "20"))
         max_retries = int(os.getenv("LLM_MAX_RETRIES", "2"))
         temperature = float(os.getenv("LLM_TEMPERATURE", "0.4"))

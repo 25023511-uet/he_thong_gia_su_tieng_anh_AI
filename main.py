@@ -34,6 +34,7 @@ from ui.chatbot_widget import FloatingChatbotWidget
 from ui.dashboard_view import DashboardView
 from ui.chat_view import ChatTutorView
 from ui.quiz_view import QuizView
+from ui.speaking_view import SpeakingView
 from ui.state_manager import SessionStateManager
 
 
@@ -98,12 +99,13 @@ def main() -> None:
         )
 
         if sac:
-            menu_idx_map = {"DASHBOARD": 0, "QUIZ": 1, "KNOWLEDGE_GRAPH": 2, "CHAT": 3}
+            menu_idx_map = {"DASHBOARD": 0, "QUIZ": 1, "SPEAKING": 2, "KNOWLEDGE_GRAPH": 3, "CHAT": 4}
             cur_idx = menu_idx_map.get(active_page, 0)
             selected_menu = sac.menu(
                 items=[
                     sac.MenuItem("Tổng quan & Lộ trình", icon="compass", tag="Live"),
                     sac.MenuItem("Phòng Luyện tập Thích ứng", icon="pencil-square", tag="5 câu"),
+                    sac.MenuItem("Luyện Nói Cùng AI", icon="mic", tag="AI"),
                     sac.MenuItem("Đồ thị Tri thức DAG", icon="diagram-3"),
                     sac.MenuItem("Nhắn tin với Gia sư AI", icon="chat-dots"),
                 ],
@@ -113,6 +115,7 @@ def main() -> None:
             menu_page_map = {
                 "Tổng quan & Lộ trình": "DASHBOARD",
                 "Phòng Luyện tập Thích ứng": "QUIZ",
+                "Luyện Nói Cùng AI": "SPEAKING",
                 "Đồ thị Tri thức DAG": "KNOWLEDGE_GRAPH",
                 "Nhắn tin với Gia sư AI": "CHAT",
             }
@@ -124,6 +127,7 @@ def main() -> None:
             nav_options = [
                 ("DASHBOARD", "🏠 Tổng quan & Lộ trình"),
                 ("QUIZ", "✍️ Phòng Luyện tập Thích ứng"),
+                ("SPEAKING", "🎙️ Luyện Nói Cùng AI"),
                 ("KNOWLEDGE_GRAPH", "🗺️ Đồ thị Tri thức DAG"),
                 ("CHAT", "💬 Nhắn tin với Gia sư AI"),
             ]
@@ -189,6 +193,9 @@ def main() -> None:
             tutor_controller=container.tutor_controller,
         )
         quiz_view.render(user_id=user_id)
+    elif active_page == "SPEAKING":
+        speaking_view = SpeakingView(speaking_service=container.speaking_service)
+        speaking_view.render(user_id=user_id)
     elif active_page == "CHAT":
         chat_view = ChatTutorView(tutor_controller=container.tutor_controller)
         chat_view.render(user_id=user_id, user_full_name=current_user.full_name)

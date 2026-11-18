@@ -231,16 +231,23 @@ Học sinh vừa thực hiện bài nói tự do theo chủ đề giao tiếp:
 - **Văn bản gỡ băng từ bài nói của học sinh**: "{spoken_text}"
 
 ### YÊU CẦU ĐÁNH GIÁ:
-Hãy đánh giá bài nói của học sinh theo các tiêu chí: Phát âm (Pronunciation), Độ trôi chảy (Fluency), và Độ tự nhiên / Ngữ pháp (Naturalness).
-Đồng thời phát hiện các lỗi diễn đạt gượng gạo (Vinglish) và gợi ý cách diễn đạt chuẩn như người bản xứ.
+Hãy đánh giá bài nói của học sinh theo các tiêu chí trên thang điểm 0.0 - 100.0 (chấm điểm khách quan dựa trên dữ liệu thực tế, KHÔNG copy điểm mẫu):
+1. **Pronunciation (Phát âm)**: Dựa trên độ chính xác ngữ âm, việc dùng đúng từ vựng và ít bị vấp.
+2. **Fluency (Độ trôi chảy)**: Đánh giá dựa trên độ dài và số lượng từ trong bài nói thực tế.
+   - Dưới 10 từ: tối đa 60.0 điểm.
+   - Từ 10 - 25 từ: 65.0 - 80.0 điểm.
+   - Từ 25 - 50 từ: 80.0 - 92.0 điểm.
+   - Trên 50 từ và mạch lạc: 93.0 - 100.0 điểm.
+3. **Naturalness (Độ tự nhiên & Ngữ pháp)**: Đánh giá cấu trúc câu và phát hiện các lối diễn đạt gượng gạo (Vinglish). Mỗi lỗi ngữ pháp/Vinglish trừ 3 - 5 điểm.
+4. **Overall Score**: Điểm tổng hợp tính theo trọng số = (Pronunciation * 0.35) + (Fluency * 0.35) + (Naturalness * 0.3).
 
 BẮT BUỘC trả về duy nhất một khối JSON hợp lệ theo cấu trúc sau (không kèm markdown ngoài khối json):
 ```json
 {{
-  "overall_score": 85.0,
-  "pronunciation_score": 80.0,
-  "fluency_score": 85.0,
-  "naturalness_score": 90.0,
+  "overall_score": 0.0,
+  "pronunciation_score": 0.0,
+  "fluency_score": 0.0,
+  "naturalness_score": 0.0,
   "expression_improvements": [
     {{
       "original_phrase": "cụm từ học sinh dùng chưa tự nhiên",

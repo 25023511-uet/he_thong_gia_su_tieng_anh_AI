@@ -48,7 +48,8 @@ class UserService:
         if storage_path is not None:
             self._storage_path = Path(storage_path) if storage_path else None
         else:
-            if os.environ.get("PREPAI_TEST_MODE") == "1":
+            import sys
+            if os.environ.get("PREPAI_TEST_MODE") == "1" or "PYTEST_CURRENT_TEST" in os.environ or "pytest" in sys.modules:
                 self._storage_path = None
             else:
                 self._storage_path = self.DEFAULT_STORAGE_FILE

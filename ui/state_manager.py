@@ -81,6 +81,12 @@ class SessionStateManager:
         if "chatbot_conversation_id" not in st.session_state:
             st.session_state["chatbot_conversation_id"] = ""
 
+        if "last_read_aloud_result" not in st.session_state:
+            st.session_state["last_read_aloud_result"] = None
+
+        if "last_topic_result" not in st.session_state:
+            st.session_state["last_topic_result"] = None
+
     @classmethod
     def get_container(cls) -> AppContainer:
         """Lấy instance AppContainer từ session state"""
@@ -102,13 +108,14 @@ class SessionStateManager:
 
     @classmethod
     def navigate_to(cls, page: str) -> None:
-        """Chuyển hướng trang hiện tại ('DASHBOARD' | 'QUIZ' | 'PROGRESS' | 'DIAGNOSTIC' | 'CHAT' | 'KNOWLEDGE_GRAPH')"""
-        if page in ("DASHBOARD", "QUIZ", "PROGRESS", "DIAGNOSTIC", "CHAT", "KNOWLEDGE_GRAPH"):
+        """Chuyển hướng trang hiện tại ('DASHBOARD' | 'QUIZ' | 'PROGRESS' | 'DIAGNOSTIC' | 'CHAT' | 'KNOWLEDGE_GRAPH' | 'SPEAKING')"""
+        if page in ("DASHBOARD", "QUIZ", "PROGRESS", "DIAGNOSTIC", "CHAT", "KNOWLEDGE_GRAPH", "SPEAKING"):
             st.session_state["active_page"] = page
             # Đồng bộ trạng thái sac.menu nếu có trong session_state để tránh giật quay lại trang cũ
             menu_page_sync = {
                 "DASHBOARD": "Tổng quan & Lộ trình",
                 "QUIZ": "Phòng Luyện tập Thích ứng",
+                "SPEAKING": "Luyện Nói Cùng AI",
                 "KNOWLEDGE_GRAPH": "Đồ thị Tri thức DAG",
                 "CHAT": "Nhắn tin với Gia sư AI",
             }

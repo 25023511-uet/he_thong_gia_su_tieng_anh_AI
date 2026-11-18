@@ -9,6 +9,7 @@ from ui.chatbot_widget import FloatingChatbotWidget
 from ui.dashboard_view import DashboardView
 from ui.graph_visualizer import GraphVisualizer
 from ui.quiz_view import QuizView
+from ui.speaking_view import SpeakingView
 from ui.state_manager import SessionStateManager
 
 __all__ = [
@@ -19,4 +20,5 @@ __all__ = [
     "GraphVisualizer",
     "FloatingChatbotWidget",
     "ChatTutorView",
+    "SpeakingView",
 ]
