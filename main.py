@@ -375,8 +375,9 @@ def _render_knowledge_graph_page(container: Any, user_id: int) -> None:
                 unsafe_allow_html=True,
             )
 
-            # Đọc weakness nếu có
+            # Đọc weakness và trạng thái khóa nếu có
             weakness_val = 5.0
+            is_unlocked = True
             if container.dashboard_controller:
                 try:
                     res_dash = container.dashboard_controller.get_dashboard_data(user_id)
@@ -384,6 +385,15 @@ def _render_knowledge_graph_page(container: Any, user_id: int) -> None:
                         p = res_dash.data.progress_map.get(sel_node)
                         if p:
                             weakness_val = p.weakness_score
+                            is_unlocked = getattr(p, "is_unlocked", True)
+                except Exception:
+                    pass
+            elif getattr(container, "progress_service", None):
+                try:
+                    pmap = container.progress_service.get_user_progress_map(user_id)
+                    if sel_node in pmap:
+                        weakness_val = pmap[sel_node].weakness_score
+                        is_unlocked = getattr(pmap[sel_node], "is_unlocked", True)
                 except Exception:
                     pass
 
@@ -424,12 +434,15 @@ def _render_knowledge_graph_page(container: Any, user_id: int) -> None:
                 st.success(f"Đã đặt {sel_node} làm mục tiêu!")
                 st.rerun()
 
-            if st.button(f"✍️ Luyện tập {sel_node} ngay", key=f"btn_quiz_now_{sel_node}", type="primary", use_container_width=True):
-                SessionStateManager.reset_quiz_session_state()
-                st.session_state["current_quiz_topic"] = sel_node
-                st.session_state["select_quiz_node"] = sel_node
-                SessionStateManager.navigate_to("QUIZ")
-                st.rerun()
+            if not is_unlocked:
+                st.button(f"🔒 {sel_node} đang khóa (Cần học tiên quyết trước)", key=f"btn_quiz_locked_{sel_node}", disabled=True, use_container_width=True)
+            else:
+                if st.button(f"✍️ Luyện tập {sel_node} ngay", key=f"btn_quiz_now_{sel_node}", type="primary", use_container_width=True):
+                    SessionStateManager.reset_quiz_session_state()
+                    st.session_state["current_quiz_topic"] = sel_node
+                    st.session_state["select_quiz_node"] = sel_node
+                    SessionStateManager.navigate_to("QUIZ")
+                    st.rerun()
 
 
 if __name__ == "__main__":

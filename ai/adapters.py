@@ -501,7 +501,7 @@ class GeminiAdapter(LLMApiAdapter):
             os.getenv("GEMINI_MODEL", "").strip()
             or os.getenv("LLM_MODEL_NAME", "").strip()
             or self.config.model_name
-            or "gemini-2.5-flash"
+            or "gemini-3.8-flash"
         )
         self.model_name: str = raw_model
         self.timeout_sec: int = self.config.timeout_sec
@@ -557,7 +557,8 @@ class GeminiAdapter(LLMApiAdapter):
         if response_mime_type:
             cfg["response_mime_type"] = response_mime_type
         # Bật thinking_budget = 0 cho các model hỗ trợ để loại bỏ độ trễ suy nghĩ
-        if "3.5-flash-lite" in model_name:
+        # KHÔNG truyền thinking_config cho gemini-3.8-flash
+        if "3.8-flash" in model_name or "3.5-flash-lite" in model_name:
             pass
         elif "3.1-flash-lite" in model_name or "3.5-flash" in model_name or "gemini-2.5" in model_name:
             cfg["thinking_config"] = {"thinking_budget": 0}
@@ -572,7 +573,7 @@ class GeminiAdapter(LLMApiAdapter):
         - Retry 1 lần nếu gặp lỗi mạng tạm thời hoặc 503.
         """
         candidate_models = [self.model_name]
-        for m in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]:
+        for m in ["gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"]:
             if m not in candidate_models:
                 candidate_models.append(m)
 
@@ -718,7 +719,7 @@ class GeminiAdapter(LLMApiAdapter):
                 config = self._build_fast_config(
                     model_name=model_to_use,
                     temperature=quiz_temp,
-                    max_output_tokens=900,
+                    max_output_tokens=2048,
                     response_mime_type="application/json",
                 )
                 response = self._client.models.generate_content(
@@ -1286,12 +1287,12 @@ class GeminiSpeechAdapter(SpeechAdapterInterface):
     Sử dụng chính GEMINI_API_KEY để gỡ băng giọng nói trực tiếp từ Micro/File.
     """
 
-    def __init__(self, api_key: Optional[str] = None, model: str = "gemini-2.5-flash"):
+    def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None):
         if api_key is not None:
             self.api_key = api_key.strip()
         else:
             self.api_key = (os.getenv("GEMINI_API_KEY") or getattr(settings.ai, "gemini_api_key", "")).strip()
-        self.model = model
+        self.model = (model or os.getenv("GEMINI_MODEL", "gemini-3.8-flash") or "gemini-3.8-flash").strip()
         self.mock_override_transcript: Optional[str] = None
 
     def set_mock_transcript(self, transcript: str) -> None:
@@ -1346,13 +1347,39 @@ class GeminiSpeechAdapter(SpeechAdapterInterface):
 
             client = genai.Client(api_key=self.api_key)
             audio_part = types.Part.from_bytes(data=audio_bytes, mime_type=mime_type)
-            response = client.models.generate_content(
-                model=self.model,
-                contents=[
-                    "Transcribe the spoken English in this audio accurately word-for-word. Return ONLY the raw English transcript text, without quotation marks or extra commentary. If no speech is audible, return an empty string.",
-                    audio_part,
-                ],
+            prompt_instruction = (
+                "Transcribe the spoken English in this audio accurately word-for-word. "
+                "Return ONLY the raw English transcript text, without quotation marks or extra commentary. "
+                "If no speech is audible, return an empty string."
             )
+
+            candidate_models = [self.model]
+            for m in ["gemini-3.8-flash", "gemini-2.5-flash"]:
+                if m not in candidate_models:
+                    candidate_models.append(m)
+
+            response = None
+            last_err = None
+            for model_to_try in candidate_models:
+                try:
+                    response = client.models.generate_content(
+                        model=model_to_try,
+                        contents=[
+                            prompt_instruction,
+                            audio_part,
+                        ],
+                    )
+                    break
+                except Exception as exc:
+                    last_err = exc
+                    err_msg = str(exc)
+                    if "404" in err_msg or "NOT_FOUND" in err_msg:
+                        logger.warning("Gemini model %s not found (404), falling back...", model_to_try)
+                        continue
+                    raise exc
+
+            if response is None:
+                raise last_err or RuntimeError("All candidate models failed")
 
             latency_ms = int((time.time() - start_time) * 1000)
             raw_text = getattr(response, "text", "") or ""

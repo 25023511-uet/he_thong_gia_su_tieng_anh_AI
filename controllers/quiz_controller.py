@@ -92,6 +92,11 @@ class QuizController(BaseController):
 
             # 1. Thu thập điểm yếu hiện tại của học sinh tại nút này
             progress_map = self._progress_service.get_user_progress_map(user_id)
+            if clean_node_id in progress_map and not progress_map[clean_node_id].is_unlocked:
+                raise ValidationError(
+                    f"Chuyên đề {clean_node_id} đang bị khóa. Bạn cần hoàn thành các chuyên đề tiên quyết trước!",
+                    field_name="node_id",
+                )
             current_weakness = progress_map[clean_node_id].weakness_score if clean_node_id in progress_map else 5.0
 
             # 2. Sinh hoặc lấy bộ câu hỏi

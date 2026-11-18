@@ -29,20 +29,86 @@ class QuizView:
         self.quiz_controller = quiz_controller
         self.tutor_controller = tutor_controller
 
+    def _record_quiz_generation_alert(self, session: Optional[QuizSession]) -> None:
+        """Ghi nhận thông báo sinh đề bằng AI thành công hay fallback vào session_state."""
+        if not session or not getattr(session, "questions", None):
+            st.session_state["quiz_generation_alert"] = (
+                "warning",
+                "⚠️ Không thể kết nối Gemini AI để sinh đề mới, hệ thống đang tạm dùng ngân hàng câu hỏi dự phòng.",
+            )
+            return
+
+        is_ai = any(
+            str(getattr(q, "source_type", "")).upper().endswith("AI_GENERATED")
+            or getattr(q, "source_type", None) == QuestionSource.AI_GENERATED
+            for q in session.questions
+        )
+        if is_ai:
+            st.session_state["quiz_generation_alert"] = (
+                "success",
+                "✨ Đã sinh thành công 5 câu hỏi mới bằng AI!",
+            )
+        else:
+            st.session_state["quiz_generation_alert"] = (
+                "warning",
+                "⚠️ Không thể kết nối Gemini AI để sinh đề mới, hệ thống đang tạm dùng ngân hàng câu hỏi dự phòng.",
+            )
+
     def render(self, user_id: int) -> None:
         """Render giao diện làm bài tập hoặc xem kết quả chi tiết"""
+        # Hiển thị thông báo trạng thái sinh đề AI nếu có
+        quiz_alert = st.session_state.pop("quiz_generation_alert", None)
+        if quiz_alert:
+            alert_type, alert_msg = quiz_alert
+            if alert_type == "success":
+                st.success(alert_msg)
+            elif alert_type == "warning":
+                st.warning(alert_msg)
+
+        # 1. Thu thập thông tin tiến độ và trạng thái mở khóa các chuyên đề
+        container = SessionStateManager.get_container()
+        progress_map = {}
+        if hasattr(self.quiz_controller, "_progress_service") and self.quiz_controller._progress_service:
+            try:
+                progress_map = self.quiz_controller._progress_service.get_user_progress_map(user_id)
+            except Exception:
+                pass
+        elif container and getattr(container, "progress_service", None):
+            try:
+                progress_map = container.progress_service.get_user_progress_map(user_id)
+            except Exception:
+                pass
+        elif container and getattr(container, "dashboard_controller", None):
+            try:
+                dash_res = container.dashboard_controller.get_dashboard_data(user_id)
+                if dash_res.success and dash_res.data and dash_res.data.progress_map:
+                    progress_map = dash_res.data.progress_map
+            except Exception:
+                pass
+
         active_session: Optional[QuizSession] = st.session_state.get("active_quiz_session")
 
-        # Nếu chưa có phiên làm bài, tạo từ QuizController hoặc phiên mẫu
+        # Xác định current_topic an toàn, tránh trỏ vào nút đang khóa
+        current_user = SessionStateManager.get_current_user()
         current_topic = st.session_state.get("current_quiz_topic")
         if not current_topic:
-            current_user = SessionStateManager.get_current_user()
-            current_topic = (
-                (getattr(current_user, "focus_node_id", None) if current_user else None)
-                or st.session_state.get("selected_target_node_id")
-                or "N1"
-            )
+            focus_node = (getattr(current_user, "focus_node_id", None) if current_user else None) or st.session_state.get("selected_target_node_id")
+            if focus_node and (focus_node not in progress_map or progress_map[focus_node].is_unlocked):
+                current_topic = focus_node
+            else:
+                current_topic = "N1"
             st.session_state["current_quiz_topic"] = current_topic
+
+        # Nếu current_topic hiện tại đang bị khóa, tự động chuyển về focus_node_id hoặc "N1"
+        if current_topic in progress_map and not progress_map[current_topic].is_unlocked:
+            focus_node = getattr(current_user, "focus_node_id", None) if current_user else None
+            if focus_node and (focus_node not in progress_map or progress_map[focus_node].is_unlocked):
+                current_topic = focus_node
+            else:
+                current_topic = "N1"
+            st.session_state["current_quiz_topic"] = current_topic
+            SessionStateManager.reset_quiz_session_state()
+            active_session = None
 
         # Đảm bảo phiên làm bài khớp với chuyên đề được yêu cầu
         session_node = getattr(active_session, "target_node_id", None) or getattr(active_session, "node_id", None)
@@ -92,9 +158,9 @@ class QuizView:
         with col_hdr_right:
             # Nút bấm sinh thêm câu hỏi thích ứng bằng AI (GenAI Exercise Generator)
             if not is_submitted:
-                if st.button("✨ AI Sinh thêm đề mới", key="btn_gen_ai_quiz", use_container_width=True):
+                is_curr_locked = bool(current_topic in progress_map and not progress_map[current_topic].is_unlocked)
+                if st.button("✨ AI Sinh thêm đề mới", key="btn_gen_ai_quiz", use_container_width=True, disabled=is_curr_locked):
                     if self.quiz_controller and hasattr(self.quiz_controller, "start_remedial_quiz"):
-                        current_topic = st.session_state.get("current_quiz_topic", "N2")
                         with st.spinner("🤖 Gia sư AI đang thiết kế bộ 5 câu hỏi mới theo điểm yếu..."):
                             res = self.quiz_controller.start_remedial_quiz(
                                 user_id=user_id,
@@ -107,8 +173,13 @@ class QuizView:
                                 st.session_state["draft_answers"] = {}
                                 st.session_state["quiz_submitted"] = False
                                 st.session_state["ai_explanations_cache"] = {}
-                                st.success("Đã sinh thành công bộ đề mới!")
-                                st.rerun()
+                                self._record_quiz_generation_alert(res.data)
+                            else:
+                                st.session_state["quiz_generation_alert"] = (
+                                    "warning",
+                                    "⚠️ Không thể kết nối Gemini AI để sinh đề mới, hệ thống đang tạm dùng ngân hàng câu hỏi dự phòng.",
+                                )
+                        st.rerun()
 
         # Thanh công cụ chọn chuyên đề & Sinh đề mới bằng AI
         topic_options = {
@@ -124,6 +195,12 @@ class QuizView:
         topic_keys = list(topic_options.keys())
         selected_idx = topic_keys.index(current_topic) if current_topic in topic_keys else 0
 
+        def _format_topic_label(k: str) -> str:
+            label = topic_options.get(k, k)
+            if k in progress_map and not progress_map[k].is_unlocked:
+                return f"🔒 [Đang khóa] {label}"
+            return label
+
         with st.container(border=True):
             col_sel, col_btn = st.columns([3, 2])
             with col_sel:
@@ -131,16 +208,19 @@ class QuizView:
                     "Chọn chuyên đề muốn luyện tập:",
                     options=topic_keys,
                     index=selected_idx,
-                    format_func=lambda k: topic_options.get(k, k),
+                    format_func=_format_topic_label,
                     key="select_quiz_node",
                 )
-                if chosen_node != current_topic:
+                is_chosen_locked = bool(chosen_node in progress_map and not progress_map[chosen_node].is_unlocked)
+                if is_chosen_locked:
+                    st.warning(f"🔒 Chuyên đề {chosen_node} đang bị khóa. Bạn cần hoàn thành các chuyên đề tiên quyết trước!")
+                elif chosen_node != current_topic:
                     SessionStateManager.reset_quiz_session_state()
                     st.session_state["current_quiz_topic"] = chosen_node
                     st.rerun()
             with col_btn:
                 st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
-                if st.button("✨ Sinh đề mới bằng AI", key="btn_generate_ai_quiz", type="primary", use_container_width=True):
+                if st.button("✨ Sinh đề mới bằng AI", key="btn_generate_ai_quiz", type="primary", use_container_width=True, disabled=is_chosen_locked):
                     SessionStateManager.reset_quiz_session_state()
                     st.session_state["current_quiz_topic"] = chosen_node
                     if self.quiz_controller and hasattr(self.quiz_controller, "start_remedial_quiz"):
@@ -153,6 +233,12 @@ class QuizView:
                             )
                             if res.success and res.data:
                                 st.session_state["active_quiz_session"] = res.data
+                                self._record_quiz_generation_alert(res.data)
+                            else:
+                                st.session_state["quiz_generation_alert"] = (
+                                    "warning",
+                                    "⚠️ Không thể kết nối Gemini AI để sinh đề mới, hệ thống đang tạm dùng ngân hàng câu hỏi dự phòng.",
+                                )
                     st.rerun()
 
         st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
@@ -283,6 +369,12 @@ class QuizView:
                             )
                             if res.success and res.data:
                                 st.session_state["active_quiz_session"] = res.data
+                                self._record_quiz_generation_alert(res.data)
+                            else:
+                                st.session_state["quiz_generation_alert"] = (
+                                    "warning",
+                                    "⚠️ Không thể kết nối Gemini AI để sinh đề mới, hệ thống đang tạm dùng ngân hàng câu hỏi dự phòng.",
+                                )
                     st.rerun()
 
         with col_back:
