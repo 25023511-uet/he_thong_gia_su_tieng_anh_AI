@@ -63,7 +63,14 @@ class AIConfig:
         provider = (os.getenv("AI_PROVIDER") or os.getenv("LLM_PROVIDER") or "dify").lower().strip()
         gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
         openai_key = os.getenv("OPENAI_API_KEY", "").strip()
-        model_name = (os.getenv("GEMINI_MODEL") or os.getenv("LLM_MODEL_NAME") or "gemini-3.8-flash").strip()
+        if provider == "openai":
+            model_name = (os.getenv("OPENAI_MODEL") or os.getenv("LLM_MODEL_NAME") or "gpt-4o-mini").strip()
+            if "gemini" in model_name.lower():
+                model_name = "gpt-4o-mini"
+        elif provider == "gemini":
+            model_name = (os.getenv("GEMINI_MODEL") or os.getenv("LLM_MODEL_NAME") or "gemini-3.8-flash").strip()
+        else:
+            model_name = (os.getenv("LLM_MODEL_NAME") or os.getenv("OPENAI_MODEL") or os.getenv("GEMINI_MODEL") or "gpt-4o-mini").strip()
         timeout_sec = int(os.getenv("LLM_TIMEOUT_SEC", "20"))
         max_retries = int(os.getenv("LLM_MAX_RETRIES", "2"))
         temperature = float(os.getenv("LLM_TEMPERATURE", "0.4"))

@@ -823,18 +823,30 @@ class GeminiAdapter(LLMApiAdapter):
 
 class OpenAIAdapter(LLMApiAdapter):
     """
-    Bộ chuyển đổi tùy chọn kết nối với OpenAI API (Model: gpt-4o-mini).
+    Bộ chuyển đổi kết nối với OpenAI API (Model: gpt-4o-mini).
     """
+
+    ENGLISH_ONLY_SYSTEM_INSTRUCTION = (
+        "Bạn là một Gia sư Tiếng Anh AI thông minh, tận tâm và giàu kinh nghiệm sư phạm của PrepAI.\n"
+        "Quy tắc quan trọng:\n"
+        "1. CHỈ hỗ trợ giải đáp các thắc mắc liên quan đến việc học Tiếng Anh (Ngữ pháp, Từ vựng, Phát âm, Luyện thi, Kỹ năng Nghe-Nói-Đọc-Viết).\n"
+        "2. Nếu học sinh hỏi về các chủ đề không liên quan đến học tiếng Anh (toán học, viết code, thời sự, giải trí,...), hãy lịch sự từ chối và hướng học sinh quay lại nội dung học tiếng Anh.\n"
+        "3. Trả lời bằng tiếng Việt thân thiện, súc tích, giải thích rõ ràng kèm ví dụ tiếng Anh cụ thể trong 2-3 câu."
+    )
 
     def __init__(self, config: Optional[AIConfig] = None):
         self.config: AIConfig = config or settings.ai
-        self.api_key: str = self.config.openai_api_key
-        self.model_name: str = self.config.model_name or "gpt-4o-mini"
-        self.timeout_sec: int = self.config.timeout_sec
+        self.api_key: str = (os.getenv("OPENAI_API_KEY") or self.config.openai_api_key or "").strip()
+        raw_model = (os.getenv("OPENAI_MODEL") or self.config.model_name or "gpt-4o-mini").strip()
+        if "gemini" in raw_model.lower():
+            raw_model = "gpt-4o-mini"
+        self.model_name: str = raw_model
+        self.timeout_sec: int = int(os.getenv("LLM_TIMEOUT_SEC", str(self.config.timeout_sec or 20)))
         self.max_retries: int = self.config.max_retries
         self.temperature: float = self.config.temperature
+        self._chat_histories: Dict[str, List[Dict[str, str]]] = {}
 
-        if not self.api_key:
+        if not self.api_key or self.api_key == "your_openai_api_key_here":
             raise AIServiceUnavailableError("Chưa cấu hình OPENAI_API_KEY trong file .env.")
 
         try:
@@ -843,17 +855,51 @@ class OpenAIAdapter(LLMApiAdapter):
         except ImportError:
             raise AIServiceUnavailableError("Chưa cài đặt thư viện openai. Hãy chạy: pip install openai")
 
+    def _expand_explain_prompt(self, prompt: str) -> tuple[str, bool]:
+        """
+        Nếu prompt là chuỗi JSON 4 biến của Dify (từ build_dify_explain_prompt),
+        tự động chuyển thành prompt yêu cầu trả về JSON 3 trường (error_type, explanation, advice).
+        Trả về (formatted_prompt, is_json_mode).
+        """
+        try:
+            data = json.loads(prompt)
+            if isinstance(data, dict) and "question_content" in data:
+                expanded = (
+                    "Bạn là Gia sư Tiếng Anh AI chuyên nghiệp của PrepAI.\n"
+                    "Hãy phân tích lỗi sai của học sinh bằng tiếng Việt dễ hiểu.\n"
+                    f"- Chủ đề ngữ pháp: {data.get('node_name', 'Ngữ pháp tiếng Anh')}\n"
+                    f"- Câu hỏi: {data.get('question_content', '')}\n"
+                    f"- Học sinh chọn sai: {data.get('wrong_answer', '')}\n"
+                    f"- Đáp án đúng: {data.get('correct_answer', '')}\n\n"
+                    "BẮT BUỘC trả về duy nhất 1 JSON object hợp lệ có đúng 3 trường sau:\n"
+                    "{\n"
+                    '  "error_type": "Tên loại lỗi ngữ pháp ngắn gọn",\n'
+                    '  "explanation": "Giải thích chi tiết ngắn gọn vì sao lựa chọn của học sinh sai và vì sao đáp án đúng chính xác",\n'
+                    '  "advice": "Mẹo ghi nhớ nhanh hoặc công thức cốt lõi"\n'
+                    "}"
+                )
+                return expanded, True
+        except (json.JSONDecodeError, TypeError):
+            pass
+        return prompt, False
+
     def call_api_explain(self, prompt: str) -> LLMResponse:
         start_time = time.perf_counter()
+        formatted_prompt, is_json = self._expand_explain_prompt(prompt)
+
         try:
-            response = self._client.chat.completions.create(
-                model=self.model_name,
-                messages=[
-                    {"role": "system", "content": "You are an expert English tutor."},
-                    {"role": "user", "content": prompt},
+            kwargs: Dict[str, Any] = {
+                "model": self.model_name,
+                "messages": [
+                    {"role": "system", "content": "You are an expert English tutor. Always respond clearly."},
+                    {"role": "user", "content": formatted_prompt},
                 ],
-                temperature=self.temperature,
-            )
+                "temperature": self.temperature,
+            }
+            if is_json:
+                kwargs["response_format"] = {"type": "json_object"}
+
+            response = self._client.chat.completions.create(**kwargs)
             raw_text = response.choices[0].message.content or ""
             latency = int((time.perf_counter() - start_time) * 1000)
             return LLMResponse(
@@ -865,29 +911,50 @@ class OpenAIAdapter(LLMApiAdapter):
         except Exception as exc:
             raise AIServiceUnavailableError(f"Lỗi kết nối tới OpenAI API: {str(exc)}") from exc
 
+    def _expand_quiz_prompt(self, prompt: str) -> str:
+        """Nếu prompt là chuỗi JSON từ build_generate_quiz_prompt, tự động chuyển thành prompt sinh đề JSON Object chuẩn."""
+        try:
+            data = json.loads(prompt)
+            if isinstance(data, dict) and ("node_id" in data or "node_name" in data):
+                node_id = data.get("node_id", "N1")
+                node_name = data.get("node_name", "Ngữ pháp tiếng Anh")
+                count = data.get("count", 5)
+                weakness = data.get("weakness_score", 5.0)
+                exclude_list = data.get("exclude_questions", [])
+
+                exclude_block = ""
+                if exclude_list:
+                    joined = "\n".join(f"- {q}" for q in exclude_list)
+                    exclude_block = (
+                        "\nQUAN TRỌNG - TUYỆT ĐỐI KHÔNG ĐƯỢC lặp lại các câu sau:\n"
+                        f"{joined}\n"
+                    )
+
+                return (
+                    f"Bạn là chuyên gia khảo thí Tiếng Anh. Hãy sinh đúng {count} câu hỏi trắc nghiệm khách quan 4 lựa chọn (A, B, C, D) "
+                    f"cho chủ điểm ngữ pháp: '{node_name}' (Mã: {node_id}), độ yếu học sinh: {weakness}/10.0.\n"
+                    f"{exclude_block}\n"
+                    "BẮT BUỘC trả về duy nhất 1 JSON object chuẩn có khóa 'questions' chứa danh sách các câu hỏi như sau:\n"
+                    "{\n"
+                    '  "questions": [\n'
+                    "    {\n"
+                    '      "content": "Câu hỏi tiếng Anh có chỗ trống ___.",\n'
+                    '      "options": {"A": "...", "B": "...", "C": "...", "D": "..."},\n'
+                    '      "correct_option": "A",\n'
+                    '      "difficulty": 1,\n'
+                    '      "explanation": "Giải thích ngắn gọn bằng tiếng Việt vì sao đáp án này đúng."\n'
+                    "    }\n"
+                    "  ]\n"
+                    "}\n"
+                    "Lưu ý: correct_option chỉ được là 'A', 'B', 'C' hoặc 'D'; difficulty là số nguyên 1, 2 hoặc 3."
+                )
+        except (json.JSONDecodeError, TypeError):
+            pass
+        return prompt
+
     def call_api_generate_quiz(self, prompt: str) -> LLMResponse:
         start_time = time.perf_counter()
-
-        formatted_prompt = prompt
-        try:
-            inputs = json.loads(prompt)
-            if isinstance(inputs, dict) and "node_id" in inputs:
-                formatted_prompt = (
-                    f"Bạn là chuyên gia khảo thí Tiếng Anh. Hãy sinh {inputs.get('count', 5)} câu hỏi trắc nghiệm khách quan 4 lựa chọn (A, B, C, D) "
-                    f"cho chủ điểm ngữ pháp: '{inputs.get('node_name')}' (Mã: {inputs.get('node_id')}), độ yếu học sinh: {inputs.get('weakness_score', 5.0)}/10.\n"
-                    f"Yêu cầu xuất ra định dạng JSON Array chuẩn như sau:\n"
-                    f"[\n"
-                    f"  {{\n"
-                    f"    \"content\": \"Câu hỏi tiếng Anh có chỗ trống ___.\",\n"
-                    f"    \"options\": {{\"A\": \"...\", \"B\": \"...\", \"C\": \"...\", \"D\": \"...\"}},\n"
-                    f"    \"correct_option\": \"A\",\n"
-                    f"    \"difficulty\": 1,\n"
-                    f"    \"explanation\": \"Giải thích ngắn gọn bằng tiếng Việt.\"\n"
-                    f"  }}\n"
-                    f"]"
-                )
-        except Exception:
-            pass
+        formatted_prompt = self._expand_quiz_prompt(prompt)
 
         try:
             response = self._client.chat.completions.create(
@@ -896,7 +963,7 @@ class OpenAIAdapter(LLMApiAdapter):
                     {"role": "system", "content": "You are a professional test creator. Always respond in valid JSON format."},
                     {"role": "user", "content": formatted_prompt},
                 ],
-                temperature=self.temperature,
+                temperature=max(float(self.temperature or 0.4), 0.7),
                 response_format={"type": "json_object"},
             )
             raw_text = response.choices[0].message.content or ""
@@ -910,6 +977,17 @@ class OpenAIAdapter(LLMApiAdapter):
         except Exception as exc:
             raise AIServiceUnavailableError(f"Lỗi kết nối OpenAI Generate Quiz: {str(exc)}") from exc
 
+    @staticmethod
+    def _is_obvious_off_topic(text: str) -> bool:
+        """Kiểm tra nhanh xem câu hỏi có hoàn toàn lạc đề (toán học, lập trình, giải trí ngoài lề) không."""
+        lowered = text.lower()
+        off_topic_keywords = [
+            "giải phương trình", "tính đạo hàm", "tính tích phân", "viết code", "viết chương trình",
+            "nấu ăn", "cách luộc", "lập trình python", "lập trình java", "c++",
+            "thời tiết hôm nay", "giá vàng", "chứng khoán", "tỷ số bóng đá"
+        ]
+        return any(kw in lowered for kw in off_topic_keywords)
+
     def call_api_chat(
         self,
         query: str = "",
@@ -921,24 +999,46 @@ class OpenAIAdapter(LLMApiAdapter):
     ) -> ChatResponseDTO:
         start_time = time.perf_counter()
         prompt_text = (user_message or query or "").strip()
+        conv_id = conversation_id or f"openai-conv-{int(time.time())}"
 
-        sys_content = system_prompt or (
-            "Bạn là một Gia sư Tiếng Anh AI thông minh, tận tâm và giàu kinh nghiệm sư phạm. "
-            "Hãy trả lời câu hỏi của học sinh bằng tiếng Việt dễ hiểu kèm ví dụ tiếng Anh rõ ràng."
-        )
+        if self._is_obvious_off_topic(prompt_text):
+            off_topic_msg = (
+                "Xin chào! Mình là Gia sư Tiếng Anh của PrepAI. "
+                "Mình chỉ có thể hỗ trợ bạn các vấn đề liên quan đến học Tiếng Anh "
+                "(ngữ pháp, từ vựng, phát âm, bài tập). "
+                "Bạn có câu hỏi nào về tiếng Anh cần mình giải đáp không?"
+            )
+            return ChatResponseDTO(
+                answer=off_topic_msg,
+                conversation_id=conv_id,
+                latency_ms=10,
+                model_name=self.model_name,
+                success=True,
+                error_message=conv_id,
+            )
+
+        sys_content = system_prompt or self.ENGLISH_ONLY_SYSTEM_INSTRUCTION
+
+        # Lấy lịch sử hội thoại gần nhất
+        history = self._chat_histories.setdefault(conv_id, [])
+        messages: List[Dict[str, str]] = [{"role": "system", "content": sys_content}]
+        for item in history[-8:]:
+            messages.append({"role": item["role"], "content": item["content"]})
+        messages.append({"role": "user", "content": prompt_text})
 
         try:
             response = self._client.chat.completions.create(
                 model=self.model_name,
-                messages=[
-                    {"role": "system", "content": sys_content},
-                    {"role": "user", "content": prompt_text},
-                ],
+                messages=messages,
                 temperature=self.temperature,
             )
-            raw_text = response.choices[0].message.content or ""
+            raw_text = (response.choices[0].message.content or "").strip()
             latency = int((time.perf_counter() - start_time) * 1000)
-            conv_id = conversation_id or f"openai-conv-{int(time.time())}"
+
+            # Lưu vào lịch sử hội thoại
+            history.append({"role": "user", "content": prompt_text})
+            history.append({"role": "assistant", "content": raw_text})
+
             return ChatResponseDTO(
                 answer=raw_text,
                 conversation_id=conv_id,
@@ -1472,10 +1572,15 @@ class SpeechAdapterFactory:
                 return GeminiSpeechAdapter(api_key=gemini_key)
             return MockSpeechAdapter()
 
-        # Khi resolved_provider == "MOCK" nhưng trong .env có AI_PROVIDER=gemini và có GEMINI_API_KEY hợp lệ:
+        # Khi resolved_provider == "MOCK" nhưng trong .env có AI_PROVIDER và có API KEY hợp lệ:
         ai_provider = (os.getenv("AI_PROVIDER") or getattr(settings.ai, "provider", "")).strip().lower()
         if (resolved_provider == "MOCK" or not resolved_provider) and ai_provider == "gemini" and has_valid_gemini:
             return GeminiSpeechAdapter(api_key=gemini_key)
+
+        openai_key = (os.getenv("OPENAI_API_KEY") or getattr(settings.ai, "openai_api_key", "")).strip()
+        has_valid_openai = bool(openai_key and openai_key != "your_openai_api_key_here")
+        if (resolved_provider == "MOCK" or not resolved_provider) and ai_provider == "openai" and has_valid_openai:
+            return OpenAIWhisperAdapter(api_key=openai_key)
 
         return MockSpeechAdapter()
 

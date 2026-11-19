@@ -235,7 +235,7 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         from services.speaking_service import SpeakingService
         speaking_srv = SpeakingService()
     except Exception as exc:
-        logger.debug(f"SpeakingService chưa sẵn sàng hoặc đang khởi tạo stub: {exc}")
+        logger.warning(f"Lỗi khởi tạo SpeakingService: {exc}", exc_info=True)
 
     # 7. Đóng gói vào đối tượng AppContainer
     container = AppContainer(
