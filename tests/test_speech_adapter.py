@@ -119,13 +119,11 @@ class TestOpenAIWhisperAdapter(unittest.TestCase):
 
     def test_whisper_transcribe_mocked_success(self):
         mock_openai_module = MagicMock()
-        mock_openai_class = MagicMock()
         mock_client = MagicMock()
         mock_response = MagicMock()
         mock_response.text = "She has lived in London for five years"
         mock_client.audio.transcriptions.create.return_value = mock_response
-        mock_openai_class.return_value = mock_client
-        mock_openai_module.OpenAI = mock_openai_class
+        mock_openai_module.OpenAI.return_value = mock_client
 
         with patch.dict("sys.modules", {"openai": mock_openai_module}):
             adapter = OpenAIWhisperAdapter(api_key="sk-test-valid")

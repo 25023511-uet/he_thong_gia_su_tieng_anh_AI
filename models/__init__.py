@@ -4,6 +4,7 @@ Models Package: Chứa các Entity, Enums và DTOs dùng chung cho hệ thống.
 
 from models.base import BaseEntity
 from models.dto import (
+    ChatResponseDTO,
     DashboardViewModel,
     DiagnosticSummary,
     ExplanationResult,
@@ -81,6 +82,7 @@ __all__ = [
     "QuizSession",
     "AIInteractionLog",
     # DTOs
+    "ChatResponseDTO",
     "ServiceResponse",
     "LLMResponse",
     "ExplanationResult",

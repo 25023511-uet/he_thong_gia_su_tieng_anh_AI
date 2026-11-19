@@ -34,6 +34,7 @@ from ui.chatbot_widget import FloatingChatbotWidget
 from ui.dashboard_view import DashboardView
 from ui.chat_view import ChatTutorView
 from ui.quiz_view import QuizView
+from ui.speaking_view import SpeakingView
 from ui.state_manager import SessionStateManager
 
 
@@ -98,22 +99,23 @@ def main() -> None:
         )
 
         if sac:
-            menu_idx_map = {"DASHBOARD": 0, "QUIZ": 1, "KNOWLEDGE_GRAPH": 2, "CHAT": 3}
+            menu_idx_map = {"DASHBOARD": 0, "QUIZ": 1, "SPEAKING": 2, "KNOWLEDGE_GRAPH": 3, "CHAT": 4}
             cur_idx = menu_idx_map.get(active_page, 0)
             selected_menu = sac.menu(
                 items=[
                     sac.MenuItem("Tổng quan & Lộ trình", icon="compass", tag="Live"),
                     sac.MenuItem("Phòng Luyện tập Thích ứng", icon="pencil-square", tag="5 câu"),
+                    sac.MenuItem("Luyện Nói Cùng AI", icon="mic", tag="AI"),
                     sac.MenuItem("Đồ thị Tri thức DAG", icon="diagram-3"),
                     sac.MenuItem("Nhắn tin với Gia sư AI", icon="chat-dots"),
                 ],
                 index=cur_idx,
                 color="#2563EB",
-                key="sidebar_sac_nav_menu",
             )
             menu_page_map = {
                 "Tổng quan & Lộ trình": "DASHBOARD",
                 "Phòng Luyện tập Thích ứng": "QUIZ",
+                "Luyện Nói Cùng AI": "SPEAKING",
                 "Đồ thị Tri thức DAG": "KNOWLEDGE_GRAPH",
                 "Nhắn tin với Gia sư AI": "CHAT",
             }
@@ -125,6 +127,7 @@ def main() -> None:
             nav_options = [
                 ("DASHBOARD", "🏠 Tổng quan & Lộ trình"),
                 ("QUIZ", "✍️ Phòng Luyện tập Thích ứng"),
+                ("SPEAKING", "🎙️ Luyện Nói Cùng AI"),
                 ("KNOWLEDGE_GRAPH", "🗺️ Đồ thị Tri thức DAG"),
                 ("CHAT", "💬 Nhắn tin với Gia sư AI"),
             ]
@@ -190,6 +193,9 @@ def main() -> None:
             tutor_controller=container.tutor_controller,
         )
         quiz_view.render(user_id=user_id)
+    elif active_page == "SPEAKING":
+        speaking_view = SpeakingView(speaking_service=container.speaking_service)
+        speaking_view.render(user_id=user_id)
     elif active_page == "CHAT":
         chat_view = ChatTutorView(tutor_controller=container.tutor_controller)
         chat_view.render(user_id=user_id, user_full_name=current_user.full_name)
@@ -369,8 +375,9 @@ def _render_knowledge_graph_page(container: Any, user_id: int) -> None:
                 unsafe_allow_html=True,
             )
 
-            # Đọc weakness nếu có
+            # Đọc weakness và trạng thái khóa nếu có
             weakness_val = 5.0
+            is_unlocked = True
             if container.dashboard_controller:
                 try:
                     res_dash = container.dashboard_controller.get_dashboard_data(user_id)
@@ -378,6 +385,15 @@ def _render_knowledge_graph_page(container: Any, user_id: int) -> None:
                         p = res_dash.data.progress_map.get(sel_node)
                         if p:
                             weakness_val = p.weakness_score
+                            is_unlocked = getattr(p, "is_unlocked", True)
+                except Exception:
+                    pass
+            elif getattr(container, "progress_service", None):
+                try:
+                    pmap = container.progress_service.get_user_progress_map(user_id)
+                    if sel_node in pmap:
+                        weakness_val = pmap[sel_node].weakness_score
+                        is_unlocked = getattr(pmap[sel_node], "is_unlocked", True)
                 except Exception:
                     pass
 
@@ -418,10 +434,15 @@ def _render_knowledge_graph_page(container: Any, user_id: int) -> None:
                 st.success(f"Đã đặt {sel_node} làm mục tiêu!")
                 st.rerun()
 
-            if st.button(f"✍️ Luyện tập {sel_node} ngay", key=f"btn_quiz_now_{sel_node}", type="primary", use_container_width=True):
-                st.session_state["current_quiz_topic"] = sel_node
-                SessionStateManager.navigate_to("QUIZ")
-                st.rerun()
+            if not is_unlocked:
+                st.button(f"🔒 {sel_node} đang khóa (Cần học tiên quyết trước)", key=f"btn_quiz_locked_{sel_node}", disabled=True, use_container_width=True)
+            else:
+                if st.button(f"✍️ Luyện tập {sel_node} ngay", key=f"btn_quiz_now_{sel_node}", type="primary", use_container_width=True):
+                    SessionStateManager.reset_quiz_session_state()
+                    st.session_state["current_quiz_topic"] = sel_node
+                    st.session_state["select_quiz_node"] = sel_node
+                    SessionStateManager.navigate_to("QUIZ")
+                    st.rerun()
 
 
 if __name__ == "__main__":

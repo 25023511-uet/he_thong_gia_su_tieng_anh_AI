@@ -36,3 +36,7 @@ class PrerequisiteRepository(BaseRepository):
         sql = "SELECT prereq_node_id FROM node_prerequisites WHERE node_id = %s ORDER BY prereq_node_id ASC"
         rows = self.execute_query(sql, (str(node_id).strip().upper(),))
         return [r["prereq_node_id"] for r in rows]
+
+    def get_prerequisites(self, node_id: str) -> List[str]:
+        """Bí danh của get_prerequisite_ids theo Hợp đồng INT-04. Trả về list[str] (VD: ['N1', 'N3', 'N4'])."""
+        return self.get_prerequisite_ids(node_id)

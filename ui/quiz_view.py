@@ -29,30 +29,102 @@ class QuizView:
         self.quiz_controller = quiz_controller
         self.tutor_controller = tutor_controller
 
+    def _record_quiz_generation_alert(self, session: Optional[QuizSession]) -> None:
+        """Ghi nhận thông báo sinh đề bằng AI thành công hay fallback vào session_state."""
+        if not session or not getattr(session, "questions", None):
+            st.session_state["quiz_generation_alert"] = (
+                "warning",
+                "⚠️ Không thể kết nối Gemini AI để sinh đề mới, hệ thống đang tạm dùng ngân hàng câu hỏi dự phòng.",
+            )
+            return
+
+        is_ai = any(
+            str(getattr(q, "source_type", "")).upper().endswith("AI_GENERATED")
+            or getattr(q, "source_type", None) == QuestionSource.AI_GENERATED
+            for q in session.questions
+        )
+        if is_ai:
+            st.session_state["quiz_generation_alert"] = (
+                "success",
+                "✨ Đã sinh thành công 5 câu hỏi mới bằng AI!",
+            )
+        else:
+            st.session_state["quiz_generation_alert"] = (
+                "warning",
+                "⚠️ Không thể kết nối Gemini AI để sinh đề mới, hệ thống đang tạm dùng ngân hàng câu hỏi dự phòng.",
+            )
+
     def render(self, user_id: int) -> None:
         """Render giao diện làm bài tập hoặc xem kết quả chi tiết"""
+        # Hiển thị thông báo trạng thái sinh đề AI nếu có
+        quiz_alert = st.session_state.pop("quiz_generation_alert", None)
+        if quiz_alert:
+            alert_type, alert_msg = quiz_alert
+            if alert_type == "success":
+                st.success(alert_msg)
+            elif alert_type == "warning":
+                st.warning(alert_msg)
+
+        # 1. Thu thập thông tin tiến độ và trạng thái mở khóa các chuyên đề
+        container = SessionStateManager.get_container()
+        progress_map = {}
+        if hasattr(self.quiz_controller, "_progress_service") and self.quiz_controller._progress_service:
+            try:
+                progress_map = self.quiz_controller._progress_service.get_user_progress_map(user_id)
+            except Exception:
+                pass
+        elif container and getattr(container, "progress_service", None):
+            try:
+                progress_map = container.progress_service.get_user_progress_map(user_id)
+            except Exception:
+                pass
+        elif container and getattr(container, "dashboard_controller", None):
+            try:
+                dash_res = container.dashboard_controller.get_dashboard_data(user_id)
+                if dash_res.success and dash_res.data and dash_res.data.progress_map:
+                    progress_map = dash_res.data.progress_map
+            except Exception:
+                pass
+
         active_session: Optional[QuizSession] = st.session_state.get("active_quiz_session")
 
-        # Nếu chưa có phiên làm bài, tạo từ QuizController hoặc phiên mẫu
+        # Xác định current_topic an toàn, tránh trỏ vào nút đang khóa
+        current_user = SessionStateManager.get_current_user()
         current_topic = st.session_state.get("current_quiz_topic")
         if not current_topic:
-            current_user = SessionStateManager.get_current_user()
-            current_topic = (
-                (getattr(current_user, "focus_node_id", None) if current_user else None)
-                or st.session_state.get("selected_target_node_id")
-                or "N1"
-            )
+            focus_node = (getattr(current_user, "focus_node_id", None) if current_user else None) or st.session_state.get("selected_target_node_id")
+            if focus_node and (focus_node not in progress_map or progress_map[focus_node].is_unlocked):
+                current_topic = focus_node
+            else:
+                current_topic = "N1"
             st.session_state["current_quiz_topic"] = current_topic
+
+        # Nếu current_topic hiện tại đang bị khóa, tự động chuyển về focus_node_id hoặc "N1"
+        if current_topic in progress_map and not progress_map[current_topic].is_unlocked:
+            focus_node = getattr(current_user, "focus_node_id", None) if current_user else None
+            if focus_node and (focus_node not in progress_map or progress_map[focus_node].is_unlocked):
+                current_topic = focus_node
+            else:
+                current_topic = "N1"
+            st.session_state["current_quiz_topic"] = current_topic
+            SessionStateManager.reset_quiz_session_state()
+            active_session = None
+
+        # Đảm bảo phiên làm bài khớp với chuyên đề được yêu cầu
+        session_node = getattr(active_session, "target_node_id", None) or getattr(active_session, "node_id", None)
+        if active_session and session_node and session_node != current_topic:
+            SessionStateManager.reset_quiz_session_state()
+            active_session = None
 
         if not active_session:
             if self.quiz_controller and hasattr(self.quiz_controller, "start_remedial_quiz"):
                 try:
-                    with st.spinner(f"🤖 Gia sư AI đang tạo bộ câu hỏi mới cho chuyên đề {current_topic}..."):
+                    with st.spinner(f"Đang tải câu hỏi luyện tập cho chuyên đề {current_topic}..."):
                         res = self.quiz_controller.start_remedial_quiz(
                             user_id=user_id,
                             node_id=current_topic,
                             count=5,
-                            use_ai_generation=True,
+                            use_ai_generation=False,
                         )
                     if res.success and res.data:
                         active_session = res.data
@@ -61,7 +133,7 @@ class QuizView:
                     pass
 
             if not active_session:
-                active_session = self._initialize_sample_quiz_session(user_id)
+                active_session = self._initialize_sample_quiz_session(user_id, node_id=current_topic)
                 st.session_state["active_quiz_session"] = active_session
 
         questions = active_session.questions if hasattr(active_session, "questions") else []
@@ -86,9 +158,9 @@ class QuizView:
         with col_hdr_right:
             # Nút bấm sinh thêm câu hỏi thích ứng bằng AI (GenAI Exercise Generator)
             if not is_submitted:
-                if st.button("✨ AI Sinh thêm đề mới", key="btn_gen_ai_quiz", use_container_width=True):
+                is_curr_locked = bool(current_topic in progress_map and not progress_map[current_topic].is_unlocked)
+                if st.button("✨ AI Sinh thêm đề mới", key="btn_gen_ai_quiz", use_container_width=True, disabled=is_curr_locked):
                     if self.quiz_controller and hasattr(self.quiz_controller, "start_remedial_quiz"):
-                        current_topic = st.session_state.get("current_quiz_topic", "N2")
                         with st.spinner("🤖 Gia sư AI đang thiết kế bộ 5 câu hỏi mới theo điểm yếu..."):
                             res = self.quiz_controller.start_remedial_quiz(
                                 user_id=user_id,
@@ -101,8 +173,13 @@ class QuizView:
                                 st.session_state["draft_answers"] = {}
                                 st.session_state["quiz_submitted"] = False
                                 st.session_state["ai_explanations_cache"] = {}
-                                st.success("Đã sinh thành công bộ đề mới!")
-                                st.rerun()
+                                self._record_quiz_generation_alert(res.data)
+                            else:
+                                st.session_state["quiz_generation_alert"] = (
+                                    "warning",
+                                    "⚠️ Không thể kết nối Gemini AI để sinh đề mới, hệ thống đang tạm dùng ngân hàng câu hỏi dự phòng.",
+                                )
+                        st.rerun()
 
         # Thanh công cụ chọn chuyên đề & Sinh đề mới bằng AI
         topic_options = {
@@ -118,6 +195,12 @@ class QuizView:
         topic_keys = list(topic_options.keys())
         selected_idx = topic_keys.index(current_topic) if current_topic in topic_keys else 0
 
+        def _format_topic_label(k: str) -> str:
+            label = topic_options.get(k, k)
+            if k in progress_map and not progress_map[k].is_unlocked:
+                return f"🔒 [Đang khóa] {label}"
+            return label
+
         with st.container(border=True):
             col_sel, col_btn = st.columns([3, 2])
             with col_sel:
@@ -125,12 +208,19 @@ class QuizView:
                     "Chọn chuyên đề muốn luyện tập:",
                     options=topic_keys,
                     index=selected_idx,
-                    format_func=lambda k: topic_options.get(k, k),
+                    format_func=_format_topic_label,
                     key="select_quiz_node",
                 )
+                is_chosen_locked = bool(chosen_node in progress_map and not progress_map[chosen_node].is_unlocked)
+                if is_chosen_locked:
+                    st.warning(f"🔒 Chuyên đề {chosen_node} đang bị khóa. Bạn cần hoàn thành các chuyên đề tiên quyết trước!")
+                elif chosen_node != current_topic:
+                    SessionStateManager.reset_quiz_session_state()
+                    st.session_state["current_quiz_topic"] = chosen_node
+                    st.rerun()
             with col_btn:
                 st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
-                if st.button("✨ Sinh đề mới bằng AI", key="btn_generate_ai_quiz", type="primary", use_container_width=True):
+                if st.button("✨ Sinh đề mới bằng AI", key="btn_generate_ai_quiz", type="primary", use_container_width=True, disabled=is_chosen_locked):
                     SessionStateManager.reset_quiz_session_state()
                     st.session_state["current_quiz_topic"] = chosen_node
                     if self.quiz_controller and hasattr(self.quiz_controller, "start_remedial_quiz"):
@@ -143,6 +233,12 @@ class QuizView:
                             )
                             if res.success and res.data:
                                 st.session_state["active_quiz_session"] = res.data
+                                self._record_quiz_generation_alert(res.data)
+                            else:
+                                st.session_state["quiz_generation_alert"] = (
+                                    "warning",
+                                    "⚠️ Không thể kết nối Gemini AI để sinh đề mới, hệ thống đang tạm dùng ngân hàng câu hỏi dự phòng.",
+                                )
                     st.rerun()
 
         st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
@@ -273,6 +369,12 @@ class QuizView:
                             )
                             if res.success and res.data:
                                 st.session_state["active_quiz_session"] = res.data
+                                self._record_quiz_generation_alert(res.data)
+                            else:
+                                st.session_state["quiz_generation_alert"] = (
+                                    "warning",
+                                    "⚠️ Không thể kết nối Gemini AI để sinh đề mới, hệ thống đang tạm dùng ngân hàng câu hỏi dự phòng.",
+                                )
                     st.rerun()
 
         with col_back:
@@ -551,46 +653,50 @@ Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi �
         return text.replace("\n", "<br/>")
 
     @staticmethod
-    def _initialize_sample_quiz_session(user_id: int) -> QuizSession:
-        """Tạo phiên câu hỏi mẫu chuẩn kiến trúc phục vụ luyện tập (Chuẩn nút N2 - Trợ động từ)"""
-        q1 = Question(
-            question_id=1,
-            node_id="N2",
-            content="She _____ not like spicy food at all.",
-            options={"A": "do", "B": "does", "C": "did", "D": "is"},
-            correct_option="B",
-            difficulty=1,
-            source_type=QuestionSource.BANK_STATIC,
-            static_explanation="Ở thì Hiện tại đơn, chủ ngữ ngôi thứ ba số ít 'She' đi kèm trợ động từ phủ định 'does not'.",
-        )
-        q2 = Question(
-            question_id=2,
-            node_id="N2",
-            content="_____ you finish your English homework yesterday evening?",
-            options={"A": "Do", "B": "Does", "C": "Did", "D": "Are"},
-            correct_option="C",
-            difficulty=1,
-            source_type=QuestionSource.BANK_STATIC,
-            static_explanation="Dấu hiệu thời gian 'yesterday evening' (quá khứ) trong câu hỏi dùng trợ động từ 'Did'.",
-        )
-        q3 = Question(
-            question_id=3,
-            node_id="N2",
-            content="Where _____ your parents usually go on summer vacation?",
-            options={"A": "does", "B": "do", "C": "is", "D": "are"},
-            correct_option="B",
-            difficulty=2,
-            source_type=QuestionSource.BANK_STATIC,
-            static_explanation="Chủ ngữ số nhiều 'your parents' trong câu hỏi hiện tại đơn đi kèm trợ động từ 'do'.",
-        )
+    def _initialize_sample_quiz_session(user_id: int, node_id: str = "N2") -> QuizSession:
+        """Tạo phiên câu hỏi mẫu chuẩn kiến trúc phục vụ luyện tập theo đúng chuyên đề"""
+        target_node = node_id or "N2"
+        questions: List[Question] = []
+        try:
+            from ai.adapters import MockLLMAdapter
+            from services.ai_tutor_service import AITutorService
+            service = AITutorService(llm_adapter=MockLLMAdapter())
+            questions = service._get_fallback_questions(target_node, 5)
+            for idx, q in enumerate(questions, start=1):
+                q.question_id = idx
+        except Exception:
+            questions = []
+
+        if not questions:
+            q1 = Question(
+                question_id=1,
+                node_id=target_node,
+                content="She _____ not like spicy food at all.",
+                options={"A": "do", "B": "does", "C": "did", "D": "is"},
+                correct_option="B",
+                difficulty=1,
+                source_type=QuestionSource.BANK_STATIC,
+                static_explanation="Ở thì Hiện tại đơn, chủ ngữ ngôi thứ ba số ít 'She' đi kèm trợ động từ phủ định 'does not'.",
+            )
+            q2 = Question(
+                question_id=2,
+                node_id=target_node,
+                content="_____ you finish your English homework yesterday evening?",
+                options={"A": "Do", "B": "Does", "C": "Did", "D": "Are"},
+                correct_option="C",
+                difficulty=1,
+                source_type=QuestionSource.BANK_STATIC,
+                static_explanation="Dấu hiệu thời gian 'yesterday evening' (quá khứ) trong câu hỏi dùng trợ động từ 'Did'.",
+            )
+            questions = [q1, q2]
 
         session = QuizSession(
             user_id=user_id,
             quiz_type=QuizType.REMEDIAL_AI,
-            target_node_id="N2",
+            target_node_id=target_node,
             session_id=201,
             status=SessionStatus.IN_PROGRESS,
-            total_questions=3,
+            total_questions=len(questions),
         )
-        session.questions = [q1, q2, q3]  # type: ignore[attr-defined]
+        session.questions = questions  # type: ignore[attr-defined]
         return session

@@ -92,15 +92,32 @@ class QuizController(BaseController):
 
             # 1. Thu thập điểm yếu hiện tại của học sinh tại nút này
             progress_map = self._progress_service.get_user_progress_map(user_id)
+            if clean_node_id in progress_map and not progress_map[clean_node_id].is_unlocked:
+                raise ValidationError(
+                    f"Chuyên đề {clean_node_id} đang bị khóa. Bạn cần hoàn thành các chuyên đề tiên quyết trước!",
+                    field_name="node_id",
+                )
             current_weakness = progress_map[clean_node_id].weakness_score if clean_node_id in progress_map else 5.0
 
             # 2. Sinh hoặc lấy bộ câu hỏi
+            topic_names = {
+                "N1": "Động từ To Be (am/is/are)",
+                "N2": "Trợ động từ (Do/Does/Did)",
+                "N3": "Động từ Bất quy tắc & V3",
+                "N4": "Thì Hiện tại đơn",
+                "N5": "Thì Hiện tại tiếp diễn",
+                "N6": "Thì Quá khứ đơn",
+                "N7": "Thì Hiện tại hoàn thành",
+                "N8": "Câu bị động cơ bản",
+            }
+            node_name = topic_names.get(clean_node_id, clean_node_id)
             questions: List[Question] = []
             if use_ai_generation:
                 try:
                     questions = self._ai_tutor_service.generate_exercises(
                         user_id=user_id,
                         node_id=clean_node_id,
+                        node_name=node_name,
                         count=count,
                         weakness_score=current_weakness,
                     )
@@ -147,6 +164,17 @@ class QuizController(BaseController):
                 raise ValidationError("session_id phải là số nguyên dương.", field_name="session_id")
 
             session = self._active_sessions.get(session_id)
+            if session is None:
+                # Tìm kiếm phiên thi trong Streamlit session_state nếu có
+                try:
+                    import streamlit as st
+                    stored_session = st.session_state.get("active_quiz_session")
+                    if stored_session and getattr(stored_session, "session_id", None) == session_id:
+                        session = stored_session
+                        self._active_sessions[session_id] = session
+                except Exception:
+                    pass
+
             if session is None:
                 raise EntityNotFoundError("QuizSession", session_id)
 

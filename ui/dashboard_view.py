@@ -457,5 +457,6 @@ class DashboardView:
         """Chuyển sang phòng luyện tập theo chuyên đề được chỉ định"""
         SessionStateManager.reset_quiz_session_state()
         st.session_state["current_quiz_topic"] = focus_node_id
+        st.session_state["select_quiz_node"] = focus_node_id
         SessionStateManager.navigate_to("QUIZ")
         st.rerun()

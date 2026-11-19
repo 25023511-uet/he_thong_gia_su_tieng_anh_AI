@@ -1,6 +1,6 @@
 from repositories.base_repository import BaseRepository
 from repositories.user_repository import UserRepository
-from repositories.knowledge_node_repository import KnowledgeNodeRepository
+from repositories.knowledge_node_repository import KnowledgeNodeRepository, KnowledgeGraphRepository
 from repositories.prerequisite_repository import PrerequisiteRepository
 from repositories.user_progress_repository import UserProgressRepository, UserKnowledgeStateRepository
 from repositories.weakness_history_repository import WeaknessHistoryRepository

@@ -54,6 +54,8 @@ logs/
 *.sqlite3
 *.db
 data/*.pdf
+data/local_users.json
+data/*.tmp
 
 # Agent skills and customizations
 .agent/
