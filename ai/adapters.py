@@ -546,21 +546,22 @@ class GeminiAdapter(LLMApiAdapter):
     def _build_fast_config(
         model_name: str,
         temperature: float,
-        max_output_tokens: int = 500,
+        max_output_tokens: int = 2048,
         response_mime_type: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Tạo cấu hình gọi model tối ưu tốc độ và giới hạn token."""
+        """Cấu hình chuẩn cho Gemini 3.8 Flash / 3.5 Flash-Lite: không bị cắt rỗng response.text"""
         cfg: Dict[str, Any] = {
-            "temperature": temperature,
             "max_output_tokens": max_output_tokens,
         }
         if response_mime_type:
             cfg["response_mime_type"] = response_mime_type
-        # Bật thinking_budget = 0 cho các model hỗ trợ để loại bỏ độ trễ suy nghĩ
-        # KHÔNG truyền thinking_config cho gemini-3.8-flash
-        if "3.8-flash" in model_name or "3.5-flash-lite" in model_name:
-            pass
-        elif "3.1-flash-lite" in model_name or "3.5-flash" in model_name or "gemini-2.5" in model_name:
+
+        if "3.8-flash" in model_name:
+            # Gemini 3.8 Flash hỗ trợ LOW / MEDIUM / HIGH (mức thấp nhất là LOW)
+            cfg["thinking_config"] = {"thinking_level": "LOW"}
+        elif "3.5-flash-lite" in model_name or "3.6-flash" in model_name:
+            cfg["thinking_config"] = {"thinking_level": "MINIMAL"}
+        elif "gemini-2.5" in model_name:
             cfg["thinking_config"] = {"thinking_budget": 0}
         return cfg
 
