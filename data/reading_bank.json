@@ -1,0 +1,247 @@
+[
+  {
+    "id": "reading_01",
+    "title": "Follow your nose: Olfaction, Memory and Emotion",
+    "topic": "Psychology & Sensory Science (IELTS Academic)",
+    "level": "IELTS 6.5 - 7.5 (B2/C1)",
+    "supported_types": [
+      "MATCHING_HEADINGS",
+      "MULTIPLE_CHOICE"
+    ],
+    "passage": "Follow your nose\nA. Aromatherapy is the most widely used complementary therapy in the National\nHealth Service, and doctors use it most often for treating dementia. For elderly\npatients who have difficulty interacting verbally, and to whom conventional\nmedicine has little to offer, aromatherapy can bring benefits in terms of better sleep,\nimproved motivation, and less disturbed behaviour. So the thinking goes. But last\nyear, a systematic review of health care databases found almost no evidence that\naromatherapy is effective in the treatment of dementia. Other findings suggest that\naromatherapy works only if you believe it will. In fact, the only research that has\nunequivocally shown it to have an effect has been carried out on animals.\nB. Behavioural studies have consistently shown that odours elicit emotional\nmemories far more readily than other sensory cues. And earlier this year, Rachel\nHerz, of Brown University in Providence, Rhode Island, and colleagues peered into\npeople's heads using functional Magnetic Resonance Imaging (fMRI) to corroborate\nthat. They scanned the brains of five women while they either looked at a photo of a\nbottle of perfume that evoked a pleasant memory for them, or smelled that perfume.\nOne woman, for instance, remembered how as a child living in Paris—she would\nwatch with excitement as her mother dressed to go out and sprayed herself with\nthat perfume. The women themselves described the perfume as far more evocative\nthan the photo, and Herz and co-workers found that the scent did indeed activate\nthe amygdala and other brain regions associated with emotion processing far more\nstrongly than the photograph. But the interesting thing was that the memory itself\nwas no better recalled by the odour than by the picture. \"People don't remember\nany more detail or with any more clarity when the memory is recalled with an\nodour,\" she says. \"However, with the odour, you have this intense emotional feeling\nthat's really visceral.\"\nC. That's hardly surprising, Herz thinks, given how the brain has evolved. \"The way I\nlike to think about it is that emotion and olfaction are essentially the same thing,\"\nshe says. \"The part of the brain that controls emotion literally grew out of the part of\nthe brain that controls smell.\" That, she says, probably explains why memories for\nodours that are associated with intense emotions are so strongly entrenched in us,\nbecause smell was initially a survival skill: a signal to approach or to avoid.\nD. Eric Vermetten, a psychiatrist at the University of Utrecht in the Netherlands,\nsays that doctors have long known about the potential of smells to act as traumatic\nreminders, but the evidence has been largely anecdotal. Last year, he and others set\nout to document it by describing three cases of post-traumatic stress disorder (PTSD)\nin which patients reported either that a certain smell triggered their flashbacks, or\nthat a smell was a feature of the flashback itself. The researchers concluded that\nodours could be made use of in exposure therapy, or for reconditioning patients'\nfear responses.\nE. After Vermetten presented his findings at a conference, doctors in the audience\ntold him how they had turned this association around and put it to good use. PTSD\npatients often undergo group therapy, but the therapy itself can expose them to\ntraumatic reminders. \"Some clinicians put a strip of vanilla or a strong, pleasant,\neveryday odorant such as coffee under their patients' noses, so that they have this\ncontinuous olfactory stimulation.\" says Vermetten. So armed, the patients seem to\nbe better protected against flashbacks. It's purely anecdotal, and nobody knows\nwhat's happening in the brain, says Vermetten, but it's possible that the neural\npathways by which the odour elicits the pleasant, everyday memory override the\nfear-conditioned neural pathways that respond to verbal cues.\nF. According to Herz, the therapeutic potential of odours could lie in their very\nunreliability. She has shown with her perfume-bottle experiment that they don't\nguarantee any better recall, even if the memories they elicit feel more real. And\nthere's plenty of research to show that our noses can be tricked, because being\npredominantly visual and verbal creatures, we put more faith in those other\nmodalities. In 2001, for instance, Gil Morrot, of the National Institute for Agronomic\nResearch in Montpellier, tricked 54 oenology students by secretly colouring a white\nwine with an odourless red dye just before they were asked to describe the odours\nof a range of red and white wines. The students described the coloured wine using\nterms typically reserved for red wines. What's more, just like experts, they used\nterms alluding to the wine's redness and darkness—visual rather than olfactory\nqualities. Smell, the researchers concluded, cannot be separated from the other\nsenses.\nG. Last July, Jay Gottfried and Ray Dolan of the Wellcome Department of Imaging\nNeuroscience in London took that research a step further when they tested people's\nresponse times in naming an odour, either when presented with an image that was\nassociated with the odour or one that was not. So, they asked them to sniff vanilla\nand simultaneously showed them either a picture of ice cream or of cheese, while\nscanning their brains in a fMRI machine. People named the smells faster when the\npicture showed something semantically related to them, and when that happened, a\nstructure called the hippocampus was strongly activated. The researchers'\ninterpretation was that the hippocampus plays a role in integrating information from\nthe senses— information that the brain then uses to decide what it is perceiving.",
+    "questions": [
+      {
+        "id": "r1_q1",
+        "type": "MATCHING_HEADINGS",
+        "stem": "Choose the correct heading for Paragraph A:",
+        "options": {
+          "A": "i - Remembering the past more clearly",
+          "B": "ii - Bringing back painful memories",
+          "C": "iii - Originally an alarm signal",
+          "D": "ix - Conflicting views"
+        },
+        "correct_option": "D",
+        "explanation": "Đoạn A nêu bật hai luồng quan điểm trái ngược nhau (Conflicting views): một bên tin rằng liệu pháp mùi hương (aromatherapy) hỗ trợ điều trị sa sút trí tuệ, trong khi các đánh giá y khoa cho thấy hầu như không có bằng chứng lâm sàng chứng minh hiệu quả thực sự ngoài hiệu ứng giả dược."
+      },
+      {
+        "id": "r1_q2",
+        "type": "MATCHING_HEADINGS",
+        "stem": "Choose the correct heading for Paragraph C:",
+        "options": {
+          "A": "iii - Originally an alarm signal",
+          "B": "iv - The physical effects of scent versus image",
+          "C": "vii - Protection against unperceived risks",
+          "D": "viii - The overriding power of sight and sound"
+        },
+        "correct_option": "A",
+        "explanation": "Đoạn C giải thích nguồn gốc tiến hóa của khứu giác: mùi hương ban đầu đóng vai trò như một kỹ năng sinh tồn thiết yếu, là tín hiệu cảnh báo để động vật tiếp cận hoặc tránh xa nguy hiểm ('because smell was initially a survival skill: a signal to approach or to avoid')."
+      },
+      {
+        "id": "r1_q3",
+        "type": "MATCHING_HEADINGS",
+        "stem": "Choose the correct heading for Paragraph D:",
+        "options": {
+          "A": "i - Remembering the past more clearly",
+          "B": "ii - Bringing back painful memories",
+          "C": "v - Checking unreliable evidence",
+          "D": "vi - Reinforcing one sense with another"
+        },
+        "correct_option": "B",
+        "explanation": "Đoạn D phân tích chi tiết khả năng của mùi hương trong việc vô tình khơi gợi lại những ký ức chấn thương, đau đớn trong quá khứ của bệnh nhân tâm lý ('smells to act as traumatic reminders')."
+      },
+      {
+        "id": "r1_q4",
+        "type": "MATCHING_HEADINGS",
+        "stem": "Choose the correct heading for Paragraph G:",
+        "options": {
+          "A": "iv - The physical effects of scent versus image",
+          "B": "v - Checking unreliable evidence",
+          "C": "vi - Reinforcing one sense with another",
+          "D": "ix - Conflicting views"
+        },
+        "correct_option": "C",
+        "explanation": "Đoạn G kết luận rằng việc kết hợp đồng thời kích thích khứu giác và thị giác giúp não bộ phản hồi nhanh và chính xác hơn, minh chứng cho sự củng cố qua lại giữa các giác quan ('Reinforcing one sense with another')."
+      },
+      {
+        "id": "r1_q5",
+        "type": "MULTIPLE_CHOICE",
+        "stem": "According to the passage, what is the finding regarding the effectiveness of aromatherapy for dementia?",
+        "options": {
+          "A": "It has been unequivocally proven to cure memory loss in all trials.",
+          "B": "It only works when administered in high-pressure medical environments.",
+          "C": "Evidence suggests it largely works if the patient believes it will work.",
+          "D": "Doctors strictly advise against using aromatherapy due to toxic chemicals."
+        },
+        "correct_option": "C",
+        "explanation": "Đoạn A trích dẫn: 'systematic review of health care databases found almost no evidence... Other findings suggest that aromatherapy works only if you believe it will.'"
+      },
+      {
+        "id": "r1_q6",
+        "type": "MULTIPLE_CHOICE",
+        "stem": "What is researcher Rachel Herz's key conclusion regarding human emotion and olfaction?",
+        "options": {
+          "A": "Smell operates completely independently of all neurological emotions.",
+          "B": "The part of the brain that controls emotion literally grew out of the part controlling smell.",
+          "C": "Visual imagery is far more emotionally potent than olfactory triggers.",
+          "D": "Human olfactory capabilities have declined by 90% since early civilization."
+        },
+        "correct_option": "B",
+        "explanation": "Đoạn C ghi rõ phát biểu của Rachel Herz: 'The part of the brain that controls emotion literally grew out of the part of the brain that controls smell.'"
+      }
+    ]
+  },
+  {
+    "id": "reading_02",
+    "title": "Water Treatment: The Reed Bed System",
+    "topic": "Environmental Science & Ecology (IELTS Academic)",
+    "level": "IELTS 6.0 - 7.0 (B2)",
+    "supported_types": [
+      "TRUE_FALSE_NOT_GIVEN",
+      "MULTIPLE_CHOICE"
+    ],
+    "passage": "Water Treatment 2 : Reed Bed\nIn recent years, it has been shown that plants, more accurately roots, play a crucial\npart in purifying dirty water before it enters seas and rivers. In 15th-century Britain,\ndirty water was purified by passing through the wetlands. People began to realize\nthat the “natural” way of water purification was effective. Nowadays subsurface flow\nwetlands (SSFW) are a common alternative in Europe for the treatment of\nwastewater in rural areas, Mainly in the last 10 to 12 years there has been a\nsignificant growth in the number and size of the systems in use. The conventional\nmechanism of water purification used in big cities where there are large volumes of\nwater to be purified is inappropriate in rural areas.\nThe common reed has the ability to transfer oxygen from its leaves, down through\nits stem and rhizomes, and out via its root system. As a result of this action, a very\nhigh population of microorganisms occurs in the root system, in zones of aerobic,\nanoxic, and anaerobic conditions. As the waste water moves very slowly through the\nmass of reed roots, this liquid can be successfully treated. The reason why they are\nso effective is often because within the bed’s root sector, natural biological, physical\nand chemical processes interact with one another to degrade or remove a good\nrange of pollutants.\nDirty water from households, farms and factories consume a lot of oxygen in the\nwater, which will lead to the death of aquatic creatures. Several aquatic plants are\nimportant in purifying water. They not only absorb carbon dioxide and release\noxygen into the water, improving the environment for fish, but absorb nutrients\nfrom the welter as well. Britain and the G.S. differ in their preference of plants to\npurify water. Bulrushes (Scirpus spp.) and rushes (Juncus spp.) are excellent water\npurifiers. They remove excess nutrients from the water as well as oil and bacteria\nsuch as Escherichia coli and Salmonella. However, algae grow freely in summer and\ndie off in winter. Their remains foul the bottom of the pool.\nArtificial reed beds purify water in both horizontal and downflow ways. The reeds\nsucceed best when a dense layer of root hairs has formed. It takes three years for\nthe roots to fully develop. Which type of wetland a certain country applies varies\nwidely depending on the country in Europe and its main lines of development.\nBesides the development of horizontal or vertical flow wetlands for wastewater\ntreatment, the use of wetlands for sludge treatment has been very successful in\nEurope. Some special design lines offer the retention of microbiological organisms in\nconstructed wetlands, the treatment of agricultural wastewater, treatment of some\nkinds of industrial waste- water, and the control of diffuse pollution.\nIf the water is slightly polluted, a horizontal system is used. Horizontal-flow wetlands\nmay be of two types: free-water surface-flow (FWF) or sub-surface water-flow (SSF).\nIn the former the effluent flows freely above the sand/gravel bed in which the reeds\netc. are planted; in the latter effluent passes through the sand/gravel bed. In\nFWF-type wetlands, effluent is treated by plant stems, leaves and rhizomes. Such\nFWF wetlands are densely planted and typically have water-depths of less than 0.4m.\nHowever, dense planting can limit the diffusion of oxygen into the water. These\nsystems work particularly well for low strength effluents or effluents that have\nundergone some forms of pretreatment and play an invaluable role in tertiary\ntreatment and the polishing of effluents. The horizontal reed flow system uses a long\nreed bed, where the liquid slowly flows horizontally through. The length of the reed\nbed is about 100 meters. The downside of horizontal reed beds is that they use up\nlots of land space and they do take quite a long time to produce clean water.\nA vertical flow (downflow) reed bed is a sealed, gravel filled trench with reeds\ngrowing in it. The reeds in a downflow system are planted in a bed 60cm deep. In\nvertical flow reed beds, the wastewater is applied to the top of the reed bed, flows\ndown through a rhizome zone with sludge as a substrate, then through a root zone\nwith sand as a substrate, followed by a layer of gravel for drainage, and is collected\nin an under drainage system of large stones. The effluent flows onto the surface of\nthe bed and percolates slowly through the different layers into an outlet pipe, which\nleads to a horizontal flow bed where it is cleaned by millions of bacteria, algae, fungi,\nand microorganisms that digest the waste, including sewage. There is no standing\nwater so there should be no unpleasant smells.\nVertical flow reed bed systems are much more effective than horizontal flow reed-\nbeds not only in reducing biochemical oxygen demanded (BOD) and suspended\nsolids (SS) levels but also in reducing ammonia levels and eliminating smells. Usually\nconsiderably smaller than horizontal flow beds, they are capable of handling much\nstronger effluents which contain heavily polluted matters and have a longer lifetime\nvalue. A vertical reed bed system works more efficiently than a horizontal reed bed\nsystem, but it requires more management, and its reed beds are often operated for\na few days then rested, so several beds and a distribution system are needed.\nThe natural way of water purification has many advantages over the conventional\nmechanism. The natural way requires less expenditure for installation, operation and\nmaintenance. Besides, it looks attractive and can improve the surrounding landscape.\nReed beds are natural habitats found in floodplains, waterlogged depressions and\nestuaries. The natural bed systems are a biologically proved, an environmentally\nfriendly and visually unobtrusive way of treating wastewater, and have the extra\nvirtue of frequently being better than mechanical wastewater treatment systems.\nOver the medium to long term reed bed systems are, in most cases, more cost\neffective to install than any other wastewater treatment. They are naturally\nenvironmentally sound protecting groundwater, dams, creeks, rivers and estuaries.",
+    "questions": [
+      {
+        "id": "r2_q1",
+        "type": "TRUE_FALSE_NOT_GIVEN",
+        "stem": "The reed bed system is a conventional method for water treatment in urban areas.",
+        "options": {
+          "A": "TRUE",
+          "B": "FALSE",
+          "C": "NOT GIVEN"
+        },
+        "correct_option": "B",
+        "explanation": "Bài đọc nêu rõ: 'The conventional mechanism of water purification used in big cities... is inappropriate in rural areas' và hệ thống bãi sậy (reed bed) là giải pháp thay thế dành cho khu vực nông thôn (rural), không phải phương pháp truyền thống ở đô thị (urban)."
+      },
+      {
+        "id": "r2_q2",
+        "type": "TRUE_FALSE_NOT_GIVEN",
+        "stem": "In the reed roots, there is a series of natural processes that help break down pollutants.",
+        "options": {
+          "A": "TRUE",
+          "B": "FALSE",
+          "C": "NOT GIVEN"
+        },
+        "correct_option": "A",
+        "explanation": "Đoạn 2 khẳng định: 'natural biological, physical and chemical processes interact with one another to degrade or remove a good range of pollutants.'"
+      },
+      {
+        "id": "r2_q3",
+        "type": "TRUE_FALSE_NOT_GIVEN",
+        "stem": "Escherichia coli is the most difficult bacteria to eliminate in natural wastewater systems.",
+        "options": {
+          "A": "TRUE",
+          "B": "FALSE",
+          "C": "NOT GIVEN"
+        },
+        "correct_option": "C",
+        "explanation": "Bài viết có đề cập đến việc loại bỏ các loại vi khuẩn có hại, nhưng không có thông tin nào so sánh hay khẳng định E. coli là vi khuẩn 'khó tiêu diệt nhất' (most difficult)."
+      },
+      {
+        "id": "r2_q4",
+        "type": "MULTIPLE_CHOICE",
+        "stem": "What is one of the primary advantages of the natural reed bed water purification system?",
+        "options": {
+          "A": "It completely prevents regional flash flooding.",
+          "B": "It operates with low running costs compared to complex industrial plants.",
+          "C": "It can function even when completely frozen in polar climates.",
+          "D": "It produces drinking water within five seconds of entry."
+        },
+        "correct_option": "B",
+        "explanation": "Hệ thống bãi lau sậy tự nhiên tận dụng cơ chế sinh thái học nên chi phí vận hành và bảo trì thấp hơn rất nhiều so với các nhà máy lọc hóa chất công nghiệp đắt đỏ."
+      },
+      {
+        "id": "r2_q5",
+        "type": "MULTIPLE_CHOICE",
+        "stem": "How do common reeds enable micro-organisms to purify wastewater effectively?",
+        "options": {
+          "A": "By transferring oxygen from leaves down through stems and rhizomes into the root system.",
+          "B": "By absorbing all liquid moisture directly into their foliage.",
+          "C": "By releasing natural chemical antibiotics into surrounding soil.",
+          "D": "By altering local atmospheric weather conditions."
+        },
+        "correct_option": "A",
+        "explanation": "Đoạn 2 nêu rõ: 'The common reed has the ability to transfer oxygen from its leaves, down through its stem and rhizomes, and out via its root system... a very high population of microorganisms occurs.'"
+      }
+    ]
+  },
+  {
+    "id": "reading_03",
+    "title": "The Nature of Yawning: Biology and Social Psychology",
+    "topic": "Evolutionary Biology & Cognitive Psychology (IELTS Academic)",
+    "level": "IELTS 6.0 - 7.5 (B2/C1)",
+    "supported_types": [
+      "MATCHING_INFORMATION",
+      "MATCHING_FEATURES",
+      "MULTIPLE_CHOICE"
+    ],
+    "passage": "The nature of Yawning\nA. While fatigue, drowsiness or boredom easily bring on yawns, scientists are\ndiscovering there is more to yawning than most people think. Not much is known\nabout why we yawn or if it serves any useful function. People have already learned\nthat yawning can be infectious. “Contagious yawning” is the increase in likelihood\nthat you will yawn after watching or hearing someone else yawn, but not much is\nknown about the under-lying causes, and very little research has been done on the\nsubject. However, scientists at the University of Albany, as well as the University of\nLeeds and the University of London have done some exploration.\nB. It is commonly believed that people yawn as a result of being sleepy or tired\nbecause they need oxygen. However, the latest research shows that a yawn can help\ncool the brain and help it work more effectively, which is quite different from the\npopular belief that yawning promotes sleep and is a sign of tiredness. Dr. Andrew\nGallup and his colleagues at the University of Albany in New York State said their\nexperiments on 44 students showed that raising or lowering oxygen and carbon\ndioxide levels in the blood did not produce that reaction. In the study participants\nwere shown videos of people laughing and yawning, and researchers counted how\nmany times the volunteers responded to the “contagious yawns”. The researchers\nfound that those who breathed through the nose rather than the mouth were less\nlikely to yawn when watching a video of other people yawning. The same effect was\nfound among those who held a cool pack to their forehead, whereas those who held\na warm pack yawned while watching the video. Since yawning occurs when brain\ntemperature rises, sending cool blood to the brain serves to maintain the best levels\nof mental efficiency.\nC. Yawning is universal to humans and many animals. Cats, dogs and fish yawn just\nlike humans do, but they yawn spontaneously. Only humans and chimpanzees, our\nclosest relatives in the animal kingdom, have shown definite contagious yawning.\nThough much of yawning is due to suggestibility, sometimes people do not need to\nactually see a person yawn to involuntarily yawn themselves: hearing someone\nyawning or even reading about yawning can cause the same reaction.\nD. However, contagious yawning goes beyond mere suggestibility. Recent studies\nshow that contagious yawning is also related to our predisposition toward\nempathy— the ability to understand and connect with others’ emotional states. So\nempathy is important, sure, but how could it possibly be related to contagious\nyawning? Leave it up to psychologists at Leeds University in England to answer that.\nIn their study, researchers selected 40 psychology students and 40 engineering\nstudents. Generally, psychology students are more likely to feel empathy for others,\nwhile engineering students are thought to be concerned with objects and science.\nEach student was made to wait individually in a waiting room, along with an\nundercover assistant who yawned 10 times in as many minutes. The students were\nthen administered an emotional quotient test: students were shown 40 images of\neyes and asked what emotion each one displayed. The results of the test support the\nidea that contagious yawning is linked to empathy. The psychology students—whose\nfuture profession requires them to focus on others—yawned contagiously an\naverage of 5.5 times in the waiting room and scored 28 out of 40 on the emotional\ntest. The engineering students—who tend to focus on things like numbers and\nsystems—yawned an average of 1.5 times and scored 25.5 out of 40 on the\nsubsequent test. The difference doesn’t sound like much, but researchers consider it\nsignificant. Strangely enough, women, who are generally considered more\nemotionally attuned, didn’t score any higher than men.\nE. Another study, led by Atsushi Senju, a cognitive researcher at the University of\nLondon, also sought to answer that question. People with autism disorder are\nconsidered to be developmentally impaired emotionally. Autistics have trouble\nconnecting with others and find it difficult to feel empathy. Since autistics have\ndifficulty feeling empathy, then they shouldn’t be susceptible to contagious yawning.\nTo find out, Senju and his colleagues placed 49 kids aged 7 to 15 in a room with a\ntelevision. 24 of the test subjects had been diagnosed with autism spectrum disorder,\nthe other 25 were non-autistic kids. The test subjects were shown short clips of\npeople yawning as well as clips of people opening their mouths but not yawning.\nWhile the kids with autism had the same lack of reaction to both kinds of clips, the\nnon-autistic kids yawned more after the clips of people yawning.\nF. There also have been studies that suggest yawning, especially psychological\n“contagious” yawning, may have developed as a way of keeping a group of animals\nalert and bonding members of a group into a more unit one. If an animal is drowsy or\nbored, it may not be as alert as it should to be prepared to spring into action and its\nyawning is practically saying, “Hey, I need some rest, you stay awake”. Therefore, a\ncontagious yawn could be an instinctual reaction to a signal from one member of the\nherd reminding the others to stay alert when danger comes. So the theory suggests\nevidence that yawning comes from the evolution of early humans to be ready to\nphysically exert themselves at any given moment.",
+    "questions": [
+      {
+        "id": "r3_q1",
+        "type": "MATCHING_INFORMATION",
+        "stem": "Which paragraph explains that humans' mere thoughts or imagination can trigger yawning?",
+        "options": {
+          "A": "Paragraph A",
+          "B": "Paragraph B",
+          "C": "Paragraph C",
+          "D": "Paragraph D"
+        },
+        "correct_option": "C",
+        "explanation": "Đoạn C phân tích hiện tượng lây truyền ngáp ở con người mang tính tâm lý sâu sắc: thậm chí việc đọc, nghĩ về hoặc tưởng tượng tiếng ngáp cũng có thể khiến người khác ngáp theo."
+      },
+      {
+        "id": "r3_q2",
+        "type": "MATCHING_INFORMATION",
+        "stem": "Which paragraph mentions the theory that yawning regulates brain temperature?",
+        "options": {
+          "A": "Paragraph A",
+          "B": "Paragraph B",
+          "C": "Paragraph C",
+          "D": "Paragraph E"
+        },
+        "correct_option": "B",
+        "explanation": "Đoạn B trình bày cơ chế tản nhiệt não bộ: việc hít thở sâu và kéo dãn cơ hàm khi ngáp giúp đưa dòng máu mát hơn lên não nhằm duy trì hiệu suất hoạt động trí não tối ưu."
+      },
+      {
+        "id": "r3_q3",
+        "type": "MATCHING_INFORMATION",
+        "stem": "Which paragraph discusses evidence disproving earlier traditional beliefs about yawning?",
+        "options": {
+          "A": "Paragraph A",
+          "B": "Paragraph B",
+          "C": "Paragraph D",
+          "D": "Paragraph F"
+        },
+        "correct_option": "B",
+        "explanation": "Đoạn B đề cập đến các thí nghiệm bác bỏ giả thuyết cũ cho rằng ngáp là phản xạ để bù đắp sự thiếu hụt oxy trong phổi/máu."
+      },
+      {
+        "id": "r3_q4",
+        "type": "MATCHING_FEATURES",
+        "stem": "Which university conducted research demonstrating that autistic children are significantly less susceptible to contagious yawning?",
+        "options": {
+          "A": "University of Albany",
+          "B": "University of Leeds",
+          "C": "University of London",
+          "D": "University of Cambridge"
+        },
+        "correct_option": "C",
+        "explanation": "Đoạn E chỉ rõ: 'Another study, led by Atsushi Senju, a cognitive researcher at the University of London... Since autistics have difficulty feeling empathy, then they shouldn't be susceptible to contagious yawning.'"
+      },
+      {
+        "id": "r3_q5",
+        "type": "MATCHING_FEATURES",
+        "stem": "Which university's study discovered that there is no gender difference in contagious yawning, but it correlates with empathy?",
+        "options": {
+          "A": "University of Albany",
+          "B": "University of Leeds",
+          "C": "University of London",
+          "D": "Harvard University"
+        },
+        "correct_option": "B",
+        "explanation": "Nghiên cứu của University of Leeds (Đoạn D) theo dõi phản xạ ngáp tự nhiên và xác nhận không có sự khác biệt giữa nam và nữ, nhưng tỉ lệ ngáp lây truyền cao hơn ở người có chỉ số đồng cảm cao."
+      }
+    ]
+  }
+]

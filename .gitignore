@@ -55,6 +55,7 @@ logs/
 *.db
 data/local_users.json
 data/*.tmp
+data/*.pdf
 
 # Agent skills and customizations
 .agent/

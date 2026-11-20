@@ -170,7 +170,11 @@ def test_tutor_controller_flow():
 
 
 def test_tutor_controller_chat_flow():
-    tutor_ctrl = TutorController()
+    from ai.adapters import MockLLMAdapter
+    from services.ai_tutor_service import AITutorService
+
+    mock_tutor_service = AITutorService(llm_adapter=MockLLMAdapter())
+    tutor_ctrl = TutorController(ai_tutor_service=mock_tutor_service)
 
     # 1. Chat câu hỏi thông thường
     res = tutor_ctrl.chat_with_tutor(
