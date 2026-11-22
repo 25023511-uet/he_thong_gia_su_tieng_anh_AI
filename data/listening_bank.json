@@ -1,0 +1,240 @@
+[
+  {
+    "id": "listening_ielts_01",
+    "title": "Cambridge IELTS Simulation - Practice Test 1",
+    "category": "IELTS Academic / General Training",
+    "time_limit_minutes": 30,
+    "sections": [
+      {
+        "section_id": "sec_01_bike_rental",
+        "section_order": 1,
+        "title": "Section 1: Bicycle Rental Booking Inquiry",
+        "audio_url": "data/audio/listening_test1_sec1.mp3",
+        "audioscript_text": "[00:05] Agent: Good morning, Peak Bike Rentals, how can I help you today?\n[00:10] Jenny: Hello! I'd like to hire a bicycle for next weekend, please.\n[00:15] Agent: Certainly! May I take your name first?\n[00:18] Jenny: Yes, it's Jenny Cooper. That's J-E-N-N-Y.\n[00:25] Agent: Great, Jenny. And when exactly would you need the bicycle?\n[00:30] Jenny: Well, I originally thought about the 14th, but let's make it the 15th of October, as my train arrives late on Friday.\n[00:38] Agent: Perfect, starting Saturday the 15th. What type of bike are you looking for? We have road bikes, electric bikes, and mountain bikes.\n[00:46] Jenny: We're planning to cycle around the lake trails in the national park, so definitely a mountain bike with good suspension.\n[00:54] Agent: Excellent choice. Could I also have a contact telephone number?\n[00:58] Jenny: Sure, my mobile number is 07955 32189.\n[01:05] Agent: 07955 32189, got it. How would you like to pay? We accept card, online transfer, or cash on arrival.\n[01:12] Jenny: I prefer paying by cash when I come to pick up the bike.\n[01:18] Agent: That's completely fine. See you on the 15th!",
+        "questions": [
+          {
+            "id": "lis_01_q01",
+            "section_order": 1,
+            "type": "FORM_COMPLETION",
+            "stem": "First name of customer: ...",
+            "options": {},
+            "correct_answers": ["Jenny", "jenny"],
+            "explanation": "Tại [00:18], người gọi tự giới thiệu rõ tên mình: 'Yes, it's Jenny Cooper. That's J-E-N-N-Y.'",
+            "timestamp": "00:18",
+            "word_limit": 1
+          },
+          {
+            "id": "lis_01_q02",
+            "section_order": 1,
+            "type": "FORM_COMPLETION",
+            "stem": "Date of bicycle hire: ... of October",
+            "options": {},
+            "correct_answers": ["15th", "15", "fifteenth"],
+            "explanation": "Bẫy tự sửa lời (self-correction) tại [00:30]: 'I originally thought about the 14th, but let's make it the 15th of October'. Đáp án đúng là ngày 15.",
+            "timestamp": "00:30",
+            "word_limit": 1
+          },
+          {
+            "id": "lis_01_q03",
+            "section_order": 1,
+            "type": "FORM_COMPLETION",
+            "stem": "Type of bike chosen: ... bike",
+            "options": {},
+            "correct_answers": ["mountain", "mountain bike"],
+            "explanation": "Tại [00:46], người gọi nói: 'so definitely a mountain bike with good suspension.'",
+            "timestamp": "00:46",
+            "word_limit": 1
+          },
+          {
+            "id": "lis_01_q04",
+            "section_order": 1,
+            "type": "FORM_COMPLETION",
+            "stem": "Contact phone number: ...",
+            "options": {},
+            "correct_answers": ["0795532189", "07955 32189", "07955-32189"],
+            "explanation": "Tại [00:58], người gọi cung cấp số điện thoại: 'my mobile number is 07955 32189'.",
+            "timestamp": "00:58",
+            "word_limit": 2
+          },
+          {
+            "id": "lis_01_q05",
+            "section_order": 1,
+            "type": "FORM_COMPLETION",
+            "stem": "Payment method: Pay by ... on arrival",
+            "options": {},
+            "correct_answers": ["cash", "by cash"],
+            "explanation": "Tại [01:12], khách hàng nêu rõ: 'I prefer paying by cash when I come to pick up the bike.'",
+            "timestamp": "01:12",
+            "word_limit": 1
+          }
+        ]
+      },
+      {
+        "section_id": "sec_02_community_park",
+        "section_order": 2,
+        "title": "Section 2: Oakwood Community Center Facilities Tour",
+        "audio_url": "data/audio/listening_test1_sec2.mp3",
+        "audioscript_text": "[00:00] Guide: Welcome everyone to the newly renovated Oakwood Community Center.\n[00:15] Guide: Before we start our walking tour, let me give you some quick updates about operating hours. Our fitness gym opens at 6:00 am every day, but please note that the indoor swimming pool opens at 7:00 am on weekdays, and 8:00 am on weekends.\n[00:35] Guide: Now, regarding membership discounts: students and seniors receive an automatic 20% discount on all annual passes.\n[00:50] Guide: If you look at the map of our grounds, the new outdoor children's playground is situated right beside the tennis courts, not far from the main entrance.\n[01:15] Guide: And finally, parking: all visitors can park for free for up to three hours in the north car park.",
+        "questions": [
+          {
+            "id": "lis_01_q06",
+            "section_order": 2,
+            "type": "MULTIPLE_CHOICE",
+            "stem": "What time does the indoor swimming pool open on weekdays?",
+            "options": {
+              "A": "6:00 am",
+              "B": "7:00 am",
+              "C": "8:00 am"
+            },
+            "correct_answers": ["B", "7:00 am", "7:00"],
+            "explanation": "Tại [00:15], hướng dẫn viên nêu rõ: 'gym opens at 6:00 am... but please note that the indoor swimming pool opens at 7:00 am on weekdays'. Phương án A là bẫy giờ mở cửa của phòng gym.",
+            "timestamp": "00:15",
+            "word_limit": 1
+          },
+          {
+            "id": "lis_01_q07",
+            "section_order": 2,
+            "type": "MULTIPLE_CHOICE",
+            "stem": "What discount do students and senior citizens receive on annual passes?",
+            "options": {
+              "A": "10%",
+              "B": "15%",
+              "C": "20%"
+            },
+            "correct_answers": ["C", "20%"],
+            "explanation": "Tại [00:35], người nói khẳng định: 'students and seniors receive an automatic 20% discount on all annual passes.'",
+            "timestamp": "00:35",
+            "word_limit": 1
+          },
+          {
+            "id": "lis_01_q08",
+            "section_order": 2,
+            "type": "SHORT_ANSWER",
+            "stem": "Where is the new children's playground located?",
+            "options": {},
+            "correct_answers": ["beside the tennis courts", "next to tennis courts", "tennis courts"],
+            "explanation": "Tại [00:50], hướng dẫn viên mô tả vị trí: 'the new outdoor children's playground is situated right beside the tennis courts.'",
+            "timestamp": "00:50",
+            "word_limit": 3
+          }
+        ]
+      },
+      {
+        "section_id": "sec_03_renewable_presentation",
+        "section_order": 3,
+        "title": "Section 3: Academic Tutorial on Offshore Wind Farms",
+        "audio_url": "data/audio/listening_test1_sec3.mp3",
+        "audioscript_text": "[00:00] Tutor: Come in, Mark and Sarah. How is your project on offshore wind energy coming along?\n[00:12] Mark: We've finished most of the background reading, Professor. But we're finding conflicting data regarding the initial construction costs.\n[00:22] Sarah: Exactly. Traditional onshore wind turbines are much cheaper to assemble, whereas offshore foundation installation requires specialized ships, which doubles the expense.\n[00:35] Tutor: That's a valid point. However, what is the primary advantage of offshore turbines compared to onshore installations?\n[00:44] Mark: Stronger and more consistent wind speeds over open sea, which leads to significantly higher electricity generation.\n[00:55] Sarah: And fewer complaints about visual noise pollution from local residents.",
+        "questions": [
+          {
+            "id": "lis_01_q09",
+            "section_order": 3,
+            "type": "MULTIPLE_CHOICE",
+            "stem": "Why are offshore wind turbines more expensive to install?",
+            "options": {
+              "A": "They require more maintenance staff",
+              "B": "Specialized ships are needed for underwater foundation construction",
+              "C": "Turbine blades must be replaced annually"
+            },
+            "correct_answers": ["B"],
+            "explanation": "Tại [00:22], Sarah giải thích: 'offshore foundation installation requires specialized ships, which doubles the expense.'",
+            "timestamp": "00:22",
+            "word_limit": 1
+          },
+          {
+            "id": "lis_01_q10",
+            "section_order": 3,
+            "type": "NOTE_COMPLETION",
+            "stem": "Primary benefit of offshore turbines: stronger and more ... wind speeds.",
+            "options": {},
+            "correct_answers": ["consistent", "consistent wind speeds"],
+            "explanation": "Tại [00:44], Mark khẳng định: 'Stronger and more consistent wind speeds over open sea'.",
+            "timestamp": "00:44",
+            "word_limit": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "listening_ielts_02",
+    "title": "IELTS Academic Listening Simulation - Practice Test 2",
+    "category": "IELTS Academic",
+    "time_limit_minutes": 30,
+    "sections": [
+      {
+        "section_id": "sec_01_library_reg",
+        "section_order": 1,
+        "title": "Section 1: University Central Library Registration",
+        "audio_url": "data/audio/listening_test2_sec1.mp3",
+        "audioscript_text": "[00:05] Librarian: Hello, welcome to the university library. Are you here to register for your student library card?\n[00:12] Student: Yes please, I'm a postgraduate student in Environmental Science.\n[00:18] Librarian: Excellent. Could you tell me your full name, please?\n[00:22] Student: It's David Thorne. That is T-H-O-R-N-E.\n[00:30] Librarian: Thank you David. And your student identification number?\n[00:35] Student: It's ENV-8492.\n[00:42] Librarian: ENV-8492. How many books do you need to borrow at one time? Postgraduates can borrow up to twelve items for four weeks.\n[00:52] Student: Twelve items will be plenty, thank you.",
+        "questions": [
+          {
+            "id": "lis_02_q01",
+            "section_order": 1,
+            "type": "FORM_COMPLETION",
+            "stem": "Student surname: ...",
+            "options": {},
+            "correct_answers": ["Thorne", "thorne"],
+            "explanation": "Tại [00:22], học viên đánh vần rõ họ: 'It's David Thorne. That is T-H-O-R-N-E.'",
+            "timestamp": "00:22",
+            "word_limit": 1
+          },
+          {
+            "id": "lis_02_q02",
+            "section_order": 1,
+            "type": "FORM_COMPLETION",
+            "stem": "Student ID code: ...",
+            "options": {},
+            "correct_answers": ["ENV-8492", "ENV 8492", "env8492"],
+            "explanation": "Tại [00:35], sinh viên trả lời: 'It's ENV-8492.'",
+            "timestamp": "00:35",
+            "word_limit": 1
+          },
+          {
+            "id": "lis_02_q03",
+            "section_order": 1,
+            "type": "SHORT_ANSWER",
+            "stem": "Maximum number of items a postgraduate student may borrow: ...",
+            "options": {},
+            "correct_answers": ["12", "twelve", "12 items", "twelve items"],
+            "explanation": "Tại [00:42], thủ thư phổ biến quy chế: 'Postgraduates can borrow up to twelve items for four weeks.'",
+            "timestamp": "00:42",
+            "word_limit": 2
+          }
+        ]
+      },
+      {
+        "section_id": "sec_04_whale_migration",
+        "section_order": 4,
+        "title": "Section 4: Marine Biology Lecture on Blue Whale Migration",
+        "audio_url": "data/audio/listening_test2_sec4.mp3",
+        "audioscript_text": "[00:00] Lecturer: Today we will explore the migratory habits of the blue whale, the largest animal ever known to inhabit our planet.\n[00:15] Lecturer: During the summer months, blue whales feed in the nutrient-rich waters of the polar regions, consuming up to four tons of krill per day.\n[00:30] Lecturer: As winter approaches and ice freezes over their feeding grounds, they undertake a journey of several thousand miles toward warm tropical waters to mate and give birth.\n[00:50] Lecturer: Interestingly, researchers use satellite tagging to track their precise coordinates and have discovered that underwater acoustic noise from commercial shipping vessels is disrupting their long-range navigation.",
+        "questions": [
+          {
+            "id": "lis_02_q04",
+            "section_order": 4,
+            "type": "NOTE_COMPLETION",
+            "stem": "Primary food consumed by blue whales in summer: ...",
+            "options": {},
+            "correct_answers": ["krill"],
+            "explanation": "Tại [00:15], giảng viên nhấn mạnh: 'consuming up to four tons of krill per day.'",
+            "timestamp": "00:15",
+            "word_limit": 1
+          },
+          {
+            "id": "lis_02_q05",
+            "section_order": 4,
+            "type": "NOTE_COMPLETION",
+            "stem": "Whale migration navigation is disrupted by acoustic noise from ... vessels.",
+            "options": {},
+            "correct_answers": ["commercial shipping", "shipping"],
+            "explanation": "Tại [00:50], giảng viên kết luận: 'underwater acoustic noise from commercial shipping vessels is disrupting their long-range navigation.'",
+            "timestamp": "00:50",
+            "word_limit": 2
+          }
+        ]
+      }
+    ]
+  }
+]
