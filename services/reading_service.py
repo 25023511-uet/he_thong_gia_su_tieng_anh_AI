@@ -35,17 +35,25 @@ class ReadingService:
     """
     Dịch vụ quản lý Đọc hiểu (Reading Comprehension Service).
     Phương thức hoạt động:
-    - Học viên làm bài đọc có sẵn trong ngân hàng đề.
+    - Học viên làm bài đọc có sẵn trong ngân hàng đề (truy vấn từ MySQL qua ReadingRepository, fallback file JSON).
     - Hệ thống chấm điểm trực tiếp dựa trên đáp án có sẵn.
     - Học viên yêu cầu Gia sư AI phân tích lỗi sai, giải thích dẫn chứng và củng cố kiến thức.
     """
 
     def __init__(
         self,
+        reading_repo: Optional[Any] = None,
         llm_adapter: Optional[LLMApiAdapter] = None,
         bank_file_path: Optional[str] = None,
     ):
-        self._adapter: LLMApiAdapter = llm_adapter or get_llm_adapter()
+        # Tương thích nếu truyền llm_adapter ở vị trí đầu tiên
+        if isinstance(reading_repo, LLMApiAdapter) and llm_adapter is None:
+            self._reading_repo = None
+            self._adapter = reading_repo
+        else:
+            self._reading_repo = reading_repo
+            self._adapter = llm_adapter or get_llm_adapter()
+
         self._bank_file_path = bank_file_path or os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
             "data",
@@ -55,7 +63,19 @@ class ReadingService:
         self._load_reading_bank()
 
     def _load_reading_bank(self) -> None:
-        """Nạp danh sách các bài đọc IELTS mẫu từ kho dữ liệu JSON."""
+        """Nạp danh sách các bài đọc IELTS mẫu từ CSDL MySQL (hoặc kho dữ liệu JSON dự phòng)."""
+        # 1. Thử nạp từ MySQL thông qua reading_repo
+        if self._reading_repo is not None and hasattr(self._reading_repo, "get_all_passages"):
+            try:
+                db_passages = self._reading_repo.get_all_passages()
+                if db_passages:
+                    self._passages = db_passages
+                    logger.info(f"Đã nạp {len(self._passages)} bài đọc IELTS từ CSDL MySQL.")
+                    return
+            except Exception as exc:
+                logger.warning(f"Không thể truy vấn bài đọc từ MySQL, chuyển sang đọc file JSON: {exc}")
+
+        # 2. Fallback sang file JSON cục bộ
         if not os.path.exists(self._bank_file_path):
             logger.warning(f"Không tìm thấy file ngân hàng bài đọc: {self._bank_file_path}")
             return
@@ -64,7 +84,7 @@ class ReadingService:
             with open(self._bank_file_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 self._passages = [ReadingPassage.from_dict(item) for item in data]
-                logger.info(f"Đã nạp {len(self._passages)} bài đọc IELTS vào hệ thống.")
+                logger.info(f"Đã nạp {len(self._passages)} bài đọc IELTS vào hệ thống từ JSON.")
         except Exception as exc:
             logger.error(f"Lỗi khi đọc file reading_bank.json: {exc}")
 
@@ -74,6 +94,13 @@ class ReadingService:
 
     def get_all_passages(self) -> List[ReadingPassage]:
         """Lấy danh sách tất cả các bài đọc có sẵn trong hệ thống."""
+        if self._reading_repo is not None and hasattr(self._reading_repo, "get_all_passages"):
+            try:
+                db_passages = self._reading_repo.get_all_passages()
+                if db_passages:
+                    return db_passages
+            except Exception as exc:
+                logger.warning(f"Lỗi khi lấy danh sách bài đọc từ repo: {exc}")
         return self._passages
 
     def get_all_fallback_passages(self) -> List[ReadingPassage]:
@@ -82,6 +109,14 @@ class ReadingService:
 
     def get_passage_by_id(self, passage_id: str) -> Optional[ReadingPassage]:
         """Tìm chi tiết một bài đọc và bộ câu hỏi đi kèm theo ID."""
+        if self._reading_repo is not None and hasattr(self._reading_repo, "get_passage_by_id"):
+            try:
+                passage = self._reading_repo.get_passage_by_id(passage_id)
+                if passage:
+                    return passage
+            except Exception as exc:
+                logger.warning(f"Lỗi khi lấy chi tiết bài đọc từ repo: {exc}")
+
         for p in self._passages:
             if p.id == passage_id:
                 return p

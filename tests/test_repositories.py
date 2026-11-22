@@ -15,10 +15,12 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from database.initializer import DatabaseInitializer
+from models.reading_models import ReadingPassage, ReadingQuestion
 from repositories.ai_log_repository import AILogRepository
 from repositories.knowledge_node_repository import KnowledgeGraphRepository, KnowledgeNodeRepository
 from repositories.prerequisite_repository import PrerequisiteRepository
 from repositories.quiz_session_repository import QuizSessionRepository
+from repositories.reading_repository import ReadingRepository
 from services.user_service import UserService
 from utils.exceptions import DatabaseError, ValidationError
 
@@ -248,6 +250,121 @@ class TestRepositories(unittest.TestCase):
             with self.assertRaises(ValidationError):
                 service2.register("student_offline", "NewPass@1234", "Tên khác")
 
+    # =========================================================================
+    # 6. READING REPOSITORY & PASSAGE RETRIEVAL
+    # =========================================================================
+    def test_reading_repository_get_all_passages(self):
+        """Kiểm tra ReadingRepository.get_all_passages nạp danh sách bài đọc kèm câu hỏi"""
+        repo = ReadingRepository(db_manager=self.mock_db)
+
+        dummy_passages = [
+            {
+                "passage_id": "reading_01",
+                "title": "Follow your nose",
+                "topic": "Psychology",
+                "level": "IELTS 6.5",
+                "passage_text": "Sample text for reading 01",
+                "supported_types": '["MATCHING_HEADINGS", "MULTIPLE_CHOICE"]',
+                "is_active": 1,
+            }
+        ]
+        dummy_questions = [
+            {
+                "question_id": "r1_q1",
+                "passage_id": "reading_01",
+                "question_order": 1,
+                "question_type": "MULTIPLE_CHOICE",
+                "stem": "What is the main topic?",
+                "option_a": "Sight",
+                "option_b": "Smell",
+                "option_c": "Touch",
+                "option_d": "Taste",
+                "correct_option": "B",
+                "explanation": "Paragraph 1 mentions olfaction.",
+            }
+        ]
+
+        with patch.object(repo, "execute_query", side_effect=[dummy_passages, dummy_questions]):
+            passages = repo.get_all_passages()
+            self.assertEqual(len(passages), 1)
+            p = passages[0]
+            self.assertEqual(p.id, "reading_01")
+            self.assertEqual(p.title, "Follow your nose")
+            self.assertEqual(len(p.questions), 1)
+            q = p.questions[0]
+            self.assertEqual(q.id, "r1_q1")
+            self.assertEqual(q.correct_option, "B")
+            self.assertEqual(q.options["B"], "Smell")
+
+    def test_reading_repository_get_passage_by_id(self):
+        """Kiểm tra ReadingRepository.get_passage_by_id truy vấn đúng bài đọc cụ thể"""
+        repo = ReadingRepository(db_manager=self.mock_db)
+
+        dummy_p_rows = [
+            {
+                "passage_id": "reading_02",
+                "title": "Water Treatment",
+                "topic": "Environment",
+                "level": "IELTS 7.0",
+                "passage_text": "Reed bed system details...",
+                "supported_types": '["TRUE_FALSE_NOT_GIVEN"]',
+                "is_active": 1,
+            }
+        ]
+        dummy_q_rows = [
+            {
+                "question_id": "r2_q1",
+                "passage_id": "reading_02",
+                "question_order": 1,
+                "question_type": "TRUE_FALSE_NOT_GIVEN",
+                "stem": "Reed beds require chemicals.",
+                "option_a": "TRUE",
+                "option_b": "FALSE",
+                "option_c": "NOT GIVEN",
+                "option_d": None,
+                "correct_option": "B",
+                "explanation": "No chemicals needed.",
+            }
+        ]
+
+        with patch.object(repo, "execute_query", side_effect=[dummy_p_rows, dummy_q_rows]):
+            passage = repo.get_passage_by_id("reading_02")
+            self.assertIsNotNone(passage)
+            self.assertEqual(passage.id, "reading_02")
+            self.assertEqual(len(passage.questions), 1)
+            self.assertEqual(passage.questions[0].correct_option, "B")
+            self.assertNotIn("D", passage.questions[0].options)
+
+    def test_reading_repository_add_passage_transaction(self):
+        """Kiểm tra thêm mới bài đọc và câu hỏi trong một Transaction an toàn"""
+        repo = ReadingRepository(db_manager=self.mock_db)
+
+        q1 = ReadingQuestion(
+            id="test_q1",
+            type="MULTIPLE_CHOICE",
+            stem="Test question stem",
+            options={"A": "Alpha", "B": "Beta", "C": "Gamma", "D": "Delta"},
+            correct_option="A",
+            explanation="Explanation test",
+        )
+        passage = ReadingPassage(
+            id="test_p1",
+            title="Test Passage Title",
+            topic="General Science",
+            level="IELTS 6.5",
+            passage="Test passage body paragraph...",
+            questions=[q1],
+            supported_types=["MULTIPLE_CHOICE"],
+        )
+
+        with patch.object(repo, "execute_write", return_value=1) as mock_write:
+            result = repo.add_passage(passage)
+            self.assertTrue(result)
+            self.mock_conn.commit.assert_called_once()
+            # 1 lần ghi passage + 1 lần ghi question = 2 lần execute_write
+            self.assertEqual(mock_write.call_count, 2)
+
 
 if __name__ == "__main__":
     unittest.main()
+

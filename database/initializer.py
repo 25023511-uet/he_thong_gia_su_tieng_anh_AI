@@ -32,6 +32,11 @@ class DatabaseInitializer:
         return Path(__file__).resolve().parent / "sql" / "seed_questions.sql"
 
     @classmethod
+    def get_default_reading_seed_path(cls) -> Path:
+        """Đường dẫn tới file seed_reading.sql chuẩn trong thư mục database/sql/"""
+        return Path(__file__).resolve().parent / "sql" / "seed_reading.sql"
+
+    @classmethod
     def is_database_initialized(
         cls, db_manager: Optional[DatabaseConnectionManager] = None
     ) -> bool:
@@ -73,6 +78,31 @@ class DatabaseInitializer:
             conn = manager.get_connection()
             cursor = conn.cursor(dictionary=True)
             cursor.execute("SELECT COUNT(*) AS total FROM questions")
+            row = cursor.fetchone()
+            total = row["total"] if row else 0
+            return total > 0
+        except Exception:
+            return False
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if conn is not None:
+                conn.close()
+
+    @classmethod
+    def has_reading_data(
+        cls, db_manager: Optional[DatabaseConnectionManager] = None
+    ) -> bool:
+        """
+        Kiểm tra bảng reading_passages đã có dữ liệu bài đọc IELTS hay chưa.
+        """
+        manager = db_manager or DatabaseConnectionManager.get_instance()
+        conn = None
+        cursor = None
+        try:
+            conn = manager.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("SELECT COUNT(*) AS total FROM reading_passages")
             row = cursor.fetchone()
             total = row["total"] if row else 0
             return total > 0
@@ -165,6 +195,13 @@ class DatabaseInitializer:
                 if questions_file.is_file():
                     logger.info("Phát hiện bảng questions chưa có câu hỏi. Bắt đầu nạp seed_questions.sql...")
                     cls.run_schema_script(schema_path=questions_file, db_manager=db_manager)
+
+            # 3. Khởi tạo ngân hàng bài đọc IELTS nếu bảng reading_passages còn trống
+            if not cls.has_reading_data(db_manager):
+                reading_file = cls.get_default_reading_seed_path()
+                if reading_file.is_file():
+                    logger.info("Phát hiện bảng reading_passages chưa có bài đọc. Bắt đầu nạp seed_reading.sql...")
+                    cls.run_schema_script(schema_path=reading_file, db_manager=db_manager)
 
             return True
         except DatabaseConnectionError as conn_err:

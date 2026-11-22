@@ -47,6 +47,7 @@ class AppContainer:
         quiz_repo: Optional[Any] = None,
         progress_repo: Optional[Any] = None,
         path_repo: Optional[Any] = None,
+        reading_repo: Optional[Any] = None,
     ) -> None:
         self.config: AppConfig = config or AppConfig.from_env()
         # Controllers
@@ -71,6 +72,7 @@ class AppContainer:
         self.quiz_repo: Any = quiz_repo
         self.progress_repo: Any = progress_repo
         self.path_repo: Any = path_repo
+        self.reading_repo: Any = reading_repo
 
 
 def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
@@ -107,6 +109,7 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
     history_repo = None
     path_repo = None
     ai_log_repo = None
+    reading_repo = None
 
     try:
         from repositories.user_repository import UserRepository
@@ -116,6 +119,7 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         from repositories.weakness_history_repository import WeaknessHistoryRepository
         from repositories.learning_path_repository import LearningPathRepository
         from repositories.ai_log_repository import AILogRepository
+        from repositories.reading_repository import ReadingRepository
 
         user_repo = UserRepository()
         question_repo = QuestionRepository()
@@ -124,7 +128,8 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         history_repo = WeaknessHistoryRepository()
         path_repo = LearningPathRepository()
         ai_log_repo = AILogRepository()
-        logger.info("Đã kết nối và khởi tạo thành công 7 Repositories CSDL MySQL.")
+        reading_repo = ReadingRepository()
+        logger.info("Đã kết nối và khởi tạo thành công 8 Repositories CSDL MySQL.")
     except Exception as exc:
         logger.warning(f"Không thể khởi tạo Repositories MySQL, chuyển sang chế độ in-memory: {exc}")
 
@@ -246,7 +251,7 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
     try:
         from services.reading_service import ReadingService
         from controllers.reading_controller import ReadingController
-        reading_srv = ReadingService()
+        reading_srv = ReadingService(reading_repo=reading_repo)
         reading_ctrl = ReadingController(reading_service=reading_srv)
     except Exception as exc:
         logger.warning(f"Lỗi khởi tạo ReadingService / ReadingController: {exc}", exc_info=True)
@@ -273,5 +278,7 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         quiz_repo=quiz_repo,
         progress_repo=progress_repo,
         path_repo=path_repo,
+        reading_repo=reading_repo,
     )
     return container
+
