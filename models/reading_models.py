@@ -1,10 +1,11 @@
 """
 Reading Comprehension Models (Module Reading)
 Định nghĩa các thực thể dữ liệu cho tính năng Luyện đọc hiểu tiếng Anh:
-- Dạng câu hỏi (Matching Headings, True/False/Not Given, Multiple Choice, Matching Info)
+- Dạng câu hỏi (Matching Headings, True/False/Not Given, Multiple Choice, Matching Info, Matching Features)
 - Câu hỏi đọc hiểu (ReadingQuestion)
 - Bài đọc hiểu (ReadingPassage)
-- Kết quả chấm điểm (ReadingGradingResult)
+- Kết quả chấm điểm (ReadingGradingResult, ReadingQuestionResult)
+- Kết quả AI giải thích lỗi sai & kiến thức (ReadingExplanationResult)
 """
 
 from __future__ import annotations
@@ -35,12 +36,13 @@ class ReadingQuestionType(str, Enum):
 
 @dataclass
 class ReadingQuestion:
+    """Câu hỏi đọc hiểu đi kèm bài đọc với đáp án có sẵn và dẫn chứng trích dẫn."""
     id: str
     type: str
     stem: str
     options: Dict[str, str]
     correct_option: str
-    explanation: str = ""
+    explanation: str = ""  # Lời giải thích & dẫn chứng gốc có sẵn trong ngân hàng đề
 
     def to_dict(self) -> dict:
         return {
@@ -66,6 +68,7 @@ class ReadingQuestion:
 
 @dataclass
 class ReadingPassage:
+    """Bài đọc hiểu hoàn chỉnh gồm văn bản bài đọc và danh sách câu hỏi kèm đáp án có sẵn."""
     id: str
     title: str
     topic: str
@@ -104,17 +107,38 @@ class ReadingPassage:
 
 @dataclass
 class ReadingQuestionResult:
+    """Chi tiết kết quả làm bài của học viên cho một câu hỏi."""
     question_id: str
     stem: str
     user_answer: str
     correct_answer: str
     is_correct: bool
     options: Dict[str, str]
-    explanation: str
+    explanation: str  # Dẫn chứng và giải thích có sẵn trong đề
+    ai_explanation: Optional[str] = None  # Giải thích chuyên sâu từ AI phân tích lỗi sai & kiến thức (nếu được yêu cầu)
+
+
+@dataclass
+class ReadingExplanationResult:
+    """
+    Kết quả phân tích chuyên sâu từ Gia sư AI cho một câu hỏi:
+    - Phân tích vì sao học sinh chọn sai (bẫy từ vựng, bẫy paraphrase, distractor).
+    - Trích dẫn câu/đoạn văn chính xác trong bài đọc chứng minh đáp án đúng.
+    - Cung cấp kiến thức mở rộng (Từ vựng học thuật, Collocation, Cấu trúc ngữ pháp, Kỹ năng đọc).
+    """
+    question_id: str
+    is_correct: bool
+    user_answer: str
+    correct_answer: str
+    error_analysis: str
+    evidence_quote: str
+    knowledge_points: str
+    full_explanation: str
 
 
 @dataclass
 class ReadingGradingResult:
+    """Kết quả chấm điểm toàn bài đọc hiểu dựa trên bộ đáp án có sẵn."""
     passage_id: str
     passage_title: str
     total_questions: int
@@ -122,3 +146,5 @@ class ReadingGradingResult:
     score_10: float
     percentage: float
     details: List[ReadingQuestionResult] = field(default_factory=list)
+    summary_feedback: Optional[str] = None
+    time_taken_seconds: Optional[int] = None  # Thời gian làm bài tính bằng giây
