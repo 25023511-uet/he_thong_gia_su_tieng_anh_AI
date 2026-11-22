@@ -1,0 +1,205 @@
+"""
+Reading Repository Module (Module Reading - Data Access Layer)
+Quản lý truy xuất và lưu trữ bài đọc hiểu IELTS, câu hỏi, phương án và dẫn chứng từ MySQL.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any, Dict, List, Optional
+
+from models.reading_models import ReadingPassage, ReadingQuestion
+from repositories.base_repository import BaseRepository
+from utils.exceptions import DatabaseError
+
+
+class ReadingRepository(BaseRepository):
+    """
+    Repository quản lý truy xuất bài đọc hiểu IELTS (reading_passages)
+    và câu hỏi kèm đáp án có sẵn (reading_questions).
+    """
+
+    def _map_to_question_entity(self, r: Dict[str, Any]) -> ReadingQuestion:
+        """Ánh xạ một dòng từ bảng reading_questions sang thực thể ReadingQuestion."""
+        options: Dict[str, str] = {
+            "A": r.get("option_a", ""),
+            "B": r.get("option_b", ""),
+            "C": r.get("option_c", ""),
+        }
+        if r.get("option_d") is not None:
+            options["D"] = r.get("option_d", "")
+
+        return ReadingQuestion(
+            id=r.get("question_id", ""),
+            type=r.get("question_type", "MULTIPLE_CHOICE"),
+            stem=r.get("stem", ""),
+            options=options,
+            correct_option=str(r.get("correct_option", "A")).upper().strip(),
+            explanation=r.get("explanation", ""),
+        )
+
+    def _map_to_passage_entity(
+        self, r: Dict[str, Any], questions: Optional[List[ReadingQuestion]] = None
+    ) -> ReadingPassage:
+        """Ánh xạ một dòng từ bảng reading_passages sang thực thể ReadingPassage."""
+        raw_types = r.get("supported_types")
+        if isinstance(raw_types, str):
+            try:
+                supported_types = json.loads(raw_types)
+            except Exception:
+                supported_types = []
+        elif isinstance(raw_types, list):
+            supported_types = raw_types
+        else:
+            supported_types = []
+
+        return ReadingPassage(
+            id=r.get("passage_id", ""),
+            title=r.get("title", ""),
+            topic=r.get("topic", ""),
+            level=r.get("level", "IELTS 6.5"),
+            passage=r.get("passage_text", ""),
+            questions=questions or [],
+            supported_types=supported_types,
+            is_ai_generated=False,
+        )
+
+    def get_all_passages(self, only_active: bool = True) -> List[ReadingPassage]:
+        """
+        Lấy danh sách tất cả các bài đọc IELTS kèm theo danh sách câu hỏi tương ứng.
+        Trả về: List[ReadingPassage]
+        """
+        sql_passages = "SELECT * FROM reading_passages"
+        if only_active:
+            sql_passages += " WHERE is_active = 1"
+        sql_passages += " ORDER BY passage_id ASC"
+
+        passage_rows = self.execute_query(sql_passages)
+        if not passage_rows:
+            return []
+
+        # Lấy toàn bộ câu hỏi liên quan để ghép nối hiệu quả (tránh N+1 queries)
+        sql_questions = "SELECT * FROM reading_questions ORDER BY passage_id ASC, question_order ASC"
+        question_rows = self.execute_query(sql_questions)
+
+        questions_by_passage: Dict[str, List[ReadingQuestion]] = {}
+        for qr in question_rows:
+            pid = qr.get("passage_id")
+            if pid:
+                questions_by_passage.setdefault(pid, []).append(
+                    self._map_to_question_entity(qr)
+                )
+
+        result: List[ReadingPassage] = []
+        for pr in passage_rows:
+            pid = pr.get("passage_id", "")
+            q_list = questions_by_passage.get(pid, [])
+            result.append(self._map_to_passage_entity(pr, questions=q_list))
+
+        return result
+
+    def get_passage_by_id(self, passage_id: str) -> Optional[ReadingPassage]:
+        """
+        Lấy chi tiết một bài đọc theo ID và nạp danh sách câu hỏi sắp xếp theo thứ tự (question_order).
+        Trả về: Optional[ReadingPassage]
+        """
+        clean_id = passage_id.strip()
+        sql_p = "SELECT * FROM reading_passages WHERE passage_id = %s"
+        rows = self.execute_query(sql_p, (clean_id,))
+        if not rows:
+            return None
+
+        # Nạp các câu hỏi đi kèm
+        sql_q = "SELECT * FROM reading_questions WHERE passage_id = %s ORDER BY question_order ASC"
+        q_rows = self.execute_query(sql_q, (clean_id,))
+        questions = [self._map_to_question_entity(qr) for qr in q_rows]
+
+        return self._map_to_passage_entity(rows[0], questions=questions)
+
+    def add_passage(self, passage: ReadingPassage, cursor=None) -> bool:
+        """
+        Thêm mới hoặc cập nhật một bài đọc IELTS và danh sách câu hỏi kèm theo trong một Transaction.
+        """
+        def _execute(cur) -> bool:
+            sql_p = """
+                INSERT INTO reading_passages (passage_id, title, topic, level, passage_text, supported_types, is_active)
+                VALUES (%s, %s, %s, %s, %s, %s, 1)
+                ON DUPLICATE KEY UPDATE
+                    title = VALUES(title),
+                    topic = VALUES(topic),
+                    level = VALUES(level),
+                    passage_text = VALUES(passage_text),
+                    supported_types = VALUES(supported_types)
+            """
+            types_json = json.dumps(passage.supported_types, ensure_ascii=False)
+            self.execute_write(
+                sql_p,
+                (passage.id, passage.title, passage.topic, passage.level, passage.passage, types_json),
+                cursor=cur,
+            )
+
+            # Chèn các câu hỏi nếu có
+            if passage.questions:
+                for idx, q in enumerate(passage.questions, start=1):
+                    self.add_question(passage.id, q, order=idx, cursor=cur)
+
+            return True
+
+        if cursor is not None:
+            return _execute(cursor)
+        else:
+            with self._db_manager.transaction() as cur:
+                return _execute(cur)
+
+    def add_question(
+        self,
+        passage_id: str,
+        question: ReadingQuestion,
+        order: int = 1,
+        cursor=None,
+    ) -> bool:
+        """Thêm mới hoặc cập nhật một câu hỏi vào bảng reading_questions."""
+        sql_q = """
+            INSERT INTO reading_questions (
+                question_id, passage_id, question_order, question_type,
+                stem, option_a, option_b, option_c, option_d, correct_option, explanation
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON DUPLICATE KEY UPDATE
+                question_order = VALUES(question_order),
+                question_type = VALUES(question_type),
+                stem = VALUES(stem),
+                option_a = VALUES(option_a),
+                option_b = VALUES(option_b),
+                option_c = VALUES(option_c),
+                option_d = VALUES(option_d),
+                correct_option = VALUES(correct_option),
+                explanation = VALUES(explanation)
+        """
+        opt_a = question.options.get("A", "")
+        opt_b = question.options.get("B", "")
+        opt_c = question.options.get("C", "")
+        opt_d = question.options.get("D")
+        corr = question.correct_option.strip().upper()
+
+        params = (
+            question.id,
+            passage_id,
+            order,
+            question.type,
+            question.stem,
+            opt_a,
+            opt_b,
+            opt_c,
+            opt_d,
+            corr,
+            question.explanation,
+        )
+        return self.execute_write(sql_q, params, cursor=cursor) > 0
+
+    def bulk_insert_passages(self, passages: List[ReadingPassage]) -> bool:
+        """Nạp danh sách nhiều bài đọc trong một Transaction duy nhất."""
+        with self._db_manager.transaction() as cur:
+            for p in passages:
+                self.add_passage(p, cursor=cur)
+        return True

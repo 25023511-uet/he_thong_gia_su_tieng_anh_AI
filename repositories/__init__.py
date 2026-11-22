@@ -9,3 +9,4 @@ from repositories.quiz_session_repository import QuizSessionRepository
 from repositories.quiz_answer_repository import QuizAnswerRepository
 from repositories.learning_path_repository import LearningPathRepository
 from repositories.ai_log_repository import AILogRepository
+from repositories.reading_repository import ReadingRepository

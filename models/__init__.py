@@ -50,6 +50,15 @@ from models.quiz_models import (
     QuizSession,
 )
 from models.user import User
+from models.reading_models import (
+    ReadingExplanationResult,
+    ReadingGradingResult,
+    ReadingPassage,
+    ReadingQuestion,
+    ReadingQuestionResult,
+    ReadingQuestionType,
+)
+
 
 __all__ = [
     # Base

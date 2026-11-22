@@ -39,12 +39,14 @@ class AppContainer:
         grading_service: Optional[Any] = None,
         ai_tutor_service: Optional[Any] = None,
         speaking_service: Optional[Any] = None,
+        reading_service: Optional[Any] = None,
         # Repositories
         user_repo: Optional[Any] = None,
         question_repo: Optional[Any] = None,
         quiz_repo: Optional[Any] = None,
         progress_repo: Optional[Any] = None,
         path_repo: Optional[Any] = None,
+        reading_repo: Optional[Any] = None,
     ) -> None:
         self.config: AppConfig = config or AppConfig.from_env()
         # Controllers
@@ -61,12 +63,14 @@ class AppContainer:
         self.grading_service: Any = grading_service
         self.ai_tutor_service: Any = ai_tutor_service
         self.speaking_service: Any = speaking_service
+        self.reading_service: Any = reading_service
         # Repositories
         self.user_repo: Any = user_repo
         self.question_repo: Any = question_repo
         self.quiz_repo: Any = quiz_repo
         self.progress_repo: Any = progress_repo
         self.path_repo: Any = path_repo
+        self.reading_repo: Any = reading_repo
 
 
 def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
@@ -103,6 +107,7 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
     history_repo = None
     path_repo = None
     ai_log_repo = None
+    reading_repo = None
 
     try:
         from repositories.user_repository import UserRepository
@@ -112,6 +117,7 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         from repositories.weakness_history_repository import WeaknessHistoryRepository
         from repositories.learning_path_repository import LearningPathRepository
         from repositories.ai_log_repository import AILogRepository
+        from repositories.reading_repository import ReadingRepository
 
         user_repo = UserRepository()
         question_repo = QuestionRepository()
@@ -120,7 +126,8 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         history_repo = WeaknessHistoryRepository()
         path_repo = LearningPathRepository()
         ai_log_repo = AILogRepository()
-        logger.info("Đã kết nối và khởi tạo thành công 7 Repositories CSDL MySQL.")
+        reading_repo = ReadingRepository()
+        logger.info("Đã kết nối và khởi tạo thành công 8 Repositories CSDL MySQL.")
     except Exception as exc:
         logger.warning(f"Không thể khởi tạo Repositories MySQL, chuyển sang chế độ in-memory: {exc}")
 
@@ -229,13 +236,20 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
     except Exception as exc:
         logger.debug(f"TutorController chưa sẵn sàng: {exc}")
 
-    # 6. Khởi tạo SpeakingService (Speaking Coaching Module)
+    # 6. Khởi tạo SpeakingService & ReadingService
     speaking_srv = None
     try:
         from services.speaking_service import SpeakingService
         speaking_srv = SpeakingService()
     except Exception as exc:
         logger.warning(f"Lỗi khởi tạo SpeakingService: {exc}", exc_info=True)
+
+    reading_srv = None
+    try:
+        from services.reading_service import ReadingService
+        reading_srv = ReadingService(reading_repo=reading_repo)
+    except Exception as exc:
+        logger.warning(f"Lỗi khởi tạo ReadingService: {exc}", exc_info=True)
 
     # 7. Đóng gói vào đối tượng AppContainer
     container = AppContainer(
@@ -252,10 +266,13 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         grading_service=grading_service,
         ai_tutor_service=ai_tutor_service,
         speaking_service=speaking_srv,
+        reading_service=reading_srv,
         user_repo=user_repo,
         question_repo=question_repo,
         quiz_repo=quiz_repo,
         progress_repo=progress_repo,
         path_repo=path_repo,
+        reading_repo=reading_repo,
     )
     return container
+
