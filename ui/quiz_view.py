@@ -5,6 +5,8 @@ Phòng Luyện tập trắc nghiệm & Khung Giải thích lỗi sai từ Gia s�
 
 from __future__ import annotations
 
+import html
+import re
 from typing import Any, Dict, List, Optional
 
 import streamlit as st
@@ -56,15 +58,6 @@ class QuizView:
 
     def render(self, user_id: int) -> None:
         """Render giao diện làm bài tập hoặc xem kết quả chi tiết"""
-        # Hiển thị thông báo trạng thái sinh đề AI nếu có
-        quiz_alert = st.session_state.pop("quiz_generation_alert", None)
-        if quiz_alert:
-            alert_type, alert_msg = quiz_alert
-            if alert_type == "success":
-                st.success(alert_msg)
-            elif alert_type == "warning":
-                st.warning(alert_msg)
-
         # 1. Thu thập thông tin tiến độ và trạng thái mở khóa các chuyên đề
         container = SessionStateManager.get_container()
         progress_map = {}
@@ -98,6 +91,51 @@ class QuizView:
             else:
                 current_topic = "N1"
             st.session_state["current_quiz_topic"] = current_topic
+
+        # Xử lý yêu cầu sinh đề AI từ Dashboard popover nếu có
+        pending_ai_req = st.session_state.pop("pending_ai_quiz_request", None)
+        if isinstance(pending_ai_req, dict):
+            req_node = str(pending_ai_req.get("node_id") or current_topic).strip().upper()
+            try:
+                req_count = max(3, min(10, int(pending_ai_req.get("count", 5))))
+            except (TypeError, ValueError):
+                req_count = 5
+            if req_node not in progress_map or progress_map[req_node].is_unlocked:
+                current_topic = req_node
+                st.session_state["current_quiz_topic"] = req_node
+                st.session_state["select_quiz_node"] = req_node
+                if self.quiz_controller and hasattr(self.quiz_controller, "start_remedial_quiz"):
+                    try:
+                        with st.spinner(f"✨ Gia sư AI đang thiết kế {req_count} câu hỏi mới cho {req_node}..."):
+                            res = self.quiz_controller.start_remedial_quiz(
+                                user_id=user_id,
+                                node_id=req_node,
+                                count=req_count,
+                                use_ai_generation=True,
+                            )
+                        if res.success and res.data:
+                            active_session = res.data
+                            st.session_state["active_quiz_session"] = active_session
+                            self._record_quiz_generation_alert(res.data)
+                        else:
+                            st.session_state["quiz_generation_alert"] = (
+                                "warning",
+                                "⚠️ Không thể kết nối Gemini AI để sinh đề mới, hệ thống đang tạm dùng ngân hàng câu hỏi dự phòng.",
+                            )
+                    except Exception:
+                        st.session_state["quiz_generation_alert"] = (
+                            "warning",
+                            "⚠️ Không thể kết nối Gemini AI để sinh đề mới, hệ thống đang tạm dùng ngân hàng câu hỏi dự phòng.",
+                        )
+
+        # Hiển thị thông báo trạng thái sinh đề AI nếu có
+        quiz_alert = st.session_state.pop("quiz_generation_alert", None)
+        if quiz_alert:
+            alert_type, alert_msg = quiz_alert
+            if alert_type == "success":
+                st.success(alert_msg)
+            elif alert_type == "warning":
+                st.warning(alert_msg)
 
         # Nếu current_topic hiện tại đang bị khóa, tự động chuyển về focus_node_id hoặc "N1"
         if current_topic in progress_map and not progress_map[current_topic].is_unlocked:
@@ -260,11 +298,11 @@ class QuizView:
                             CÂU {idx} / {len(questions)}
                         </span>
                         <span style="font-size: 0.75rem; color: #64748B;">
-                            Chuyên đề: {q.node_id}
+                            Chuyên đề: {html.escape(str(q.node_id))}
                         </span>
                     </div>
                     <div style="font-size: 1.05rem; font-weight: 600; color: #0F172A; line-height: 1.5; margin-bottom: 12px;">
-                        {q.content}
+                        {html.escape(str(q.content))}
                     </div>
                     """,
                     unsafe_allow_html=True,
@@ -306,16 +344,18 @@ class QuizView:
                         st.markdown(
                             f"""
                             <div style="background-color: #DCFCE7; border: 1px solid #86EFAC; border-radius: 8px; padding: 10px 14px; margin-top: 10px; color: #15803D; font-size: 0.9rem; font-weight: 600;">
-                                ✅ Chính xác! Bạn đã chọn đúng phương án ({q.correct_option}).
+                                ✅ Chính xác! Bạn đã chọn đúng phương án ({html.escape(str(q.correct_option))}).
                             </div>
                             """,
                             unsafe_allow_html=True,
                         )
                     else:
+                        safe_user_ans = html.escape(str(user_ans or "Chưa chọn"))
+                        safe_corr_opt = html.escape(str(q.correct_option))
                         st.markdown(
                             f"""
                             <div style="background-color: #FFE4E6; border: 1px solid #FDA4AF; border-radius: 8px; padding: 10px 14px; margin-top: 10px; color: #BE123C; font-size: 0.9rem;">
-                                ❌ Chưa chính xác. Lựa chọn của bạn: <strong>{user_ans or 'Chưa chọn'}</strong> • Đáp án đúng: <strong>{q.correct_option}</strong>.
+                                ❌ Chưa chính xác. Lựa chọn của bạn: <strong>{safe_user_ans}</strong> • Đáp án đúng: <strong>{safe_corr_opt}</strong>.
                             </div>
                             """,
                             unsafe_allow_html=True,
@@ -350,11 +390,16 @@ class QuizView:
         with col_submit:
             if not is_submitted:
                 if st.button("📤 Hoàn thành & Nộp bài", type="primary", use_container_width=True):
-                    self.handle_submission(
-                        user_id=user_id,
-                        session_id=active_session.session_id or 1,
-                        submitted_answers=st.session_state.get("draft_answers", {}),
-                    )
+                    submitted_draft = st.session_state.get("draft_answers", {})
+                    missing_count = sum(1 for q in questions if not submitted_draft.get(q.question_id))
+                    if missing_count > 0:
+                        st.warning(f"Bạn còn {missing_count} câu chưa chọn đáp án. Hãy hoàn thành hết các câu nhé!")
+                    else:
+                        self.handle_submission(
+                            user_id=user_id,
+                            session_id=active_session.session_id or 1,
+                            submitted_answers=submitted_draft,
+                        )
             else:
                 if st.button("🔄 Làm bài tập ôn luyện mới", type="primary", use_container_width=True):
                     SessionStateManager.reset_quiz_session_state()
@@ -397,9 +442,10 @@ class QuizView:
 
         unlock_info = ""
         if result.unlocked_nodes:
+            safe_unlocked = ", ".join(html.escape(str(n)) for n in result.unlocked_nodes)
             unlock_info = (
                 f"<div style='margin-top: 6px; font-weight: 600; color: #15803D;'>"
-                f"🔓 Chúc mừng! Bạn vừa mở khóa chuyên đề mới: {', '.join(result.unlocked_nodes)}"
+                f"🔓 Chúc mừng! Bạn vừa mở khóa chuyên đề mới: {safe_unlocked}"
                 f"</div>"
             )
 
@@ -447,15 +493,16 @@ class QuizView:
         total = len(questions) or 1
         pct = (correct_count / total) * 100.0
 
+        fallback_node = getattr(active_session, "target_node_id", None) or st.session_state.get("current_quiz_topic", "N1")
         grading_result = QuizGradingResult(
             session_id=session_id,
             total_questions=total,
             correct_count=correct_count,
             score_percentage=pct,
-            node_id="N2",
-            previous_weakness=6.5,
-            new_weakness=3.2 if pct >= 70.0 else 5.8,
-            unlocked_nodes=["N4"] if pct >= 70.0 else [],
+            node_id=fallback_node,
+            previous_weakness=None,
+            new_weakness=None,
+            unlocked_nodes=[],
         )
         st.session_state["last_grading_result"] = grading_result
         st.rerun()
@@ -579,6 +626,11 @@ Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi �
                     user = SessionStateManager.get_current_user()
                     if user:
                         user.has_completed_diagnostic = True
+                    st.session_state["diag_submitted"] = False
+                    st.session_state["diag_answers"] = {}
+                    st.session_state["last_diag_result"] = None
+                    st.session_state["active_diagnostic_session"] = None
+                    st.session_state["current_learning_path"] = None
                     SessionStateManager.navigate_to("DASHBOARD")
                     st.rerun()
                 st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
@@ -592,11 +644,11 @@ Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi �
                             CÂU {idx} / {len(questions)}
                         </span>
                         <span style="font-size: 0.75rem; color: #64748B; background: #F1F5F9; padding: 2px 8px; border-radius: 4px;">
-                            Chuyên đề: {q.node_id}
+                            Chuyên đề: {html.escape(str(q.node_id))}
                         </span>
                     </div>
                     <div style="font-size: 1rem; font-weight: 600; color: #0F172A; margin-bottom: 12px;">
-                        {q.content}
+                        {html.escape(str(q.content))}
                     </div>
                     """,
                     unsafe_allow_html=True,
@@ -630,13 +682,22 @@ Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi �
         st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
         if not is_submitted:
             if st.button("📤 Hoàn thành & Nộp bài Khảo sát Đầu vào", type="primary", use_container_width=True):
+                current_diag_answers = st.session_state.get("diag_answers", {})
+                missing_diag = sum(
+                    1 for idx, q in enumerate(questions, start=1) if not current_diag_answers.get(q.question_id or idx)
+                )
+                if missing_diag > 0:
+                    st.warning(f"Bạn còn {missing_diag} câu chưa chọn đáp án. Hãy hoàn thành hết bài khảo sát nhé!")
+                    return
+
                 st.session_state["diag_submitted"] = True
+                st.session_state["active_page"] = "DIAGNOSTIC"
                 if self.quiz_controller and hasattr(self.quiz_controller, "submit_quiz"):
                     try:
                         res = self.quiz_controller.submit_quiz(
                             user_id=user_id,
                             session_id=active_diag.session_id or 101,
-                            submitted_answers=st.session_state.get("diag_answers", {}),
+                            submitted_answers=current_diag_answers,
                         )
                         if res.success and res.data:
                             st.session_state["last_diag_result"] = res.data
@@ -649,8 +710,10 @@ Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi �
 
     @staticmethod
     def _format_markdown_explanation(text: str) -> str:
-        """Chuyển đổi xuống dòng và định dạng đậm đơn giản cho khung giải thích"""
-        return text.replace("\n", "<br/>")
+        """Escape HTML chống XSS và chuyển đổi xuống dòng, định dạng đậm an toàn cho khung giải thích"""
+        safe = html.escape(str(text or ""))
+        safe = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", safe)
+        return safe.replace("\n", "<br/>")
 
     @staticmethod
     def _initialize_sample_quiz_session(user_id: int, node_id: str = "N2") -> QuizSession:

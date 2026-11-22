@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import io
 import json
+import logging
 from pathlib import Path
 import random
 import time
@@ -27,6 +28,8 @@ from utils.exceptions import (
     AIServiceError,
     AIServiceUnavailableError,
 )
+
+logger = logging.getLogger("PrepAI.AIAdapters")
 
 
 class LLMApiAdapter(ABC):
@@ -720,7 +723,7 @@ class GeminiAdapter(LLMApiAdapter):
                 config = self._build_fast_config(
                     model_name=model_to_use,
                     temperature=quiz_temp,
-                    max_output_tokens=2048,
+                    max_output_tokens=4096,
                     response_mime_type="application/json",
                 )
                 response = self._client.models.generate_content(

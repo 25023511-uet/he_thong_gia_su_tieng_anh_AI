@@ -96,15 +96,42 @@ class AuthView:
         # Nút hỗ trợ đăng nhập nhanh cho giảng viên / ban giám khảo chấm thi
         st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
         if st.button("🚀 Trải nghiệm nhanh (Tài khoản Học viên Demo)", use_container_width=True):
-            demo_user = User(
-                username="student_demo",
-                full_name="Nguyễn Văn An",
-                user_id=101,
-                role=UserRole.STUDENT,
-                target_node_id="N8",
-                focus_node_id="N1",
-                has_completed_diagnostic=True,
-            )
+            demo_user: Optional[User] = None
+            if self.auth_controller and hasattr(self.auth_controller, "login"):
+                try:
+                    res = self.auth_controller.login(username="student_demo", password="DemoPass123!")
+                    if res.success and res.data:
+                        demo_user = res.data
+                    elif hasattr(self.auth_controller, "register"):
+                        reg_res = self.auth_controller.register(
+                            username="student_demo",
+                            password="DemoPass123!",
+                            full_name="Nguyễn Văn An",
+                        )
+                        if reg_res.success and reg_res.data:
+                            demo_user = reg_res.data
+                except Exception:
+                    demo_user = None
+
+            if demo_user is not None:
+                user_svc = getattr(self.auth_controller, "_user_service", None)
+                if user_svc and hasattr(user_svc, "mark_diagnostic_completed") and demo_user.user_id:
+                    try:
+                        demo_user = user_svc.mark_diagnostic_completed(demo_user.user_id)
+                    except Exception:
+                        pass
+                demo_user.has_completed_diagnostic = True
+            else:
+                demo_user = User(
+                    username="student_demo",
+                    full_name="Nguyễn Văn An",
+                    user_id=101,
+                    role=UserRole.STUDENT,
+                    target_node_id="N8",
+                    focus_node_id="N1",
+                    has_completed_diagnostic=True,
+                )
+
             SessionStateManager.set_current_user(demo_user)
             SessionStateManager.navigate_to("DASHBOARD")
             st.rerun()

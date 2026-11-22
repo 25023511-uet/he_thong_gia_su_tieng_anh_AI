@@ -172,7 +172,13 @@ class DashboardView:
         st.markdown("<div style='height: 18px;'></div>", unsafe_allow_html=True)
 
         # 2. Thẻ Gợi ý Lộ trình Thông minh (Hero Recommendation Card theo DESIGN.md)
-        self._render_hero_recommendation_card(user, target_node_id, target_info, learning_path)
+        self._render_hero_recommendation_card(
+            user,
+            target_node_id,
+            target_info,
+            learning_path,
+            progress_map=progress_map,
+        )
 
         st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
 
@@ -217,20 +223,64 @@ class DashboardView:
                     """,
                     unsafe_allow_html=True,
                 )
+                ordered_ids = list(getattr(learning_path, "ordered_node_ids", []) or [])
+                if not ordered_ids:
+                    ordered_ids = [focus_node_current] if focus_node_current == target_node_id else [focus_node_current, target_node_id]
+
                 if sac:
+                    step_items = []
+                    focus_step_idx = 0
+                    for idx, nid in enumerate(ordered_ids):
+                        prog = progress_map.get(nid)
+                        weakness_val = prog.weakness_score if prog else 5.0
+                        unlocked_val = prog.is_unlocked if prog else (nid in ("N1", "N2", "N3"))
+                        topic_name = self.TOPICS_CATALOG.get(nid, {}).get("name", nid)
+                        short_topic = topic_name.split(" (")[0]
+                        if nid == focus_node_current:
+                            focus_step_idx = idx
+                            step_items.append(
+                                sac.StepsItem(
+                                    title=f"{nid} • {short_topic}",
+                                    subtitle=f"Điểm yếu: {weakness_val:.2f}",
+                                    description="⚡ Trọng tâm cần củng cố",
+                                    icon="lightning-charge-fill",
+                                )
+                            )
+                        elif unlocked_val and weakness_val <= 3.5:
+                            step_items.append(
+                                sac.StepsItem(
+                                    title=f"{nid} • {short_topic}",
+                                    subtitle=f"Điểm yếu: {weakness_val:.2f}",
+                                    description="Đã thành thạo (Mở khóa)",
+                                    icon="check-circle-fill",
+                                )
+                            )
+                        elif unlocked_val:
+                            step_items.append(
+                                sac.StepsItem(
+                                    title=f"{nid} • {short_topic}",
+                                    subtitle=f"Điểm yếu: {weakness_val:.2f}",
+                                    description="Chặng kế tiếp cần đạt",
+                                    icon="clock",
+                                )
+                            )
+                        else:
+                            step_items.append(
+                                sac.StepsItem(
+                                    title=f"{nid} • {short_topic}",
+                                    subtitle="Đích đến" if nid == target_node_id else "Chưa mở khóa",
+                                    description="Khóa (Cần vượt qua bước đệm)",
+                                    icon="lock-fill",
+                                )
+                            )
                     sac.steps(
-                        items=[
-                            sac.StepsItem(title="N1 • To Be", subtitle="Điểm yếu: 1.20", description="Đã thành thạo (Mở khóa)", icon="check-circle-fill"),
-                            sac.StepsItem(title=f"{focus_node_current} • Trọng tâm", subtitle="Đang học", description="⚡ Điểm yếu cần củng cố", icon="lightning-charge-fill"),
-                            sac.StepsItem(title="N3 • Động từ Bất quy tắc", subtitle="Bước đệm", description="Chặng kế tiếp cần đạt", icon="clock"),
-                            sac.StepsItem(title=f"{target_node_id} • Mục tiêu", subtitle="Đích đến", description="Khóa (Cần vượt qua bước đệm)", icon="lock-fill"),
-                        ],
-                        index=1,
+                        items=step_items,
+                        index=focus_step_idx,
                         color="#2563EB",
                         direction="horizontal",
                     )
                 else:
-                    st.info(f"N1 (Đã vững) ➔ {focus_node_current} (Trọng tâm Focus) ➔ Bước đệm kế tiếp ➔ {target_node_id} (Mục tiêu đích)")
+                    st.info(" ➔ ".join(ordered_ids))
 
         else:
             col_tier1, col_tier2, col_tier3 = st.columns(3)
@@ -286,6 +336,7 @@ class DashboardView:
         target_node_id: str,
         target_info: Dict[str, Any],
         learning_path: Optional[Any] = None,
+        progress_map: Optional[Dict[str, UserProgress]] = None,
     ) -> None:
         """Render thẻ gợi ý thông minh chuyển ngữ tự nhiên theo chuẩn thiết kế Monochrome Blue"""
         path = learning_path or st.session_state.get("current_learning_path")
@@ -325,15 +376,29 @@ class DashboardView:
                 with st.popover("✨ Sinh thêm câu hỏi bằng AI (GenAI)", use_container_width=True):
                     st.markdown("<strong style='font-size: 0.95rem; color: #0F172A;'>🤖 Máy sinh bài tập thích ứng AI</strong>", unsafe_allow_html=True)
                     st.caption("AI tự động thiết kế câu hỏi trắc nghiệm dựa theo mức độ điểm yếu hiện tại của bạn.")
+                    if progress_map:
+                        unlocked_topics = [
+                            nid for nid in self.TOPICS_CATALOG.keys()
+                            if nid not in progress_map or progress_map[nid].is_unlocked
+                        ]
+                    else:
+                        unlocked_topics = list(self.TOPICS_CATALOG.keys())
+                    if not unlocked_topics:
+                        unlocked_topics = ["N1"]
+                    default_idx = unlocked_topics.index(focus_node_id) if focus_node_id in unlocked_topics else 0
                     sel_topic = st.selectbox(
                         "Chọn chuyên đề muốn luyện:",
-                        options=list(self.TOPICS_CATALOG.keys()),
-                        index=list(self.TOPICS_CATALOG.keys()).index(focus_node_id) if focus_node_id in self.TOPICS_CATALOG else 1,
+                        options=unlocked_topics,
+                        index=default_idx,
                         format_func=lambda x: f"{x} • {self.TOPICS_CATALOG[x]['name']}",
                         key="dashboard_sel_gen_node",
                     )
                     gen_count = st.slider("Số lượng câu hỏi muốn sinh:", min_value=3, max_value=10, value=5, key="dashboard_slider_gen_count")
                     if st.button("⚡ Bắt đầu tạo bộ đề mới với AI", type="primary", use_container_width=True, key="dashboard_btn_gen_now"):
+                        st.session_state["pending_ai_quiz_request"] = {
+                            "node_id": sel_topic,
+                            "count": gen_count,
+                        }
                         self.on_start_remedial_practice(user.user_id or 1, sel_topic)
         else:
             st.markdown(

@@ -6,6 +6,7 @@ Follows PRODUCT.md and DESIGN.md (Operate Mode).
 
 from __future__ import annotations
 
+import html
 import sys
 from pathlib import Path
 
@@ -32,8 +33,10 @@ except ImportError:
 from ui.auth_view import AuthView
 from ui.chatbot_widget import FloatingChatbotWidget
 from ui.dashboard_view import DashboardView
+from ui.graph_visualizer import GraphVisualizer
 from ui.chat_view import ChatTutorView
 from ui.quiz_view import QuizView
+from ui.reading_view import ReadingView
 from ui.speaking_view import SpeakingView
 from ui.state_manager import SessionStateManager
 
@@ -79,11 +82,12 @@ def main() -> None:
         )
 
         # B. Learner Profile Card
+        safe_full_name = html.escape(str(current_user.full_name))
         st.markdown(
             f"""
             <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 10px 12px; margin-bottom: 16px;">
                 <div style="font-size: 0.75rem; color: #64748B; font-weight: 600;">HỌC VIÊN HIỆN TẠI</div>
-                <div style="font-size: 0.95rem; font-weight: 700; color: #0F172A;">👤 {current_user.full_name}</div>
+                <div style="font-size: 0.95rem; font-weight: 700; color: #0F172A;">👤 {safe_full_name}</div>
                 <div style="font-size: 0.75rem; color: #16A34A; font-weight: 600; margin-top: 2px;">● Đang trực tuyến</div>
             </div>
             """,
@@ -92,6 +96,7 @@ def main() -> None:
 
         # C. Navigation Menu
         active_page = st.session_state.get("active_page", "DASHBOARD")
+        has_done_diagnostic = getattr(current_user, "has_completed_diagnostic", False)
 
         st.markdown(
             "<div style='font-size: 0.75rem; font-weight: 700; color: #64748B; text-transform: uppercase; margin-bottom: 6px;'>Phân hệ học tập</div>",
@@ -99,13 +104,14 @@ def main() -> None:
         )
 
         if sac:
-            menu_idx_map = {"DASHBOARD": 0, "QUIZ": 1, "SPEAKING": 2, "KNOWLEDGE_GRAPH": 3, "CHAT": 4}
+            menu_idx_map = {"DASHBOARD": 0, "QUIZ": 1, "SPEAKING": 2, "READING": 3, "KNOWLEDGE_GRAPH": 4, "CHAT": 5}
             cur_idx = menu_idx_map.get(active_page, 0)
             selected_menu = sac.menu(
                 items=[
                     sac.MenuItem("Tổng quan & Lộ trình", icon="compass", tag="Live"),
                     sac.MenuItem("Phòng Luyện tập Thích ứng", icon="pencil-square", tag="5 câu"),
                     sac.MenuItem("Luyện Nói Cùng AI", icon="mic", tag="AI"),
+                    sac.MenuItem("Luyện Đọc hiểu (Reading)", icon="book", tag="IELTS"),
                     sac.MenuItem("Đồ thị Tri thức DAG", icon="diagram-3"),
                     sac.MenuItem("Nhắn tin với Gia sư AI", icon="chat-dots"),
                 ],
@@ -116,11 +122,12 @@ def main() -> None:
                 "Tổng quan & Lộ trình": "DASHBOARD",
                 "Phòng Luyện tập Thích ứng": "QUIZ",
                 "Luyện Nói Cùng AI": "SPEAKING",
+                "Luyện Đọc hiểu (Reading)": "READING",
                 "Đồ thị Tri thức DAG": "KNOWLEDGE_GRAPH",
                 "Nhắn tin với Gia sư AI": "CHAT",
             }
             target_page = menu_page_map.get(selected_menu, "DASHBOARD")
-            if target_page != active_page:
+            if has_done_diagnostic and active_page != "DIAGNOSTIC" and target_page != active_page:
                 SessionStateManager.navigate_to(target_page)
                 st.rerun()
         else:
@@ -128,13 +135,20 @@ def main() -> None:
                 ("DASHBOARD", "🏠 Tổng quan & Lộ trình"),
                 ("QUIZ", "✍️ Phòng Luyện tập Thích ứng"),
                 ("SPEAKING", "🎙️ Luyện Nói Cùng AI"),
+                ("READING", "📖 Luyện Đọc hiểu (Reading)"),
                 ("KNOWLEDGE_GRAPH", "🗺️ Đồ thị Tri thức DAG"),
                 ("CHAT", "💬 Nhắn tin với Gia sư AI"),
             ]
             for page_key, label in nav_options:
                 is_active = (active_page == page_key)
                 button_type = "primary" if is_active else "secondary"
-                if st.button(label, key=f"nav_{page_key}", type=button_type, use_container_width=True):
+                if st.button(
+                    label,
+                    key=f"nav_{page_key}",
+                    type=button_type,
+                    use_container_width=True,
+                    disabled=(not has_done_diagnostic or active_page == "DIAGNOSTIC"),
+                ):
                     if active_page != page_key:
                         SessionStateManager.navigate_to(page_key)
                         st.rerun()
@@ -169,8 +183,7 @@ def main() -> None:
 
         # E. Logout Button
         if st.button("🚪 Đăng xuất", key="btn_logout", use_container_width=True):
-            SessionStateManager.set_current_user(None)
-            SessionStateManager.navigate_to("DASHBOARD")
+            SessionStateManager.reset_all_user_session_state()
             st.rerun()
 
     # 5. Định tuyến màn hình nội dung chính (Main Content Routing)
@@ -178,7 +191,6 @@ def main() -> None:
 
     # Luồng Khảo sát Năng lực Đầu vào (Luồng 2 - REQ-02):
     # Nếu học viên mới chưa hoàn thành Diagnostic Test, bắt buộc hoàn thành bài 16 câu
-    has_done_diagnostic = getattr(current_user, "has_completed_diagnostic", False)
     if not has_done_diagnostic or active_page == "DIAGNOSTIC":
         quiz_view = QuizView(
             quiz_controller=container.quiz_controller,
@@ -196,6 +208,9 @@ def main() -> None:
     elif active_page == "SPEAKING":
         speaking_view = SpeakingView(speaking_service=container.speaking_service)
         speaking_view.render(user_id=user_id)
+    elif active_page == "READING":
+        reading_view = ReadingView(reading_controller=container.reading_controller)
+        reading_view.render(user_id=user_id)
     elif active_page == "CHAT":
         chat_view = ChatTutorView(tutor_controller=container.tutor_controller)
         chat_view.render(user_id=user_id, user_full_name=current_user.full_name)
@@ -283,119 +298,89 @@ def _render_knowledge_graph_page(container: Any, user_id: int) -> None:
 
     active_filter = st.session_state.get("graph_view_filter", "Lộ trình A* tối ưu") or "Lộ trình A* tối ưu"
 
+    # Nạp dữ liệu đồ thị, điểm yếu và lộ trình thực tế của học viên
+    from models.graph_models import KnowledgeGraph
+    graph = KnowledgeGraph.create_default_8_node_graph()
+    progress_map = {}
+    learning_path = st.session_state.get("current_learning_path")
+    target_node_id = st.session_state.get("selected_target_node_id", "N8")
+
+    if getattr(container, "dashboard_controller", None):
+        try:
+            res_dash = container.dashboard_controller.get_dashboard_data(user_id)
+            if res_dash.success and res_dash.data:
+                if res_dash.data.knowledge_graph:
+                    graph = res_dash.data.knowledge_graph
+                progress_map = res_dash.data.progress_map or {}
+                if res_dash.data.learning_path:
+                    learning_path = res_dash.data.learning_path
+                if res_dash.data.target_node_id:
+                    target_node_id = res_dash.data.target_node_id
+        except Exception:
+            pass
+    elif getattr(container, "progress_service", None):
+        try:
+            progress_map = container.progress_service.get_user_progress_map(user_id)
+        except Exception:
+            pass
+
+    focus_node_id = getattr(learning_path, "focus_node_id", None)
+
     col_graph, col_inspector = st.columns([3.2, 2])
     with col_graph:
         with st.container(border=True):
             if "Lộ trình A*" in active_filter:
-                dot_code = """
-                digraph G {
-                    rankdir=LR;
-                    bgcolor="transparent";
-                    node [shape=box, style="rounded,filled", fontname="Plus Jakarta Sans", fontsize=11, margin="0.2,0.1"];
-                    edge [color="#94A3B8", penwidth=1.2, arrowsize=0.8];
-
-                    N1 [label="N1. To Be\\n(1.20 - VỮNG)", fillcolor="#DCFCE7", color="#16A34A", penwidth=2];
-                    N2 [label="N2. Trợ động từ\\n(6.50 - FOCUS)", fillcolor="#DBEAFE", color="#2563EB", penwidth=3];
-                    N3 [label="N3. Bất quy tắc\\n(4.80)", fillcolor="#F8FAFC", color="#CBD5E1"];
-                    N4 [label="N4. HT đơn\\n(3.20)", fillcolor="#DCFCE7", color="#16A34A"];
-                    N5 [label="N5. HT tiếp diễn\\n(Khóa)", fillcolor="#F1F5F9", color="#CBD5E1"];
-                    N6 [label="N6. QK đơn\\n(Khóa)", fillcolor="#F1F5F9", color="#CBD5E1"];
-                    N7 [label="N7. HT hoàn thành\\n(Khóa)", fillcolor="#F1F5F9", color="#CBD5E1"];
-                    N8 [label="N8. Bị động\\n(MỤC TIÊU)", fillcolor="#EFF6FF", color="#1E40AF", penwidth=3];
-
-                    N1 -> N2 [color="#2563EB", penwidth=2.5, style=dashed];
-                    N2 -> N8 [color="#2563EB", penwidth=2.5, label="Đường A*"];
-                    N1 -> N4; N1 -> N5; N1 -> N8;
-                    N2 -> N4; N2 -> N6;
-                    N3 -> N6; N3 -> N7; N3 -> N8;
-                    N4 -> N7;
-                }
-                """
+                dot_code = GraphVisualizer.build_graphviz_dot(
+                    graph=graph,
+                    progress_map=progress_map,
+                    learning_path=learning_path,
+                    target_node_id=target_node_id,
+                    focus_node_id=focus_node_id,
+                )
             elif "hổng kiến thức" in active_filter:
-                dot_code = """
-                digraph G {
-                    rankdir=LR;
-                    bgcolor="transparent";
-                    node [shape=box, style="rounded,filled", fontname="Plus Jakarta Sans", fontsize=11];
-                    edge [color="#CBD5E1", penwidth=1.0];
-
-                    N1 [label="N1. To Be (1.20)", fillcolor="#F8FAFC", color="#E2E8F0"];
-                    N2 [label="N2. Trợ động từ (6.50)", fillcolor="#FEE2E2", color="#EF4444", penwidth=2.5];
-                    N3 [label="N3. Bất quy tắc (4.80)", fillcolor="#F8FAFC", color="#E2E8F0"];
-                    N4 [label="N4. HT đơn (3.20)", fillcolor="#F8FAFC", color="#E2E8F0"];
-                    N5 [label="N5. HT tiếp diễn (5.80)", fillcolor="#FEE2E2", color="#F87171"];
-                    N6 [label="N6. QK đơn (6.20)", fillcolor="#FEE2E2", color="#F87171"];
-                    N7 [label="N7. HT hoàn thành (7.50)", fillcolor="#FEE2E2", color="#EF4444"];
-                    N8 [label="N8. Bị động (8.00)", fillcolor="#FEE2E2", color="#DC2626", penwidth=2.5];
-
-                    N1 -> N4; N1 -> N5; N1 -> N8;
-                    N2 -> N4; N2 -> N6;
-                    N3 -> N6; N3 -> N7; N3 -> N8;
-                    N4 -> N7;
-                }
-                """
+                dot_code = GraphVisualizer.build_graphviz_dot(
+                    graph=graph,
+                    progress_map=progress_map,
+                    learning_path=None,
+                    target_node_id=target_node_id,
+                    focus_node_id=None,
+                )
             else:
-                dot_code = """
-                digraph G {
-                    rankdir=LR;
-                    bgcolor="transparent";
-                    node [shape=box, style="rounded,filled", fontname="Plus Jakarta Sans", fontsize=11];
-                    edge [color="#64748B", penwidth=1.2];
-
-                    N1 [label="N1. To Be", fillcolor="#DCFCE7", color="#16A34A"];
-                    N2 [label="N2. Trợ động từ", fillcolor="#DBEAFE", color="#2563EB", penwidth=2.5];
-                    N3 [label="N3. Bất quy tắc", fillcolor="#FEF3C7", color="#D97706"];
-                    N4 [label="N4. HT đơn", fillcolor="#DCFCE7", color="#16A34A"];
-                    N5 [label="N5. HT tiếp diễn", fillcolor="#F1F5F9", color="#94A3B8"];
-                    N6 [label="N6. QK đơn", fillcolor="#F1F5F9", color="#94A3B8"];
-                    N7 [label="N7. HT hoàn thành", fillcolor="#F1F5F9", color="#94A3B8"];
-                    N8 [label="N8. Bị động", fillcolor="#EFF6FF", color="#1E40AF", penwidth=2];
-
-                    N1 -> N4; N1 -> N5; N1 -> N8;
-                    N2 -> N4; N2 -> N6;
-                    N3 -> N6; N3 -> N7; N3 -> N8;
-                    N4 -> N7;
-                }
-                """
+                dot_code = GraphVisualizer.build_graphviz_dot(
+                    graph=graph,
+                    progress_map=progress_map,
+                    learning_path=None,
+                    target_node_id=target_node_id,
+                    focus_node_id=focus_node_id,
+                )
             st.graphviz_chart(dot_code, use_container_width=True)
+            GraphVisualizer.render_legend()
 
     with col_inspector:
         sel_node = st.session_state["selected_inspector_node"]
         node_info = topics_catalog.get(sel_node, {})
         with st.container(border=True):
+            safe_node_name = html.escape(str(node_info.get("name", "")))
+            safe_node_desc = html.escape(str(node_info.get("desc", "")))
             st.markdown(
                 f"""
                 <div style="font-size: 1.1rem; font-weight: 800; color: #1E3A8A; margin-bottom: 4px;">
-                    {sel_node} • {node_info.get('name', '')}
+                    {html.escape(str(sel_node))} • {safe_node_name}
                 </div>
                 <div style="font-size: 0.82rem; color: #64748B; margin-bottom: 12px;">
-                    Cấp độ {node_info.get('tier', 1)} • {node_info.get('desc', '')}
+                    Cấp độ {node_info.get('tier', 1)} • {safe_node_desc}
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
 
-            # Đọc weakness và trạng thái khóa nếu có
+            # Đọc weakness và trạng thái khóa từ progress_map thực tế
             weakness_val = 5.0
             is_unlocked = True
-            if container.dashboard_controller:
-                try:
-                    res_dash = container.dashboard_controller.get_dashboard_data(user_id)
-                    if res_dash.success and res_dash.data and res_dash.data.progress_map:
-                        p = res_dash.data.progress_map.get(sel_node)
-                        if p:
-                            weakness_val = p.weakness_score
-                            is_unlocked = getattr(p, "is_unlocked", True)
-                except Exception:
-                    pass
-            elif getattr(container, "progress_service", None):
-                try:
-                    pmap = container.progress_service.get_user_progress_map(user_id)
-                    if sel_node in pmap:
-                        weakness_val = pmap[sel_node].weakness_score
-                        is_unlocked = getattr(pmap[sel_node], "is_unlocked", True)
-                except Exception:
-                    pass
+            if sel_node in progress_map:
+                p = progress_map[sel_node]
+                weakness_val = p.weakness_score
+                is_unlocked = getattr(p, "is_unlocked", True)
 
             m_pct = int(round((10.0 - weakness_val) * 10))
             c_m1, c_m2 = st.columns(2)

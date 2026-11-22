@@ -168,10 +168,12 @@ class QuizController(BaseController):
                 # Tìm kiếm phiên thi trong Streamlit session_state nếu có
                 try:
                     import streamlit as st
-                    stored_session = st.session_state.get("active_quiz_session")
-                    if stored_session and getattr(stored_session, "session_id", None) == session_id:
-                        session = stored_session
-                        self._active_sessions[session_id] = session
+                    for state_key in ("active_quiz_session", "active_diagnostic_session"):
+                        stored_session = st.session_state.get(state_key)
+                        if stored_session and getattr(stored_session, "session_id", None) == session_id:
+                            session = stored_session
+                            self._active_sessions[session_id] = session
+                            break
                 except Exception:
                     pass
 

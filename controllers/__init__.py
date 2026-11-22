@@ -13,6 +13,7 @@ from controllers.base import BaseController
 from controllers.dashboard_controller import DashboardController
 from controllers.navigation_controller import NavigationController
 from controllers.quiz_controller import QuizController
+from controllers.reading_controller import ReadingController
 from controllers.tutor_controller import TutorController
 
 __all__ = [
@@ -21,5 +22,6 @@ __all__ = [
     "NavigationController",
     "DashboardController",
     "QuizController",
+    "ReadingController",
     "TutorController",
 ]

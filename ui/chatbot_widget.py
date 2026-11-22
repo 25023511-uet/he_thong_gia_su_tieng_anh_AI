@@ -6,8 +6,11 @@ duy trì lịch sử chat và conversation_id xuyên suốt các trang.
 
 from __future__ import annotations
 
+import html
 from typing import Any, Optional
 import streamlit as st
+
+from ui.state_manager import SessionStateManager
 
 
 class FloatingChatbotWidget:
@@ -57,21 +60,22 @@ class FloatingChatbotWidget:
             )
 
             if st.button("↗️ Mở rộng sang màn hình Nhắn tin 1-1", key="btn_expand_to_chat_page", use_container_width=True):
-                st.session_state["active_page"] = "CHAT"
+                SessionStateManager.navigate_to("CHAT")
                 st.rerun()
 
             # Khung hiển thị lịch sử hội thoại cuộn
             chat_container = st.container(height=310)
             with chat_container:
                 for msg in st.session_state["chatbot_messages"]:
+                    safe_content = html.escape(str(msg.get("content", ""))).replace("\n", "<br/>")
                     if msg["role"] == "user":
                         st.markdown(
-                            f"<div class='chat-bubble-user'>👤 {msg['content']}</div>",
+                            f"<div class='chat-bubble-user'>👤 {safe_content}</div>",
                             unsafe_allow_html=True,
                         )
                     else:
                         st.markdown(
-                            f"<div class='chat-bubble-ai'>🤖 {msg['content']}</div>",
+                            f"<div class='chat-bubble-ai'>🤖 {safe_content}</div>",
                             unsafe_allow_html=True,
                         )
 

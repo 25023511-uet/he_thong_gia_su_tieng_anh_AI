@@ -87,6 +87,27 @@ class SessionStateManager:
         if "last_topic_result" not in st.session_state:
             st.session_state["last_topic_result"] = None
 
+        if "reading_active_passage" not in st.session_state:
+            st.session_state["reading_active_passage"] = None
+
+        if "reading_answers" not in st.session_state:
+            st.session_state["reading_answers"] = {}
+
+        if "reading_result" not in st.session_state:
+            st.session_state["reading_result"] = None
+
+        if "reading_mode" not in st.session_state:
+            st.session_state["reading_mode"] = "FALLBACK"
+
+        if "reading_awaiting_selection" not in st.session_state:
+            st.session_state["reading_awaiting_selection"] = False
+
+        if "reading_last_offline_id" not in st.session_state:
+            st.session_state["reading_last_offline_id"] = None
+
+        if "reading_notice" not in st.session_state:
+            st.session_state["reading_notice"] = None
+
     @classmethod
     def get_container(cls) -> AppContainer:
         """Lấy instance AppContainer từ session state"""
@@ -108,14 +129,15 @@ class SessionStateManager:
 
     @classmethod
     def navigate_to(cls, page: str) -> None:
-        """Chuyển hướng trang hiện tại ('DASHBOARD' | 'QUIZ' | 'PROGRESS' | 'DIAGNOSTIC' | 'CHAT' | 'KNOWLEDGE_GRAPH' | 'SPEAKING')"""
-        if page in ("DASHBOARD", "QUIZ", "PROGRESS", "DIAGNOSTIC", "CHAT", "KNOWLEDGE_GRAPH", "SPEAKING"):
+        """Chuyển hướng trang hiện tại ('DASHBOARD' | 'QUIZ' | 'PROGRESS' | 'DIAGNOSTIC' | 'CHAT' | 'KNOWLEDGE_GRAPH' | 'SPEAKING' | 'READING')"""
+        if page in ("DASHBOARD", "QUIZ", "PROGRESS", "DIAGNOSTIC", "CHAT", "KNOWLEDGE_GRAPH", "SPEAKING", "READING"):
             st.session_state["active_page"] = page
             # Đồng bộ trạng thái sac.menu nếu có trong session_state để tránh giật quay lại trang cũ
             menu_page_sync = {
                 "DASHBOARD": "Tổng quan & Lộ trình",
                 "QUIZ": "Phòng Luyện tập Thích ứng",
                 "SPEAKING": "Luyện Nói Cùng AI",
+                "READING": "Luyện Đọc hiểu (Reading)",
                 "KNOWLEDGE_GRAPH": "Đồ thị Tri thức DAG",
                 "CHAT": "Nhắn tin với Gia sư AI",
             }
@@ -130,6 +152,56 @@ class SessionStateManager:
         st.session_state["quiz_submitted"] = False
         st.session_state["last_grading_result"] = None
         st.session_state["ai_explanations_cache"] = {}
+
+    @classmethod
+    def reset_reading_session_state(cls, clear_passage: bool = True) -> None:
+        """Đặt lại trạng thái phiên luyện đọc hiểu (Reading Comprehension)."""
+        if clear_passage:
+            st.session_state["reading_active_passage"] = None
+            st.session_state["reading_mode"] = "FALLBACK"
+            for key in [k for k in list(st.session_state.keys()) if str(k).startswith("reading_radio_")]:
+                del st.session_state[key]
+        st.session_state["reading_answers"] = {}
+        st.session_state["reading_result"] = None
+        st.session_state["reading_notice"] = None
+
+    @classmethod
+    def reset_all_user_session_state(cls) -> None:
+        """Xóa toàn bộ dữ liệu phiên của người dùng cũ khi đăng xuất để chống rò rỉ phiên."""
+        st.session_state["current_user"] = None
+        st.session_state["active_page"] = "DASHBOARD"
+        st.session_state["selected_target_node_id"] = "N8"
+        st.session_state["current_learning_path"] = None
+        st.session_state["current_quiz_topic"] = None
+        st.session_state["pending_ai_quiz_request"] = None
+
+        cls.reset_quiz_session_state()
+        cls.reset_reading_session_state(clear_passage=True)
+        st.session_state["reading_awaiting_selection"] = False
+        st.session_state["reading_last_offline_id"] = None
+
+        st.session_state["active_diagnostic_session"] = None
+        st.session_state["diag_submitted"] = False
+        st.session_state["diag_answers"] = {}
+        st.session_state["last_diag_result"] = None
+
+        st.session_state["chatbot_messages"] = [
+            {
+                "role": "assistant",
+                "content": "👋 Xin chào! Tôi là **Gia sư Ngữ pháp AI của PrepAI**.\n\nBạn có bất kỳ thắc mắc nào về bài học, cấu trúc câu, trợ động từ hay các thì, hãy hỏi tôi ở đây nhé!",
+            }
+        ]
+        st.session_state["chatbot_conversation_id"] = ""
+
+        st.session_state["last_read_aloud_result"] = None
+        st.session_state["last_topic_result"] = None
+
+        dynamic_prefixes = ("reading_radio_", "radio_s", "diag_radio_")
+        dynamic_exact = {"reading_custom_passage_input", "select_quiz_node", "quiz_generation_alert"}
+        for key in list(st.session_state.keys()):
+            k_str = str(key)
+            if k_str.startswith(dynamic_prefixes) or k_str in dynamic_exact:
+                del st.session_state[key]
 
     @staticmethod
     def weakness_to_mastery_pct(weakness_score: float) -> int:
