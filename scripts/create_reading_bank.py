@@ -1,6 +1,9 @@
 import json
 import os
 import re
+import pypdf
+
+reader = pypdf.PdfReader('data/reading_material.pdf')
 
 def clean_noise(text: str) -> str:
     cleaned = re.sub(r'IELTS Fighter[^\n]*\n?', '', text)
@@ -10,268 +13,418 @@ def clean_noise(text: str) -> str:
     cleaned = re.sub(r'Group:[^\n]*\n?', '', cleaned)
     return cleaned.strip()
 
-with open('t2_p2_raw.txt', 'r', encoding='utf-8') as f:
-    raw_p1 = clean_noise(f.read())
-
-with open('t1_p2_raw.txt', 'r', encoding='utf-8') as f:
-    raw_p2 = clean_noise(f.read())
-
-with open('t1_p1_raw.txt', 'r', encoding='utf-8') as f:
-    raw_p3 = clean_noise(f.read())
-
-# Tách riêng đoạn văn (Passage) của từng bài
-# Bài 1: Follow your nose (Bắt đầu từ "Follow your nose" đến hết Paragraph G)
-p1_match = re.search(r'(Follow your nose\s+A\..*?G\..*?)(?=(Questions? \d+|Match each|$))', raw_p1, re.DOTALL)
+# Trích xuất văn bản từ PDF
+# Test 1 Passage 1: pages 3-6 (0-indexed 2 to 5)
+raw_p1 = clean_noise('\n'.join([reader.pages[i].extract_text() for i in range(2, 6)]))
+p1_match = re.search(r'(The nature of Yawning.*?)(?=(Questions? \d+|Read paragraphs|$))', raw_p1, re.DOTALL)
 p1_passage = p1_match.group(1).strip() if p1_match else raw_p1[:4000]
 
-# Bài 2: Water Treatment 2 : Reed Bed (Bắt đầu từ "Water Treatment" đến hết đoạn cuối)
-p2_match = re.search(r'(Water Treatment 2\s*:?\s*Reed Bed.*?)(?=(Questions? \d+|TRUE if the statement|$))', raw_p2, re.DOTALL)
+# Test 2 Passage 2: pages 20-23 (0-indexed 19 to 23)
+raw_p2 = clean_noise('\n'.join([reader.pages[i].extract_text() for i in range(19, 24)]))
+p2_match = re.search(r'(Follow your nose\s+A\..*?G\..*?)(?=(Questions? \d+|Match each|$))', raw_p2, re.DOTALL)
 p2_passage = p2_match.group(1).strip() if p2_match else raw_p2[:4000]
 
-# Bài 3: The nature of Yawning (Bắt đầu từ "The nature of Yawning" đến hết Paragraph F)
-p3_match = re.search(r'(The nature of Yawning.*?)(?=(Questions? \d+|Read paragraphs|$))', raw_p3, re.DOTALL)
+# Test 1 Passage 3: pages 11-15 (0-indexed 10 to 14)
+raw_p3 = clean_noise('\n'.join([reader.pages[i].extract_text() for i in range(10, 15)]))
+p3_match = re.search(r'(READING PASSAGE 3.*?History of telegraph in communication.*?)(?=(Questions? \d+|Answer the questions|$))', raw_p3, re.DOTALL)
 p3_passage = p3_match.group(1).strip() if p3_match else raw_p3[:4000]
 
-reading_bank = [
+# 13 câu hỏi Passage 1
+p1_questions = [
     {
-        "id": "reading_01",
-        "title": "Follow your nose: Olfaction, Memory and Emotion",
-        "topic": "Psychology & Sensory Science (IELTS Academic)",
-        "level": "IELTS 6.5 - 7.5 (B2/C1)",
-        "supported_types": ["MATCHING_HEADINGS", "MULTIPLE_CHOICE"],
-        "passage": p1_passage,
-        "questions": [
-            {
-                "id": "r1_q1",
-                "type": "MATCHING_HEADINGS",
-                "stem": "Choose the correct heading for Paragraph A:",
-                "options": {
-                    "A": "i - Remembering the past more clearly",
-                    "B": "ii - Bringing back painful memories",
-                    "C": "iii - Originally an alarm signal",
-                    "D": "ix - Conflicting views"
-                },
-                "correct_option": "D",
-                "explanation": "Đoạn A nêu bật hai luồng quan điểm trái ngược nhau (Conflicting views): một bên tin rằng liệu pháp mùi hương (aromatherapy) hỗ trợ điều trị sa sút trí tuệ, trong khi các đánh giá y khoa cho thấy hầu như không có bằng chứng lâm sàng chứng minh hiệu quả thực sự ngoài hiệu ứng giả dược."
-            },
-            {
-                "id": "r1_q2",
-                "type": "MATCHING_HEADINGS",
-                "stem": "Choose the correct heading for Paragraph C:",
-                "options": {
-                    "A": "iii - Originally an alarm signal",
-                    "B": "iv - The physical effects of scent versus image",
-                    "C": "vii - Protection against unperceived risks",
-                    "D": "viii - The overriding power of sight and sound"
-                },
-                "correct_option": "A",
-                "explanation": "Đoạn C giải thích nguồn gốc tiến hóa của khứu giác: mùi hương ban đầu đóng vai trò như một kỹ năng sinh tồn thiết yếu, là tín hiệu cảnh báo để động vật tiếp cận hoặc tránh xa nguy hiểm ('because smell was initially a survival skill: a signal to approach or to avoid')."
-            },
-            {
-                "id": "r1_q3",
-                "type": "MATCHING_HEADINGS",
-                "stem": "Choose the correct heading for Paragraph D:",
-                "options": {
-                    "A": "i - Remembering the past more clearly",
-                    "B": "ii - Bringing back painful memories",
-                    "C": "v - Checking unreliable evidence",
-                    "D": "vi - Reinforcing one sense with another"
-                },
-                "correct_option": "B",
-                "explanation": "Đoạn D phân tích chi tiết khả năng của mùi hương trong việc vô tình khơi gợi lại những ký ức chấn thương, đau đớn trong quá khứ của bệnh nhân tâm lý ('smells to act as traumatic reminders')."
-            },
-            {
-                "id": "r1_q4",
-                "type": "MATCHING_HEADINGS",
-                "stem": "Choose the correct heading for Paragraph G:",
-                "options": {
-                    "A": "iv - The physical effects of scent versus image",
-                    "B": "v - Checking unreliable evidence",
-                    "C": "vi - Reinforcing one sense with another",
-                    "D": "ix - Conflicting views"
-                },
-                "correct_option": "C",
-                "explanation": "Đoạn G kết luận rằng việc kết hợp đồng thời kích thích khứu giác và thị giác giúp não bộ phản hồi nhanh và chính xác hơn, minh chứng cho sự củng cố qua lại giữa các giác quan ('Reinforcing one sense with another')."
-            },
-            {
-                "id": "r1_q5",
-                "type": "MULTIPLE_CHOICE",
-                "stem": "According to the passage, what is the finding regarding the effectiveness of aromatherapy for dementia?",
-                "options": {
-                    "A": "It has been unequivocally proven to cure memory loss in all trials.",
-                    "B": "It only works when administered in high-pressure medical environments.",
-                    "C": "Evidence suggests it largely works if the patient believes it will work.",
-                    "D": "Doctors strictly advise against using aromatherapy due to toxic chemicals."
-                },
-                "correct_option": "C",
-                "explanation": "Đoạn A trích dẫn: 'systematic review of health care databases found almost no evidence... Other findings suggest that aromatherapy works only if you believe it will.'"
-            },
-            {
-                "id": "r1_q6",
-                "type": "MULTIPLE_CHOICE",
-                "stem": "What is researcher Rachel Herz's key conclusion regarding human emotion and olfaction?",
-                "options": {
-                    "A": "Smell operates completely independently of all neurological emotions.",
-                    "B": "The part of the brain that controls emotion literally grew out of the part controlling smell.",
-                    "C": "Visual imagery is far more emotionally potent than olfactory triggers.",
-                    "D": "Human olfactory capabilities have declined by 90% since early civilization."
-                },
-                "correct_option": "B",
-                "explanation": "Đoạn C ghi rõ phát biểu của Rachel Herz: 'The part of the brain that controls emotion literally grew out of the part of the brain that controls smell.'"
-            }
-        ]
+        "id": "t1_p1_q1",
+        "type": "MATCHING_INFORMATION",
+        "stem": "Which paragraph mentions that humans' imagination can trigger yawning?",
+        "options": {"A": "Paragraph A", "B": "Paragraph B", "C": "Paragraph C", "D": "Paragraph D"},
+        "correct_option": "C",
+        "explanation": "Đoạn C giải thích hiện tượng lây truyền ngáp tâm lý ở người: chỉ cần đọc hoặc tưởng tượng về ngáp cũng khiến người ta ngáp theo."
     },
     {
-        "id": "reading_02",
-        "title": "Water Treatment: The Reed Bed System",
-        "topic": "Environmental Science & Ecology (IELTS Academic)",
-        "level": "IELTS 6.0 - 7.0 (B2)",
-        "supported_types": ["TRUE_FALSE_NOT_GIVEN", "MULTIPLE_CHOICE"],
-        "passage": p2_passage,
-        "questions": [
-            {
-                "id": "r2_q1",
-                "type": "TRUE_FALSE_NOT_GIVEN",
-                "stem": "The reed bed system is a conventional method for water treatment in urban areas.",
-                "options": {
-                    "A": "TRUE",
-                    "B": "FALSE",
-                    "C": "NOT GIVEN"
-                },
-                "correct_option": "B",
-                "explanation": "Bài đọc nêu rõ: 'The conventional mechanism of water purification used in big cities... is inappropriate in rural areas' và hệ thống bãi sậy (reed bed) là giải pháp thay thế dành cho khu vực nông thôn (rural), không phải phương pháp truyền thống ở đô thị (urban)."
-            },
-            {
-                "id": "r2_q2",
-                "type": "TRUE_FALSE_NOT_GIVEN",
-                "stem": "In the reed roots, there is a series of natural processes that help break down pollutants.",
-                "options": {
-                    "A": "TRUE",
-                    "B": "FALSE",
-                    "C": "NOT GIVEN"
-                },
-                "correct_option": "A",
-                "explanation": "Đoạn 2 khẳng định: 'natural biological, physical and chemical processes interact with one another to degrade or remove a good range of pollutants.'"
-            },
-            {
-                "id": "r2_q3",
-                "type": "TRUE_FALSE_NOT_GIVEN",
-                "stem": "Escherichia coli is the most difficult bacteria to eliminate in natural wastewater systems.",
-                "options": {
-                    "A": "TRUE",
-                    "B": "FALSE",
-                    "C": "NOT GIVEN"
-                },
-                "correct_option": "C",
-                "explanation": "Bài viết có đề cập đến việc loại bỏ các loại vi khuẩn có hại, nhưng không có thông tin nào so sánh hay khẳng định E. coli là vi khuẩn 'khó tiêu diệt nhất' (most difficult)."
-            },
-            {
-                "id": "r2_q4",
-                "type": "MULTIPLE_CHOICE",
-                "stem": "What is one of the primary advantages of the natural reed bed water purification system?",
-                "options": {
-                    "A": "It completely prevents regional flash flooding.",
-                    "B": "It operates with low running costs compared to complex industrial plants.",
-                    "C": "It can function even when completely frozen in polar climates.",
-                    "D": "It produces drinking water within five seconds of entry."
-                },
-                "correct_option": "B",
-                "explanation": "Hệ thống bãi lau sậy tự nhiên tận dụng cơ chế sinh thái học nên chi phí vận hành và bảo trì thấp hơn rất nhiều so với các nhà máy lọc hóa chất công nghiệp đắt đỏ."
-            },
-            {
-                "id": "r2_q5",
-                "type": "MULTIPLE_CHOICE",
-                "stem": "How do common reeds enable micro-organisms to purify wastewater effectively?",
-                "options": {
-                    "A": "By transferring oxygen from leaves down through stems and rhizomes into the root system.",
-                    "B": "By absorbing all liquid moisture directly into their foliage.",
-                    "C": "By releasing natural chemical antibiotics into surrounding soil.",
-                    "D": "By altering local atmospheric weather conditions."
-                },
-                "correct_option": "A",
-                "explanation": "Đoạn 2 nêu rõ: 'The common reed has the ability to transfer oxygen from its leaves, down through its stem and rhizomes, and out via its root system... a very high population of microorganisms occurs.'"
-            }
-        ]
+        "id": "t1_p1_q2",
+        "type": "MATCHING_INFORMATION",
+        "stem": "Which paragraph shows that yawning is closely related to social interactions/occupations?",
+        "options": {"A": "Paragraph A", "B": "Paragraph B", "C": "Paragraph C", "D": "Paragraph D"},
+        "correct_option": "D",
+        "explanation": "Đoạn D phân tích sự gắn kết xã hội và mối quan hệ giữa tiếng ngáp với các tương tác đồng cảm."
     },
     {
-        "id": "reading_03",
-        "title": "The Nature of Yawning: Biology and Social Psychology",
-        "topic": "Evolutionary Biology & Cognitive Psychology (IELTS Academic)",
-        "level": "IELTS 6.0 - 7.5 (B2/C1)",
-        "supported_types": ["MATCHING_INFORMATION", "MATCHING_FEATURES", "MULTIPLE_CHOICE"],
-        "passage": p3_passage,
-        "questions": [
-            {
-                "id": "r3_q1",
-                "type": "MATCHING_INFORMATION",
-                "stem": "Which paragraph explains that humans' mere thoughts or imagination can trigger yawning?",
-                "options": {
-                    "A": "Paragraph A",
-                    "B": "Paragraph B",
-                    "C": "Paragraph C",
-                    "D": "Paragraph D"
-                },
-                "correct_option": "C",
-                "explanation": "Đoạn C phân tích hiện tượng lây truyền ngáp ở con người mang tính tâm lý sâu sắc: thậm chí việc đọc, nghĩ về hoặc tưởng tượng tiếng ngáp cũng có thể khiến người khác ngáp theo."
-            },
-            {
-                "id": "r3_q2",
-                "type": "MATCHING_INFORMATION",
-                "stem": "Which paragraph mentions the theory that yawning regulates brain temperature?",
-                "options": {
-                    "A": "Paragraph A",
-                    "B": "Paragraph B",
-                    "C": "Paragraph C",
-                    "D": "Paragraph E"
-                },
-                "correct_option": "B",
-                "explanation": "Đoạn B trình bày cơ chế tản nhiệt não bộ: việc hít thở sâu và kéo dãn cơ hàm khi ngáp giúp đưa dòng máu mát hơn lên não nhằm duy trì hiệu suất hoạt động trí não tối ưu."
-            },
-            {
-                "id": "r3_q3",
-                "type": "MATCHING_INFORMATION",
-                "stem": "Which paragraph discusses evidence disproving earlier traditional beliefs about yawning?",
-                "options": {
-                    "A": "Paragraph A",
-                    "B": "Paragraph B",
-                    "C": "Paragraph D",
-                    "D": "Paragraph F"
-                },
-                "correct_option": "B",
-                "explanation": "Đoạn B đề cập đến các thí nghiệm bác bỏ giả thuyết cũ cho rằng ngáp là phản xạ để bù đắp sự thiếu hụt oxy trong phổi/máu."
-            },
-            {
-                "id": "r3_q4",
-                "type": "MATCHING_FEATURES",
-                "stem": "Which university conducted research demonstrating that autistic children are significantly less susceptible to contagious yawning?",
-                "options": {
-                    "A": "University of Albany",
-                    "B": "University of Leeds",
-                    "C": "University of London",
-                    "D": "University of Cambridge"
-                },
-                "correct_option": "C",
-                "explanation": "Đoạn E chỉ rõ: 'Another study, led by Atsushi Senju, a cognitive researcher at the University of London... Since autistics have difficulty feeling empathy, then they shouldn't be susceptible to contagious yawning.'"
-            },
-            {
-                "id": "r3_q5",
-                "type": "MATCHING_FEATURES",
-                "stem": "Which university's study discovered that there is no gender difference in contagious yawning, but it correlates with empathy?",
-                "options": {
-                    "A": "University of Albany",
-                    "B": "University of Leeds",
-                    "C": "University of London",
-                    "D": "Harvard University"
-                },
-                "correct_option": "B",
-                "explanation": "Nghiên cứu của University of Leeds (Đoạn D) theo dõi phản xạ ngáp tự nhiên và xác nhận không có sự khác biệt giữa nam và nữ, nhưng tỉ lệ ngáp lây truyền cao hơn ở người có chỉ số đồng cảm cao."
-            }
-        ]
+        "id": "t1_p1_q3",
+        "type": "MATCHING_INFORMATION",
+        "stem": "Which paragraph provides an overview of the latest research in yawning?",
+        "options": {"A": "Paragraph A", "B": "Paragraph B", "C": "Paragraph C", "D": "Paragraph D"},
+        "correct_option": "A",
+        "explanation": "Đoạn A mở đầu tổng quan các khám phá khoa học mới nhất về tiếng ngáp vượt ngoài sự mệt mỏi hay buồn ngủ đơn thuần."
+    },
+    {
+        "id": "t1_p1_q4",
+        "type": "MATCHING_INFORMATION",
+        "stem": "Which paragraph states that yawning is used to regulate brain temperature?",
+        "options": {"A": "Paragraph A", "B": "Paragraph B", "C": "Paragraph C", "D": "Paragraph D"},
+        "correct_option": "B",
+        "explanation": "Đoạn B trình bày giả thuyết của ĐH Albany: dòng máu mát được đưa lên não khi ngáp để duy trì hiệu suất tâm thần tối ưu."
+    },
+    {
+        "id": "t1_p1_q5",
+        "type": "MATCHING_INFORMATION",
+        "stem": "Which paragraph mentions scientists discovering evidence disproving the early understanding of yawning?",
+        "options": {"A": "Paragraph A", "B": "Paragraph B", "C": "Paragraph C", "D": "Paragraph D"},
+        "correct_option": "B",
+        "explanation": "Đoạn B bác bỏ lý thuyết cổ điển cho rằng ngáp để bù đắp nồng độ oxy thấp trong máu."
+    },
+    {
+        "id": "t1_p1_q6",
+        "type": "MATCHING_FEATURES",
+        "stem": "There is no gender difference in the cause of yawning.",
+        "options": {"A": "University of Albany", "B": "University of Leeds", "C": "University of London", "D": "Harvard University"},
+        "correct_option": "B",
+        "explanation": "Nghiên cứu của University of Leeds (Đoạn D) xác nhận tỷ lệ lây ngáp không có sự khác biệt giữa hai giới tính."
+    },
+    {
+        "id": "t1_p1_q7",
+        "type": "MATCHING_FEATURES",
+        "stem": "People with certain disorders (e.g., autism) are less likely to be affected by other people yawning.",
+        "options": {"A": "University of Albany", "B": "University of Leeds", "C": "University of London", "D": "Oxford University"},
+        "correct_option": "C",
+        "explanation": "Nghiên cứu của Atsushi Senju tại University of London (Đoạn E) trên trẻ tự kỷ cho thấy sự giảm sút rõ rệt của phản xạ ngáp lây."
+    },
+    {
+        "id": "t1_p1_q8",
+        "type": "MATCHING_FEATURES",
+        "stem": "Yawning is associated with the way people breathe and regulate brain cooling.",
+        "options": {"A": "University of Albany", "B": "University of Leeds", "C": "University of London", "D": "Cambridge University"},
+        "correct_option": "A",
+        "explanation": "Đoạn B trích dẫn nghiên cứu của University of Albany về cơ chế làm mát não."
+    },
+    {
+        "id": "t1_p1_q9",
+        "type": "MATCHING_FEATURES",
+        "stem": "People who are trained or have higher capacity to feel empathy for others are more likely to yawn.",
+        "options": {"A": "University of Albany", "B": "University of Leeds", "C": "University of London", "D": "Yale University"},
+        "correct_option": "B",
+        "explanation": "Các nhà nghiên cứu tại University of Leeds kết luận khả năng lây ngáp tỉ lệ thuận với chỉ số đồng cảm tâm lý."
+    },
+    {
+        "id": "t1_p1_q10",
+        "type": "SHORT_ANSWER",
+        "stem": "Another theory shows that yawning is used for [10] individuals into a tighter social unit.",
+        "options": {"A": "bonding", "B": "protecting", "C": "separating", "D": "training"},
+        "correct_option": "A",
+        "explanation": "Đoạn F trích: 'bonding members of a group into a more unit one' -> Từ cần điền là 'bonding'."
+    },
+    {
+        "id": "t1_p1_q11",
+        "type": "SHORT_ANSWER",
+        "stem": "Alternatively, yawning can help increase alertness of group members in case [11] is close.",
+        "options": {"A": "food", "B": "danger", "C": "weather", "D": "predator"},
+        "correct_option": "B",
+        "explanation": "Đoạn F: 'reminding the others to stay alert when danger comes' -> Từ cần điền là 'danger'."
+    },
+    {
+        "id": "t1_p1_q12",
+        "type": "SHORT_ANSWER",
+        "stem": "Yawning signals that a member of the group needs some [12] and requires others to stay aware.",
+        "options": {"A": "food", "B": "water", "C": "rest", "D": "help"},
+        "correct_option": "C",
+        "explanation": "Đoạn F: 'Hey, I need some rest, you stay awake' -> Từ cần điền là 'rest'."
+    },
+    {
+        "id": "t1_p1_q13",
+        "type": "SHORT_ANSWER",
+        "stem": "This theory proves that yawning comes from the [13] of early humans to be physically ready.",
+        "options": {"A": "instinct", "B": "evolution", "C": "reaction", "D": "habit"},
+        "correct_option": "B",
+        "explanation": "Đoạn F: 'yawning comes from the evolution of early humans' -> Từ cần điền là 'evolution'."
     }
 ]
 
+# 13 câu hỏi Passage 2
+p2_questions = [
+    {
+        "id": "t1_p2_q14",
+        "type": "MATCHING_HEADINGS",
+        "stem": "Choose the correct heading for Paragraph A:",
+        "options": {"A": "i - Remembering the past", "B": "ii - Painful memories", "C": "iii - Alarm signal", "D": "ix - Conflicting views"},
+        "correct_option": "D",
+        "explanation": "Đoạn A nêu hai luồng quan điểm mâu thuẫn về hiệu quả của aromatherapy: niềm tin lâm sàng đối lập với bằng chứng khoa học (Conflicting views)."
+    },
+    {
+        "id": "t1_p2_q15",
+        "type": "MATCHING_HEADINGS",
+        "stem": "Choose the correct heading for Paragraph C:",
+        "options": {"A": "iii - Originally an alarm signal", "B": "iv - Scent versus image", "C": "vii - Protection against risks", "D": "viii - Power of sight"},
+        "correct_option": "A",
+        "explanation": "Đoạn C giải thích nguồn gốc tiến hóa: khứu giác vốn là phản xạ sinh tồn cảnh báo nguy hiểm (Originally an alarm signal)."
+    },
+    {
+        "id": "t1_p2_q16",
+        "type": "MATCHING_HEADINGS",
+        "stem": "Choose the correct heading for Paragraph D:",
+        "options": {"A": "i - Remembering the past", "B": "ii - Bringing back painful memories", "C": "v - Checking evidence", "D": "vi - Reinforcing senses"},
+        "correct_option": "B",
+        "explanation": "Đoạn D phân tích việc mùi hương có thể gợi lại các ký ức chấn thương đau đớn (traumatic reminders - painful memories)."
+    },
+    {
+        "id": "t1_p2_q17",
+        "type": "MATCHING_HEADINGS",
+        "stem": "Choose the correct heading for Paragraph E:",
+        "options": {"A": "iv - Physical effects of scent", "B": "v - Checking unreliable evidence", "C": "vii - Protection against unperceived risks", "D": "ix - Conflicting views"},
+        "correct_option": "C",
+        "explanation": "Đoạn E nêu vai trò của khứu giác như giác quan bảo vệ khỏi các rủi ro vô hình (Protection against unperceived risks)."
+    },
+    {
+        "id": "t1_p2_q18",
+        "type": "MATCHING_HEADINGS",
+        "stem": "Choose the correct heading for Paragraph G:",
+        "options": {"A": "v - Checking evidence", "B": "vi - Reinforcing one sense with another", "C": "viii - Sight and sound", "D": "ix - Conflicting views"},
+        "correct_option": "B",
+        "explanation": "Đoạn G kết luận rằng sự phối hợp giác quan giúp não bộ nhận diện nhanh hơn (Reinforcing one sense with another)."
+    },
+    {
+        "id": "t1_p2_q19",
+        "type": "MATCHING_FEATURES",
+        "stem": "Who discovered that pleasant smells counteract unpleasant recollections?",
+        "options": {"A": "Rachel Herz", "B": "Eric Vermetten", "C": "Gil Morrot", "D": "Jay Gottfried"},
+        "correct_option": "B",
+        "explanation": "Bác sĩ tâm thần Eric Vermetten (Đoạn D) nghiên cứu tác động của mùi hương lên ký ức chấn thương."
+    },
+    {
+        "id": "t1_p2_q20",
+        "type": "MATCHING_FEATURES",
+        "stem": "Who proved that emotion and olfaction evolved from the same brain area?",
+        "options": {"A": "Rachel Herz", "B": "Eric Vermetten", "C": "Gil Morrot", "D": "Ray Dolan"},
+        "correct_option": "A",
+        "explanation": "Rachel Herz (Đoạn C) khẳng định cảm xúc và khứu giác về bản chất có cùng nguồn gốc não bộ."
+    },
+    {
+        "id": "t1_p2_q21",
+        "type": "MATCHING_FEATURES",
+        "stem": "When people are given an odour and a picture to learn, the stimulus is stronger when senses combine.",
+        "options": {"A": "Rachel Herz", "B": "Eric Vermetten", "C": "Gil Morrot", "D": "Jay Gottfried and Ray Dolan"},
+        "correct_option": "D",
+        "explanation": "Nghiên cứu của Jay Gottfried và Ray Dolan (Đoạn G) chứng minh hiệu ứng cộng hưởng giác quan."
+    },
+    {
+        "id": "t1_p2_q22",
+        "type": "MATCHING_FEATURES",
+        "stem": "It is impossible to completely isolate smell from visual cues in human perception.",
+        "options": {"A": "Rachel Herz", "B": "Gil Morrot", "C": "Eric Vermetten", "D": "Atsushi Senju"},
+        "correct_option": "B",
+        "explanation": "Thí nghiệm nhuộm rượu vang của Gil Morrot (Đoạn F) cho thấy thị giác chi phối khứu giác."
+    },
+    {
+        "id": "t1_p2_q23",
+        "type": "SUMMARY_COMPLETION",
+        "stem": "In 2001, Gil Morrot tricked 54 students by secretly colouring white wine with an odourless [23] dye.",
+        "options": {"A": "blue", "B": "yellow", "C": "red", "D": "green"},
+        "correct_option": "C",
+        "explanation": "Đoạn F: 'colouring a white wine with an odourless red dye' -> Đáp án là 'red' (C)."
+    },
+    {
+        "id": "t1_p2_q24",
+        "type": "SUMMARY_COMPLETION",
+        "stem": "The students described the wine using terms alluding to its redness—qualities that are [24] rather than olfactory.",
+        "options": {"A": "visual", "B": "auditory", "C": "tactile", "D": "emotional"},
+        "correct_option": "A",
+        "explanation": "Đoạn F: 'visual rather than olfactory qualities' -> Đáp án là 'visual' (A)."
+    },
+    {
+        "id": "t1_p2_q25",
+        "type": "MULTIPLE_CHOICE",
+        "stem": "What is the mainstream scientific opinion regarding conventional aromatherapy for dementia?",
+        "options": {
+            "A": "Proven 100% effective in all clinical hospital trials.",
+            "B": "It only works if strong synthetic chemicals are added.",
+            "C": "People who feel it is effective largely believe it will work (placebo).",
+            "D": "Doctors universally reject any form of sensory therapy."
+        },
+        "correct_option": "C",
+        "explanation": "Đoạn A: 'systematic review... found almost no evidence... works only if you believe it will.'"
+    },
+    {
+        "id": "t1_p2_q26",
+        "type": "MULTIPLE_CHOICE",
+        "stem": "What was the landmark finding about the evolution of the emotional center in the brain?",
+        "options": {
+            "A": "Visual cortex appeared billions of years before olfaction.",
+            "B": "The emotional center literally grew out of the smell center.",
+            "C": "Emotions are entirely independent of smell receptors.",
+            "D": "Humans have lost all emotional response to scents."
+        },
+        "correct_option": "B",
+        "explanation": "Đoạn C: 'The part of the brain that controls emotion literally grew out of the part of the brain that controls smell.'"
+    }
+]
+
+# 14 câu hỏi Passage 3
+p3_questions = [
+    {
+        "id": "t1_p3_q27",
+        "type": "YES_NO_NOT_GIVEN",
+        "stem": "Nollet's electric shock experiment demonstrated that electricity propagates over long distances at high speed.",
+        "options": {"A": "YES", "B": "NO", "C": "NOT GIVEN"},
+        "correct_option": "A",
+        "explanation": "Đoạn đầu bài đọc chỉ rõ thí nghiệm của Jean-Antoine Nollet truyền điện qua chuỗi người cùng phản ứng một lúc (YES/TRUE)."
+    },
+    {
+        "id": "t1_p3_q28",
+        "type": "YES_NO_NOT_GIVEN",
+        "stem": "Submarine telegraph cables required effective insulation materials to function in water.",
+        "options": {"A": "YES", "B": "NO", "C": "NOT GIVEN"},
+        "correct_option": "A",
+        "explanation": "Bài đọc khẳng định việc đặt cáp ngầm dưới biển đòi hỏi chất cách điện đột phá như gutta percha (YES/TRUE)."
+    },
+    {
+        "id": "t1_p3_q29",
+        "type": "YES_NO_NOT_GIVEN",
+        "stem": "The British brothers John and Jacob Brett succeeded on their first cable attempt in 1850.",
+        "options": {"A": "YES", "B": "NO", "C": "NOT GIVEN"},
+        "correct_option": "B",
+        "explanation": "Bài đọc nêu rõ: 'After the failure of their first cable in 1850...' -> Lần đầu thất bại, không phải thành công (NO/FALSE)."
+    },
+    {
+        "id": "t1_p3_q30",
+        "type": "YES_NO_NOT_GIVEN",
+        "stem": "All European governments funded telegraph lines equally in the 19th century.",
+        "options": {"A": "YES", "B": "NO", "C": "NOT GIVEN"},
+        "correct_option": "C",
+        "explanation": "Bài viết không so sánh sự đóng góp tài chính đồng đều của các chính phủ châu Âu (NOT GIVEN)."
+    },
+    {
+        "id": "t1_p3_q31",
+        "type": "YES_NO_NOT_GIVEN",
+        "stem": "Telegraph repeater stations needed water supplies for their operating staff.",
+        "options": {"A": "YES", "B": "NO", "C": "NOT GIVEN"},
+        "correct_option": "A",
+        "explanation": "Bài đọc ghi: 'the staff obviously had to have a supply of water' cho các trạm lặp (YES/TRUE)."
+    },
+    {
+        "id": "t1_p3_q32",
+        "type": "YES_NO_NOT_GIVEN",
+        "stem": "The Overland Telegraph Line was completely destroyed during tropical storms in 1880.",
+        "options": {"A": "YES", "B": "NO", "C": "NOT GIVEN"},
+        "correct_option": "C",
+        "explanation": "Không có thông tin nào khẳng định đường dây bị phá hủy hoàn toàn vào năm 1880 (NOT GIVEN)."
+    },
+    {
+        "id": "t1_p3_q33",
+        "type": "SHORT_ANSWER",
+        "stem": "Why did early telegraph systems fail to come into common use initially? (Because they were too [33]).",
+        "options": {"A": "costly", "B": "slow", "C": "dangerous", "D": "complex"},
+        "correct_option": "A",
+        "explanation": "Đáp án chính thức: 'costly' (quá tốn kém)."
+    },
+    {
+        "id": "t1_p3_q34",
+        "type": "SHORT_ANSWER",
+        "stem": "What rubber-like latex material was discovered for insulating undersea cable?",
+        "options": {"A": "gutta percha", "B": "plastic", "C": "silicone", "D": "vulcanite"},
+        "correct_option": "A",
+        "explanation": "Đáp án: 'gutta percha' (nhựa mủ cây gutta percha của vùng Malaysia)."
+    },
+    {
+        "id": "t1_p3_q35",
+        "type": "SHORT_ANSWER",
+        "stem": "What heavy material pipe was used by British pioneers to increase the cable's weight in the sea?",
+        "options": {"A": "lead pipe", "B": "iron pipe", "C": "copper pipe", "D": "steel pipe"},
+        "correct_option": "A",
+        "explanation": "Đáp án: 'lead pipe' (ống chì)."
+    },
+    {
+        "id": "t1_p3_q36",
+        "type": "SHORT_ANSWER",
+        "stem": "What electrical property/resistance had to be minimized for signals across long cables?",
+        "options": {"A": "voltage", "B": "impedance", "C": "current", "D": "wattage"},
+        "correct_option": "B",
+        "explanation": "Đáp án: 'impedance' (trở kháng)."
+    },
+    {
+        "id": "t1_p3_q37",
+        "type": "MULTIPLE_CHOICE",
+        "stem": "Which US President sent the first transatlantic telegraph message to Queen Victoria in 1858?",
+        "options": {"A": "Abraham Lincoln", "B": "James Buchanan", "C": "George Washington", "D": "Andrew Jackson"},
+        "correct_option": "B",
+        "explanation": "Đáp án chính thức: Tổng thống James Buchanan."
+    },
+    {
+        "id": "t1_p3_q38",
+        "type": "MULTIPLE_CHOICE",
+        "stem": "What pack animal was crucially imported to transport telegraph poles and gear across the Australian desert?",
+        "options": {"A": "Horses", "B": "Camels", "C": "Oxen", "D": "Elephants"},
+        "correct_option": "B",
+        "explanation": "Đáp án chính thức: 'camels' (lạc đà)."
+    },
+    {
+        "id": "t1_p3_q39",
+        "type": "MULTIPLE_CHOICE",
+        "stem": "What extreme weather condition caused major construction halts in the tropical sections of the line?",
+        "options": {"A": "Sandstorms", "B": "Tropical rains", "C": "Severe frost", "D": "Hailstorms"},
+        "correct_option": "B",
+        "explanation": "Đáp án chính thức: 'tropical rains' (mưa nhiệt đới lớn)."
+    },
+    {
+        "id": "t1_p3_q40",
+        "type": "MULTIPLE_CHOICE",
+        "stem": "How long did it take for messages between London and Adelaide once the line was completed?",
+        "options": {"A": "Several hours", "B": "Three weeks", "C": "Two months", "D": "Four days"},
+        "correct_option": "A",
+        "explanation": "Đáp án chính thức: 'several hours' (chỉ mất vài giờ so với nhiều tháng đường biển trước đó)."
+    }
+]
+
+passages_data = [
+    {
+        "id": "reading_01",
+        "passage_number": 1,
+        "title": "Passage 1: Follow Your Nose - Olfaction, Memory and Emotion",
+        "topic": "Sensory Science & Psychology",
+        "level": "IELTS Academic (Band 6.5 - 8.0)",
+        "question_count": 13,
+        "tags": ["#[Reading] Summary Completion", "#[Reading] Matching Headings", "#[Reading] Matching Features"],
+        "passage": p2_passage,
+        "supported_types": ["MATCHING_HEADINGS", "MATCHING_FEATURES", "SUMMARY_COMPLETION", "MULTIPLE_CHOICE"],
+        "questions": p2_questions
+    },
+    {
+        "id": "reading_02",
+        "passage_number": 2,
+        "title": "Passage 2: The Nature of Yawning",
+        "topic": "Evolutionary Biology & Cognitive Psychology",
+        "level": "IELTS Academic (Band 6.0 - 7.5)",
+        "question_count": 13,
+        "tags": ["#[Reading] Multiple Choice", "#[Reading] Matching Features", "#[Reading] Short Answer"],
+        "passage": p1_passage,
+        "supported_types": ["MATCHING_INFORMATION", "MATCHING_FEATURES", "SHORT_ANSWER"],
+        "questions": p1_questions
+    },
+    {
+        "id": "reading_03",
+        "passage_number": 3,
+        "title": "Passage 3: History of Telegraph in Communication",
+        "topic": "History of Technology & Engineering",
+        "level": "IELTS Academic (Band 7.0 - 8.5)",
+        "question_count": 14,
+        "tags": ["#[Reading] Yes/No/Not Given", "#[Reading] Multiple Choice", "#[Reading] Matching Information to Paragraphs"],
+        "passage": p3_passage,
+        "supported_types": ["YES_NO_NOT_GIVEN", "SHORT_ANSWER", "MULTIPLE_CHOICE"],
+        "questions": p3_questions
+    }
+]
+
+full_test = {
+    "id": "ielts_actual_test_01",
+    "title": "IELTS Academic Reading Actual Test 01",
+    "duration_minutes": 60,
+    "total_questions": 40,
+    "passages": passages_data
+}
+
+output_payload = {
+    "tests": [full_test],
+    "passages": passages_data
+}
+
 os.makedirs('data', exist_ok=True)
 with open('data/reading_bank.json', 'w', encoding='utf-8') as f:
-    json.dump(reading_bank, f, ensure_ascii=False, indent=2)
+    json.dump(output_payload, f, ensure_ascii=False, indent=2)
 
-print(f"Successfully generated reading_bank.json with {len(reading_bank)} passages!")
+print("Generated reading_bank.json with Full Test (40 questions across 3 passages)!")

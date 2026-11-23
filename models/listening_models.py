@@ -19,19 +19,25 @@ from typing import Any, Dict, List, Optional
 class ListeningQuestionType(str, Enum):
     FORM_COMPLETION = "FORM_COMPLETION"
     NOTE_COMPLETION = "NOTE_COMPLETION"
+    TABLE_COMPLETION = "TABLE_COMPLETION"
     MULTIPLE_CHOICE = "MULTIPLE_CHOICE"
     MATCHING = "MATCHING"
     MAP_LABELLING = "MAP_LABELLING"
+    DIAGRAM_LABELLING = "DIAGRAM_LABELLING"
+    MAP_PLAN_DIAGRAM_LABELLING = "MAP_PLAN_DIAGRAM_LABELLING"
     SHORT_ANSWER = "SHORT_ANSWER"
 
     @classmethod
     def get_display_name(cls, q_type: str) -> str:
         names = {
-            cls.FORM_COMPLETION.value: "Form Completion (Điền thông tin vào biểu mẫu)",
-            cls.NOTE_COMPLETION.value: "Note Completion (Hoàn thành ghi chú/bài giảng)",
+            cls.FORM_COMPLETION.value: "Note/Form Completion (Điền thông tin biểu mẫu)",
+            cls.NOTE_COMPLETION.value: "Note/Form Completion (Hoàn thành ghi chú)",
+            cls.TABLE_COMPLETION.value: "Table Completion (Hoàn thành bảng thông tin)",
             cls.MULTIPLE_CHOICE.value: "Multiple Choice (Trắc nghiệm chọn phương án)",
             cls.MATCHING.value: "Matching (Nối thông tin/người nói)",
-            cls.MAP_LABELLING.value: "Map / Plan Labelling (Xác định vị trí sơ đồ)",
+            cls.MAP_LABELLING.value: "Map / Plan / Diagram Labelling (Xác định vị trí sơ đồ)",
+            cls.DIAGRAM_LABELLING.value: "Map / Plan / Diagram Labelling (Gán nhãn sơ đồ)",
+            cls.MAP_PLAN_DIAGRAM_LABELLING.value: "Map / Plan / Diagram Labelling (Xác định vị trí sơ đồ/bản đồ)",
             cls.SHORT_ANSWER.value: "Short Answer (Trả lời ngắn gọn)",
         }
         return names.get(q_type, q_type)
@@ -91,12 +97,14 @@ class ListeningQuestion:
 
 @dataclass
 class ListeningSection:
-    """Một phần bài nghe (Section 1, 2, 3, hoặc 4) kèm audio và toàn văn audioscript."""
+    """Một phần bài nghe (Recording/Section 1, 2, 3, hoặc 4) kèm audio và toàn văn audioscript."""
     section_id: str
     section_order: int
     title: str
     audio_url: str  # Đường dẫn URL hoặc file local mp3
     audioscript_text: str  # Toàn văn lời thoại kèm mốc thời gian
+    question_count: int = 10  # Số lượng câu hỏi (ví dụ: 10 câu hỏi)
+    tags: List[str] = field(default_factory=list)  # Các thẻ dạng bài như: #[Listening] Note/Form Completion
     questions: List[ListeningQuestion] = field(default_factory=list)
 
     def to_dict(self) -> dict:
@@ -106,18 +114,24 @@ class ListeningSection:
             "title": self.title,
             "audio_url": self.audio_url,
             "audioscript_text": self.audioscript_text,
+            "question_count": self.question_count or len(self.questions) or 10,
+            "tags": self.tags,
             "questions": [q.to_dict() for q in self.questions],
         }
 
     @classmethod
     def from_dict(cls, data: dict) -> ListeningSection:
         qs = [ListeningQuestion.from_dict(item) for item in data.get("questions", [])]
+        tags = list(data.get("tags", []))
+        q_count = int(data.get("question_count") or len(qs) or 10)
         return cls(
             section_id=str(data.get("section_id", "")),
             section_order=int(data.get("section_order", 1)),
             title=str(data.get("title", "")),
             audio_url=str(data.get("audio_url", "")),
             audioscript_text=str(data.get("audioscript_text", "")),
+            question_count=q_count,
+            tags=tags,
             questions=qs,
         )
 
@@ -198,7 +212,7 @@ class ListeningExplanationResult:
 
 @dataclass
 class ListeningGradingResult:
-    """Kết quả chấm điểm toàn diện một bài thi nghe."""
+    """Kết quả chấm điểm bài thi nghe (hỗ trợ cả chấm toàn bài hoặc chấm lẻ từng Recording)."""
     exam_id: str
     exam_title: str
     total_questions: int
@@ -207,5 +221,7 @@ class ListeningGradingResult:
     percentage: float
     band_score: float  # Điểm IELTS Band Score quy đổi (0.0 - 9.0)
     details: List[ListeningQuestionResult] = field(default_factory=list)
+    section_order: Optional[int] = None
+    section_results: List[ListeningGradingResult] = field(default_factory=list)
     summary_feedback: Optional[str] = None
     time_taken_seconds: Optional[int] = None

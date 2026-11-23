@@ -278,6 +278,16 @@ class ListeningService:
         """Tìm kiếm đề thi nghe theo từ khóa."""
         return self._provider.search_exams(keyword)
 
+    def get_section(self, exam_id: str, section_order: int) -> Optional[ListeningSection]:
+        """Lấy một phần bài nghe cụ thể (Recording 1, 2, 3 hoặc 4) theo số thứ tự."""
+        exam = self.get_exam_by_id(exam_id)
+        if not exam:
+            return None
+        for s in exam.sections:
+            if s.section_order == section_order:
+                return s
+        return None
+
     # =========================================================================
     # 2. CHẤM ĐIỂM DỰA TRÊN ĐÁP ÁN CÓ SẴN (DETERMINISTIC GRADING)
     # =========================================================================
@@ -287,15 +297,24 @@ class ListeningService:
         exam: ListeningExam,
         user_answers: Dict[str, str],
         time_taken_seconds: Optional[int] = None,
+        selected_section_orders: Optional[List[int]] = None,
     ) -> ListeningGradingResult:
         """
-        Chấm điểm toàn bộ bài thi nghe IELTS:
+        Chấm điểm bài thi nghe IELTS (hỗ trợ chấm toàn bài 40 câu hoặc chấm theo các Recording được tích chọn):
         - Đối chiếu đáp án của học sinh với danh sách `correct_answers` của từng câu.
         - Áp dụng bộ chuẩn hóa đặc thù cho Listening (số thứ tự, thời gian, chính tả, dấu cách).
         - Tính điểm thang 10, tỷ lệ %, và quy đổi IELTS Band Score chuẩn Cambridge.
+        - Phân tích chi tiết kết quả theo từng Recording (section_results).
         - Ghi nhận thời gian hoàn thành (time_taken_seconds).
         """
-        all_qs = exam.all_questions
+        target_sections = exam.sections
+        if selected_section_orders:
+            target_sections = [s for s in exam.sections if s.section_order in selected_section_orders]
+
+        all_qs: List[ListeningQuestion] = []
+        for s in target_sections:
+            all_qs.extend(s.questions)
+
         total = len(all_qs)
 
         if total == 0:
@@ -308,23 +327,28 @@ class ListeningService:
                 percentage=0.0,
                 band_score=0.0,
                 details=[],
+                section_results=[],
                 summary_feedback="Đề thi hiện chưa có câu hỏi nào để chấm điểm.",
                 time_taken_seconds=time_taken_seconds,
             )
 
         correct_count = 0
         details: List[ListeningQuestionResult] = []
+        section_results: List[ListeningGradingResult] = []
 
-        for q in all_qs:
-            raw_user_ans = user_answers.get(q.id, "")
-            user_ans_str = str(raw_user_ans).strip() if raw_user_ans else ""
+        for s in target_sections:
+            sec_correct = 0
+            sec_details: List[ListeningQuestionResult] = []
+            for q in s.questions:
+                raw_user_ans = user_answers.get(q.id, "")
+                user_ans_str = str(raw_user_ans).strip() if raw_user_ans else ""
 
-            is_correct = is_answer_match(user_ans_str, q.correct_answers)
-            if is_correct:
-                correct_count += 1
+                is_correct = is_answer_match(user_ans_str, q.correct_answers)
+                if is_correct:
+                    sec_correct += 1
+                    correct_count += 1
 
-            details.append(
-                ListeningQuestionResult(
+                q_res = ListeningQuestionResult(
                     question_id=q.id,
                     section_order=q.section_order,
                     stem=q.stem,
@@ -334,6 +358,25 @@ class ListeningService:
                     explanation=q.explanation,
                     timestamp=q.timestamp,
                     ai_explanation=None,
+                )
+                details.append(q_res)
+                sec_details.append(q_res)
+
+            sec_total = len(s.questions)
+            sec_pct = round((sec_correct / sec_total) * 100, 1) if sec_total > 0 else 0.0
+            sec_score10 = round((sec_correct / sec_total) * 10.0, 1) if sec_total > 0 else 0.0
+            sec_band = calculate_ielts_listening_band(sec_correct, sec_total)
+            section_results.append(
+                ListeningGradingResult(
+                    exam_id=exam.id,
+                    exam_title=f"Recording {s.section_order}: {s.title}",
+                    total_questions=sec_total,
+                    correct_count=sec_correct,
+                    score_10=sec_score10,
+                    percentage=sec_pct,
+                    band_score=sec_band,
+                    section_order=s.section_order,
+                    details=sec_details,
                 )
             )
 
@@ -352,6 +395,7 @@ class ListeningService:
             percentage=percentage,
             band_score=band_score,
             details=details,
+            section_results=section_results,
             summary_feedback=summary_msg,
             time_taken_seconds=time_taken_seconds,
         )
