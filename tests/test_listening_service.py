@@ -68,8 +68,13 @@ class TestListeningService(unittest.TestCase):
         exam1 = self.listening_service.get_exam_by_id("listening_ielts_01")
         self.assertIsNotNone(exam1)
         self.assertEqual(exam1.id, "listening_ielts_01")
-        self.assertEqual(len(exam1.sections), 3)
-        self.assertEqual(exam1.total_questions_count, 10)
+        self.assertEqual(len(exam1.sections), 4, "Đề chuẩn IELTS Listening phải có 4 Recordings.")
+        self.assertEqual(exam1.total_questions_count, 40, "Đề chuẩn IELTS Listening phải có 40 câu hỏi.")
+        # Kiểm tra tags của từng Recording
+        self.assertIn("#[Listening] Note/Form Completion", exam1.sections[0].tags)
+        self.assertIn("#[Listening] Table Completion", exam1.sections[0].tags)
+        self.assertIn("#[Listening] Matching", exam1.sections[1].tags)
+        self.assertIn("#[Listening] Map/Plan/Diagram Labelling", exam1.sections[2].tags)
 
         # Kiểm tra chi tiết đề 2
         exam2 = self.listening_service.get_exam_by_id("listening_ielts_02")
@@ -227,23 +232,12 @@ class TestListeningService(unittest.TestCase):
         self.assertEqual(calculate_ielts_listening_band(7, 10), 6.5)
 
     def test_grade_listening_perfect_score(self) -> None:
-        """Kiểm tra chấm điểm bài nghe đạt 100% kèm bộ đếm giờ (Timer)."""
+        """Kiểm tra chấm điểm bài nghe đạt 100% kèm bộ đếm giờ (Timer) và hỗ trợ chia theo từng Recording."""
         exam = self.listening_service.get_exam_by_id("listening_ielts_01")
         self.assertIsNotNone(exam)
 
-        # Tạo đáp án đúng cho toàn bộ 10 câu
-        perfect_answers = {
-            "lis_01_q01": "Jenny",
-            "lis_01_q02": "15th",
-            "lis_01_q03": "mountain bike",
-            "lis_01_q04": "0795532189",
-            "lis_01_q05": "cash",
-            "lis_01_q06": "B",
-            "lis_01_q07": "C",
-            "lis_01_q08": "tennis courts",
-            "lis_01_q09": "B",
-            "lis_01_q10": "consistent",
-        }
+        # Tạo đáp án đúng cho toàn bộ 40 câu
+        perfect_answers = {q.id: q.correct_answers[0] for q in exam.all_questions}
 
         result: ListeningGradingResult = self.listening_service.grade_listening(
             exam=exam,
@@ -252,8 +246,8 @@ class TestListeningService(unittest.TestCase):
         )
 
         self.assertEqual(result.exam_id, "listening_ielts_01")
-        self.assertEqual(result.total_questions, 10)
-        self.assertEqual(result.correct_count, 10)
+        self.assertEqual(result.total_questions, 40)
+        self.assertEqual(result.correct_count, 40)
         self.assertEqual(result.score_10, 10.0)
         self.assertEqual(result.percentage, 100.0)
         self.assertEqual(result.band_score, 9.0)
@@ -261,6 +255,18 @@ class TestListeningService(unittest.TestCase):
         self.assertTrue(all(d.is_correct for d in result.details))
         self.assertIn("Xuất sắc", result.summary_feedback or "")
         self.assertIn("20 phút 40 giây", result.summary_feedback or "")
+        self.assertEqual(len(result.section_results), 4, "Phải có kết quả chi tiết cho cả 4 Recordings.")
+
+        # Kiểm tra tính năng làm riêng từng Recording thông qua checkbox (selected_section_orders=[1])
+        res_sec1 = self.listening_service.grade_listening(
+            exam=exam,
+            user_answers=perfect_answers,
+            selected_section_orders=[1],
+        )
+        self.assertEqual(res_sec1.total_questions, 10)
+        self.assertEqual(res_sec1.correct_count, 10)
+        self.assertEqual(res_sec1.band_score, 9.0)
+        self.assertEqual(len(res_sec1.section_results), 1)
 
     def test_grade_listening_partial_and_unanswered(self) -> None:
         """Kiểm tra chấm điểm bài nghe có câu đúng, câu sai và câu bỏ trống."""
@@ -282,10 +288,9 @@ class TestListeningService(unittest.TestCase):
         )
 
         self.assertEqual(result.correct_count, 2)
-        self.assertEqual(result.total_questions, 10)
-        self.assertEqual(result.score_10, 2.0)
-        self.assertEqual(result.percentage, 20.0)
-        self.assertGreater(result.band_score, 0.0)
+        self.assertEqual(result.total_questions, 40)
+        self.assertEqual(result.score_10, 0.5)
+        self.assertEqual(result.percentage, 5.0)
         self.assertEqual(result.time_taken_seconds, 500)
 
         # Kiểm tra chi tiết từng câu
