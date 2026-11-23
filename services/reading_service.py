@@ -1,11 +1,11 @@
 """
 Reading Comprehension Service Module (Module Reading)
-Cung cấp nghiệp vụ đọc hiểu tiếng Anh theo phương thức mới:
-1. Truy cập và quản lý các bài đọc hiểu IELTS chuẩn hóa có sẵn (Reading Bank).
-2. Chấm điểm tự động và tức thì dựa trên bộ đáp án có sẵn (Deterministic Grading).
-3. Sử dụng Gia sư AI để phân tích chuyên sâu lỗi sai của học sinh, trích dẫn minh chứng từ bài đọc,
-   và mở rộng kiến thức ngữ pháp/từ vựng/kỹ năng làm bài (AI Error Analysis & Knowledge Explanation).
-4. Hỗ trợ hỏi đáp tự do 1-1 với Gia sư AI về bài đọc đang học.
+Cung cấp nghiệp vụ đọc hiểu tiếng Anh chuẩn IELTS:
+1. Nạp và quản lý Đề thi hoàn chỉnh 3 bài đọc - 40 câu (IELTS Reading Full Test).
+2. Cho phép làm bài linh hoạt: từng Passage riêng lẻ (13-14 câu) hoặc cả Full Test (40 câu).
+3. Quy đổi điểm số sang thang điểm chuẩn IELTS Band Score (1.0 - 9.0).
+4. Gia sư AI giải thích lỗi sai chuyên sâu, trích dẫn bài đọc và trả lời hỏi đáp 1-1.
+5. Gọi LLM Adapter sinh câu hỏi đọc hiểu tự động từ đoạn văn tùy chọn (kèm Fallback an toàn).
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import json
 import logging
 import os
 import re
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 from ai.adapters import LLMApiAdapter, get_llm_adapter
 from models.reading_models import (
@@ -24,19 +24,62 @@ from models.reading_models import (
     ReadingQuestion,
     ReadingQuestionResult,
     ReadingQuestionType,
+    ReadingTest,
+    ReadingTestGradingResult,
 )
 from utils.exceptions import AIServiceError, AIServiceUnavailableError
 
 logger = logging.getLogger("PrepAI.ReadingService")
 
 
+def calculate_ielts_band_score(correct_count: int, total_questions: int = 40) -> float:
+    """
+    Quy đổi số câu đúng sang Thang điểm chuẩn IELTS Academic Reading Band Score (1.0 - 9.0).
+    Nếu số lượng câu hỏi khác 40 (ví dụ làm lẻ 1 bài 13 hoặc 14 câu), điểm sẽ được quy chuẩn theo tỷ lệ.
+    """
+    if total_questions <= 0 or correct_count <= 0:
+        return 1.0
+
+    # Quy chuẩn số câu đúng về thang 40 câu
+    norm_correct = round((correct_count / total_questions) * 40)
+
+    if norm_correct >= 39:
+        return 9.0
+    elif norm_correct >= 37:
+        return 8.5
+    elif norm_correct >= 35:
+        return 8.0
+    elif norm_correct >= 33:
+        return 7.5
+    elif norm_correct >= 30:
+        return 7.0
+    elif norm_correct >= 27:
+        return 6.5
+    elif norm_correct >= 23:
+        return 6.0
+    elif norm_correct >= 19:
+        return 5.5
+    elif norm_correct >= 15:
+        return 5.0
+    elif norm_correct >= 13:
+        return 4.5
+    elif norm_correct >= 10:
+        return 4.0
+    elif norm_correct >= 8:
+        return 3.5
+    elif norm_correct >= 6:
+        return 3.0
+    elif norm_correct >= 4:
+        return 2.5
+    else:
+        return 2.0
+
+
 class ReadingService:
     """
-    Dịch vụ quản lý Đọc hiểu (Reading Comprehension Service).
-    Phương thức hoạt động:
-    - Học viên làm bài đọc có sẵn trong ngân hàng đề.
-    - Hệ thống chấm điểm trực tiếp dựa trên đáp án có sẵn.
-    - Học viên yêu cầu Gia sư AI phân tích lỗi sai, giải thích dẫn chứng và củng cố kiến thức.
+    Dịch vụ quản lý Đọc hiểu chuẩn IELTS (IELTS Reading Coach Service).
+    Hỗ trợ chế độ Full Test (3 Passages - 40 câu), làm lẻ từng Passage,
+    Gia sư AI giải thích lỗi sai và sinh bài tập tự động từ văn bản bất kỳ.
     """
 
     def __init__(
@@ -50,11 +93,12 @@ class ReadingService:
             "data",
             "reading_bank.json",
         )
-        self._passages: List[ReadingPassage] = []
-        self._load_reading_bank()
+        self._tests: List[ReadingTest] = []
+        self._fallback_passages: List[ReadingPassage] = []
+        self._load_fallback_bank()
 
-    def _load_reading_bank(self) -> None:
-        """Nạp danh sách các bài đọc IELTS mẫu từ kho dữ liệu JSON."""
+    def _load_fallback_bank(self) -> None:
+        """Nạp dữ liệu đề thi và bài đọc mẫu từ file JSON dự phòng."""
         if not os.path.exists(self._bank_file_path):
             logger.warning(f"Không tìm thấy file ngân hàng bài đọc: {self._bank_file_path}")
             return
@@ -62,33 +106,70 @@ class ReadingService:
         try:
             with open(self._bank_file_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                self._passages = [ReadingPassage.from_dict(item) for item in data]
-                logger.info(f"Đã nạp {len(self._passages)} bài đọc IELTS vào hệ thống.")
+
+                if isinstance(data, dict):
+                    tests_raw = data.get("tests", [])
+                    self._tests = [ReadingTest.from_dict(t) for t in tests_raw]
+                    passages_raw = data.get("passages", [])
+                    self._fallback_passages = [ReadingPassage.from_dict(p) for p in passages_raw]
+                elif isinstance(data, list):
+                    self._fallback_passages = [ReadingPassage.from_dict(item) for item in data]
+                    self._tests = [
+                        ReadingTest(
+                            id="ielts_actual_test_01",
+                            title="IELTS Academic Reading Test 01",
+                            duration_minutes=60,
+                            total_questions=sum(len(p.questions) for p in self._fallback_passages),
+                            passages=self._fallback_passages,
+                        )
+                    ]
+
+                logger.info(f"Đã nạp {len(self._tests)} đề thi Full Test và {len(self._fallback_passages)} bài đọc IELTS dự phòng.")
         except Exception as exc:
             logger.error(f"Lỗi khi đọc file reading_bank.json: {exc}")
 
-    # =========================================================================
-    # 1. TRUY CẬP BÀI ĐỌC HIỂU (PASSAGE RETRIEVAL)
-    # =========================================================================
+    def get_all_tests(self) -> List[ReadingTest]:
+        """Lấy danh sách tất cả các Đề thi hoàn chỉnh (Full Tests)."""
+        return self._tests
 
-    def get_all_passages(self) -> List[ReadingPassage]:
-        """Lấy danh sách tất cả các bài đọc có sẵn trong hệ thống."""
-        return self._passages
+    def get_test_by_id(self, test_id: str) -> Optional[ReadingTest]:
+        """Lấy chi tiết 1 Đề thi hoàn chỉnh theo ID."""
+        for t in self._tests:
+            if t.id == test_id:
+                return t
+        return self._tests[0] if self._tests else None
 
     def get_all_fallback_passages(self) -> List[ReadingPassage]:
-        """Tương thích ngược: lấy danh sách các bài đọc có sẵn."""
-        return self.get_all_passages()
+        """Lấy danh sách tất cả các bài đọc mẫu có sẵn trong ngân hàng."""
+        return self._fallback_passages
+
+    def get_all_passages(self) -> List[ReadingPassage]:
+        """Bí danh (alias) tiện ích tương thích ngược lấy danh sách bài đọc."""
+        return self._fallback_passages
 
     def get_passage_by_id(self, passage_id: str) -> Optional[ReadingPassage]:
-        """Tìm chi tiết một bài đọc và bộ câu hỏi đi kèm theo ID."""
-        for p in self._passages:
-            if p.id == passage_id:
+        """Tìm bài đọc theo ID (hỗ trợ cả alias reading_01, reading_02, reading_03)."""
+        alias_map = {
+            "reading_01": "t1_p2",  # Follow your nose
+            "reading_02": "t1_p1",  # Nature of Yawning / Water Treatment
+            "reading_03": "t1_p3",  # Telegraph
+        }
+        target_id = alias_map.get(passage_id, passage_id)
+
+        for p in self._fallback_passages:
+            if p.id == target_id or p.id == passage_id:
                 return p
         return None
 
-    # =========================================================================
-    # 2. CHẤM ĐIỂM DỰA TRÊN ĐÁP ÁN CÓ SẴN (DETERMINISTIC GRADING)
-    # =========================================================================
+    def get_passage(self, test_id: str, passage_number: int) -> Optional[ReadingPassage]:
+        """Lấy bài đọc cụ thể (Passage 1, 2 hoặc 3) của một Đề thi."""
+        test = self.get_test_by_id(test_id)
+        if not test:
+            return None
+        for p in test.passages:
+            if p.passage_number == passage_number:
+                return p
+        return None
 
     def grade_reading(
         self,
@@ -97,33 +178,36 @@ class ReadingService:
         time_taken_seconds: Optional[int] = None,
     ) -> ReadingGradingResult:
         """
-        Chấm điểm bài đọc hiểu dựa trên bộ đáp án đúng có sẵn của từng câu hỏi.
-        - Không phụ thuộc vào AI trong bước chấm điểm (chính xác 100%, tức thì, không độ trễ).
-        - Đối chiếu đáp án của học viên với `correct_option`.
-        - Tính điểm thang 10, tỷ lệ phần trăm chính xác, tổng hợp chi tiết từng câu và ghi nhận thời gian làm bài.
+        Chấm điểm bài đọc hiểu đơn lẻ (hoặc 1 phần thi 13-14 câu).
+        Hỗ trợ so khớp đáp án trắc nghiệm chữ cái và câu trả lời ngắn / điền từ.
         """
         total = len(passage.questions)
         if total == 0:
             return ReadingGradingResult(
                 passage_id=passage.id,
                 passage_title=passage.title,
+                passage_number=passage.passage_number,
                 total_questions=0,
                 correct_count=0,
                 score_10=0.0,
+                band_score=1.0,
                 percentage=0.0,
-                details=[],
-                summary_feedback="Bài đọc hiện chưa có câu hỏi nào để chấm điểm.",
                 time_taken_seconds=time_taken_seconds,
+                summary_feedback="Không có câu hỏi để chấm điểm.",
+                details=[],
             )
 
         correct_count = 0
         details: List[ReadingQuestionResult] = []
 
         for q in passage.questions:
-            raw_ans = user_answers.get(q.id, "")
-            user_ans = str(raw_ans).upper().strip() if raw_ans else ""
-            is_correct = bool(user_ans and user_ans == q.correct_option.upper().strip())
+            user_raw = str(user_answers.get(q.id, "")).strip()
+            correct_raw = str(q.correct_option).strip()
 
+            is_correct = bool(user_raw) and (
+                user_raw.upper() == correct_raw.upper()
+                or user_raw.lower() == correct_raw.lower()
+            )
             if is_correct:
                 correct_count += 1
 
@@ -131,279 +215,391 @@ class ReadingService:
                 ReadingQuestionResult(
                     question_id=q.id,
                     stem=q.stem,
-                    user_answer=user_ans or "Chưa trả lời",
+                    user_answer=user_raw or "Chưa trả lời",
                     correct_answer=q.correct_option,
                     is_correct=is_correct,
                     options=q.options,
                     explanation=q.explanation,
-                    ai_explanation=None,
                 )
             )
 
         percentage = round((correct_count / total) * 100, 1)
         score_10 = round((correct_count / total) * 10.0, 1)
+        band_score = calculate_ielts_band_score(correct_count=correct_count, total_questions=total)
 
-        summary_msg = self._build_quick_summary_feedback(correct_count, total, score_10)
+        if percentage == 100.0:
+            feedback = "Xuất sắc! Bạn đã trả lời chính xác toàn bộ các câu hỏi trong bài đọc."
+        elif percentage >= 80.0:
+            feedback = "Rất tốt! Khả năng đọc hiểu và nắm bắt từ khóa của bạn đạt phong độ cao."
+        elif percentage >= 60.0:
+            feedback = "Khá tốt! Bạn đã nắm được ý chính nhưng cần lưu ý các bẫy chi tiết."
+        else:
+            feedback = "Cần cố gắng thêm! Hãy xem kỹ phần trích dẫn dẫn chứng của Gia sư AI để rút kinh nghiệm."
 
         return ReadingGradingResult(
             passage_id=passage.id,
             passage_title=passage.title,
+            passage_number=passage.passage_number,
             total_questions=total,
             correct_count=correct_count,
             score_10=score_10,
+            band_score=band_score,
             percentage=percentage,
-            details=details,
-            summary_feedback=summary_msg,
             time_taken_seconds=time_taken_seconds,
+            summary_feedback=feedback,
+            details=details,
         )
 
-    @staticmethod
-    def _build_quick_summary_feedback(correct: int, total: int, score_10: float) -> str:
-        if score_10 >= 8.5:
-            return f"Xuất sắc! Bạn đạt {score_10}/10 ({correct}/{total} câu). Kỹ năng đọc hiểu và phân tích thông tin rất tốt."
-        elif score_10 >= 6.5:
-            return f"Khá tốt! Bạn đạt {score_10}/10 ({correct}/{total} câu). Hãy xem AI giải thích các câu làm sai để củng cố kỹ năng."
-        elif score_10 >= 5.0:
-            return f"Bạn đạt {score_10}/10 ({correct}/{total} câu). Bạn cần chú ý kỹ hơn các từ khóa paraphrase và bẫy trong bài đọc."
-        else:
-            return f"Bạn đạt {score_10}/10 ({correct}/{total} câu). Hãy đọc kỹ bài giải thích chi tiết từ Gia sư AI để nắm vững kiến thức nhé!"
+    def grade_full_test(
+        self,
+        test: ReadingTest,
+        user_answers: Dict[str, str],
+        selected_passage_numbers: Optional[List[int]] = None,
+        time_taken_seconds: Optional[int] = None,
+    ) -> ReadingTestGradingResult:
+        """
+        Chấm điểm Toàn bộ Đề thi (Full Test - 40 câu)
+        hoặc tập hợp các Passage được học sinh tích chọn làm.
+        """
+        target_passages = test.passages
+        if selected_passage_numbers:
+            target_passages = [p for p in test.passages if p.passage_number in selected_passage_numbers]
 
-    # =========================================================================
-    # 3. GIA SƯ AI GIẢI THÍCH LỖI SAI VÀ MỞ RỘNG KIẾN THỨC
-    # =========================================================================
+        passage_results: List[ReadingGradingResult] = []
+        total_questions = sum(len(p.questions) for p in target_passages)
+        total_correct = 0
+
+        for p in target_passages:
+            res = self.grade_reading(passage=p, user_answers=user_answers)
+            total_correct += res.correct_count
+            passage_results.append(res)
+
+        percentage = round((total_correct / total_questions) * 100, 1) if total_questions > 0 else 0.0
+        score_10 = round((total_correct / total_questions) * 10.0, 1) if total_questions > 0 else 0.0
+        band_score = calculate_ielts_band_score(correct_count=total_correct, total_questions=total_questions)
+
+        feedback = f"Bạn đạt IELTS Reading Band {band_score} với {total_correct}/{total_questions} câu đúng."
+
+        return ReadingTestGradingResult(
+            test_id=test.id,
+            test_title=test.title,
+            total_questions=total_questions,
+            correct_count=total_correct,
+            score_10=score_10,
+            band_score=band_score,
+            percentage=percentage,
+            time_taken_seconds=time_taken_seconds,
+            summary_feedback=feedback,
+            passage_results=passage_results,
+        )
 
     def explain_question_with_ai(
         self,
         passage: ReadingPassage,
         question_id: str,
         user_answer: str,
-        user_id: str = "student_01",
     ) -> ReadingExplanationResult:
         """
-        Nhờ Gia sư AI phân tích chuyên sâu cho một câu hỏi cụ thể:
-        1. Phân tích lỗi sai: Tại sao học sinh chọn phương án đó là sai (bẫy từ vựng, suy diễn quá đà, bẫy distractor).
-        2. Dẫn chứng chính xác: Trích dẫn nguyên văn câu/đoạn văn trong bài chứng minh đáp án đúng.
-        3. Kiến thức mở rộng: Từ vựng học thuật quan trọng, cấu trúc ngữ pháp then chốt, và mẹo đọc hiểu (Skimming/Scanning).
+        Gia sư AI phân tích chuyên sâu cho 1 câu hỏi đọc hiểu:
+        - Lý do đáp án đúng / sai
+        - Trích dẫn câu chứa manh mối trong bài đọc
+        - Mở rộng từ vựng hoặc bẫy đề thi
+        - Fallback an toàn về explanation có sẵn khi AI gặp sự cố.
         """
-        target_q: Optional[ReadingQuestion] = None
-        for q in passage.questions:
-            if q.id == question_id:
-                target_q = q
-                break
-
+        target_q = next((q for q in passage.questions if q.id == question_id), None)
         if not target_q:
-            raise ValueError(f"Không tìm thấy câu hỏi với ID '{question_id}' trong bài đọc '{passage.title}'.")
+            return ReadingExplanationResult(
+                question_id=question_id,
+                user_answer=user_answer,
+                correct_answer="",
+                is_correct=False,
+                error_analysis="Không tìm thấy câu hỏi trong bài đọc.",
+                evidence_quote="",
+            )
 
-        clean_user_ans = (user_answer or "Chưa trả lời").upper().strip()
-        correct_ans = target_q.correct_option.upper().strip()
-        is_correct = clean_user_ans == correct_ans
-
-        # Xây dựng prompt gửi cho Gia sư AI
-        system_instruction = (
-            "Bạn là Giảng viên IELTS Reading cao cấp và Gia sư Tiếng Anh AI sư phạm của PrepAI.\n"
-            "Nhiệm vụ của bạn: Giúp học sinh hiểu sâu sắc bản chất câu hỏi đọc hiểu tiếng Anh, "
-            "vạch rõ bẫy đề thi, phân tích vì sao học sinh chọn sai (nếu sai), trích dẫn dẫn chứng trực tiếp từ bài đọc, "
-            "và giải thích các kiến thức ngữ pháp/từ vựng học thuật quan trọng.\n"
-            "Văn phong: Thân thiện, khích lệ, rõ ràng, sư phạm chuẩn mực bằng tiếng Việt."
+        clean_user_ans = str(user_answer).strip()
+        is_correct = (
+            clean_user_ans.upper() == target_q.correct_option.upper()
+            or clean_user_ans.lower() == target_q.correct_option.lower()
         )
 
-        user_prompt = self._build_explanation_prompt(
-            passage=passage,
-            question=target_q,
-            user_answer=clean_user_ans,
-            is_correct=is_correct,
-        )
+        prompt = f"""Bạn là Gia sư Tiếng Anh IELTS Reading chuyên nghiệp.
+Nhiệm vụ: Giải thích chi tiết câu hỏi đọc hiểu dưới đây cho học sinh.
+
+[ĐOẠN VĂN]:
+{passage.passage}
+
+[CÂU HỎI]:
+- Loại câu: {target_q.type}
+- Nội dung: {target_q.stem}
+- Các lựa chọn: {target_q.options}
+- Đáp án đúng của đề thi: {target_q.correct_option}
+- Đáp án học sinh đã chọn: {clean_user_ans}
+- Đánh giá: {"ĐÚNG" if is_correct else "SAI"}
+
+Vui lòng trả lời bằng tiếng Việt theo 3 phần rõ ràng:
+### 🔍 Phân tích Lời giải:
+(Phân tích vì sao phương án học sinh chọn là đúng/sai)
+
+### 📌 Trích dẫn Dẫn chứng từ Bài đọc:
+(Trích nguyên văn câu hoặc đoạn chứa manh mối chứng minh đáp án)
+
+### 💡 Kiến thức Mở rộng:
+(Từ vựng, từ đồng nghĩa hoặc bẫy đề thi cần ghi nhớ)
+"""
 
         try:
-            chat_res = self._adapter.call_api_chat(
-                query=user_prompt,
-                system_prompt=system_instruction,
-                user_id=user_id,
-                conversation_id=f"reading_expl_{passage.id}_{question_id}",
-            )
+            chat_res = self._adapter.call_api_chat(query=prompt)
+            full_text = chat_res.answer or ""
 
-            raw_ai_text = chat_res.answer.strip() if chat_res and chat_res.answer else ""
-            if not raw_ai_text:
-                raise AIServiceUnavailableError("Gia sư AI không trả về nội dung giải thích.")
+            # Bóc tách 3 phần bằng regex nếu có
+            analysis = ""
+            quote = ""
+            extended = ""
 
-            # Bóc tách các phần từ phản hồi của AI
-            parsed_result = self._parse_ai_explanation(
-                ai_text=raw_ai_text,
-                question=target_q,
+            m_analysis = re.search(r"### 🔍 Phân tích[^\n]*\n(.*?)(?=### 📌|$)", full_text, re.DOTALL)
+            m_quote = re.search(r"### 📌 Trích dẫn[^\n]*\n(.*?)(?=### 💡|$)", full_text, re.DOTALL)
+            m_ext = re.search(r"### 💡 Kiến thức[^\n]*\n(.*)", full_text, re.DOTALL)
+
+            analysis = m_analysis.group(1).strip() if m_analysis else full_text
+            raw_quote = m_quote.group(1).strip() if m_quote else target_q.explanation
+            quote = f"Trích dẫn Dẫn chứng: {raw_quote}" if "Trích dẫn" not in raw_quote else raw_quote
+            extended = m_ext.group(1).strip() if m_ext else ""
+
+            return ReadingExplanationResult(
+                question_id=question_id,
                 user_answer=clean_user_ans,
+                correct_answer=target_q.correct_option,
                 is_correct=is_correct,
+                error_analysis=analysis,
+                evidence_quote=quote,
+                extended_knowledge=extended,
             )
-            return parsed_result
 
         except Exception as exc:
-            logger.warning(f"Lỗi khi gọi AI giải thích ({type(exc).__name__}: {exc}). Sử dụng giải thích dự phòng.")
-            # Fallback an toàn: Sử dụng lời giải thích & dẫn chứng có sẵn trong ngân hàng đề
-            return self._build_fallback_explanation(
-                question=target_q,
+            logger.warning(f"Lỗi gọi AI giải thích reading ({exc}). Kích hoạt Fallback.")
+            status_text = "Bạn đã chọn chính xác!" if is_correct else f"Phương án bạn chọn ({clean_user_ans}) chưa chính xác. Đáp án đúng là {target_q.correct_option}."
+            return ReadingExplanationResult(
+                question_id=question_id,
                 user_answer=clean_user_ans,
+                correct_answer=target_q.correct_option,
                 is_correct=is_correct,
+                error_analysis=status_text,
+                evidence_quote=f"Dẫn chứng từ bài đọc: {target_q.explanation}",
+                extended_knowledge="Lưu ý: Đang hiển thị lời giải tiêu chuẩn từ hệ thống.",
             )
-
-    def _build_explanation_prompt(
-        self,
-        passage: ReadingPassage,
-        question: ReadingQuestion,
-        user_answer: str,
-        is_correct: bool,
-    ) -> str:
-        """Tạo prompt chi tiết yêu cầu AI phân tích lỗi sai và mở rộng kiến thức."""
-        options_text = "\n".join([f"  {k}. {v}" for k, v in question.options.items()])
-
-        status_text = (
-            f"Học sinh đã chọn ĐÚNG: Phương án {user_answer}"
-            if is_correct
-            else f"Học sinh đã chọn SAI: Phương án {user_answer} (Đáp án đúng là: {question.correct_option})"
-        )
-
-        return f"""[BÀI ĐỌC TIẾNG ANH]:
-Tiêu đề: {passage.title}
-Chủ đề: {passage.topic} | Trình độ: {passage.level}
-Nội dung bài đọc:
-\"\"\"
-{passage.passage}
-\"\"\"
-
-[CÂU HỎI ĐỌC HIỂU]:
-- Dạng câu hỏi: {question.type}
-- Nội dung câu hỏi (Stem): {question.stem}
-- Các phương án lựa chọn:
-{options_text}
-- Đáp án đúng chuẩn: {question.correct_option}
-- Lời giải mẫu có sẵn: {question.explanation}
-
-[KẾT QUẢ CỦA HỌC SINH]:
-{status_text}
-
-[YÊU CẦU PHÂN TÍCH TỪ GIA SƯ AI]:
-Hãy trình bày lời giải thích theo 3 mục rõ ràng bằng Markdown:
-1. **🔍 Phân tích Lỗi sai & Tư duy chọn đáp án**:
-   - Nếu học sinh chọn sai: Chỉ rõ bẫy trong phương án học sinh chọn (ví dụ: bẫy từ vựng đồng nghĩa giả, suy diễn ngoài bài, đảo ngược ý nghĩa).
-   - Nếu học sinh chọn đúng: Khen ngợi và củng cố tư duy loại trừ/tìm manh mối chính xác.
-2. **📌 Trích dẫn Dẫn chứng từ Bài đọc**:
-   - Trích dẫn chính xác nguyên văn câu/đoạn tiếng Anh trong bài đọc chứng minh vì sao đáp án {question.correct_option} là đúng.
-   - Dịch nghĩa câu dẫn chứng đó sang tiếng Việt.
-3. **💡 Kiến thức Mở rộng & Kỹ năng Đọc hiểu**:
-   - Liệt kê 2-3 từ vựng học thuật quan trọng (kèm nghĩa tiếng Việt và cách dùng).
-   - Chỉ ra kỹ năng đọc hữu ích áp dụng cho câu này (Scanning từ khóa, nhận biết Paraphrase, Skimming)."""
-
-    def _parse_ai_explanation(
-        self,
-        ai_text: str,
-        question: ReadingQuestion,
-        user_answer: str,
-        is_correct: bool,
-    ) -> ReadingExplanationResult:
-        """Bóc tách phản hồi của AI thành các trường cấu trúc rõ ràng."""
-        full_text = ai_text.strip()
-
-        # Bóc tách phần 1: Phân tích lỗi sai
-        error_part = ""
-        evidence_part = ""
-        knowledge_part = ""
-
-        # Dùng regex linh hoạt để nhận diện các đề mục
-        sec1_match = re.search(r"(?:1\.|###?\s*🔍?\s*Phân tích).*?(?=(?:2\.|###?\s*📌?\s*Trích dẫn|$))", full_text, re.DOTALL | re.IGNORECASE)
-        sec2_match = re.search(r"(?:2\.|###?\s*📌?\s*Trích dẫn).*?(?=(?:3\.|###?\s*💡?\s*Kiến thức|$))", full_text, re.DOTALL | re.IGNORECASE)
-        sec3_match = re.search(r"(?:3\.|###?\s*💡?\s*Kiến thức).*?$", full_text, re.DOTALL | re.IGNORECASE)
-
-        if sec1_match:
-            error_part = sec1_match.group(0).strip()
-        if sec2_match:
-            evidence_part = sec2_match.group(0).strip()
-        if sec3_match:
-            knowledge_part = sec3_match.group(0).strip()
-
-        if not error_part and not evidence_part:
-            # Nếu AI không format đúng 3 mục, dùng toàn bộ phản hồi
-            error_part = full_text
-            evidence_part = f"Dẫn chứng gốc: {question.explanation}"
-            knowledge_part = "Xem thêm từ vựng và ngữ cảnh trong bài đọc."
-
-        return ReadingExplanationResult(
-            question_id=question.id,
-            is_correct=is_correct,
-            user_answer=user_answer,
-            correct_answer=question.correct_option,
-            error_analysis=error_part,
-            evidence_quote=evidence_part,
-            knowledge_points=knowledge_part,
-            full_explanation=full_text,
-        )
-
-    def _build_fallback_explanation(
-        self,
-        question: ReadingQuestion,
-        user_answer: str,
-        is_correct: bool,
-    ) -> ReadingExplanationResult:
-        """Xây dựng kết quả giải thích offline dựa trên lời giải có sẵn khi AI không khả dụng."""
-        status_msg = "Chính xác! Bạn đã tìm đúng thông tin trong bài." if is_correct else f"Chưa chính xác. Bạn đã chọn {user_answer}, trong khi đáp án đúng là {question.correct_option}."
-        
-        fallback_text = f"""### 🔍 Phân tích Lời giải:
-{status_msg}
-
-### 📌 Dẫn chứng & Giải thích:
-{question.explanation}
-
-### 💡 Lưu ý Kiến thức:
-Hãy chú ý các từ khóa then chốt trong câu hỏi và so chiếu với đoạn văn chứa manh mối ở trên để tránh các bẫy suy diễn."""
-
-        return ReadingExplanationResult(
-            question_id=question.id,
-            is_correct=is_correct,
-            user_answer=user_answer,
-            correct_answer=question.correct_option,
-            error_analysis=status_msg,
-            evidence_quote=question.explanation,
-            knowledge_points="Tập trung vào kỹ năng gạch chân từ khóa (Keyword spotting) và đối chiếu thông tin nguyên văn.",
-            full_explanation=fallback_text,
-        )
-
-    # =========================================================================
-    # 4. HỎI ĐÁP TỰ DO 1-1 VỚI GIA SƯ AI VỀ BÀI ĐỌC
-    # =========================================================================
 
     def ask_ai_about_passage(
         self,
         passage: ReadingPassage,
         user_query: str,
-        user_id: str = "student_01",
-        conversation_id: Optional[str] = None,
     ) -> str:
-        """
-        Cho phép học viên trò chuyện, đặt câu hỏi tự do với Gia sư AI về bài đọc
-        (ví dụ: dịch một đoạn, giải thích một từ vựng, phân tích ngữ pháp một câu khó).
-        """
-        clean_query = user_query.strip()
-        if not clean_query:
-            return "Bạn hãy nhập câu hỏi về bài đọc để Gia sư AI giải đáp nhé!"
+        """Hỏi đáp tự do 1-1 với Gia sư AI về nội dung hoặc từ vựng trong bài đọc."""
+        prompt = f"""Bạn là Gia sư Tiếng Anh AI hỗ trợ học sinh đọc hiểu bài viết sau:
 
-        system_instruction = (
-            "Bạn là Gia sư Tiếng Anh AI cá nhân của PrepAI.\n"
-            f"Học viên đang học bài đọc: \"{passage.title}\" (Chủ đề: {passage.topic}).\n"
-            "Dưới đây là toàn văn bài đọc để bạn tham chiếu:\n"
-            f"\"\"\"\n{passage.passage}\n\"\"\"\n\n"
-            "Nhiệm vụ: Trả lời câu hỏi của học sinh ngắn gọn, nhiệt tình, dễ hiểu bằng tiếng Việt. "
-            "Nếu học sinh hỏi về từ vựng, ngữ pháp hoặc câu trong bài đọc, hãy trích dẫn và phân tích chi tiết."
+[NỘI DUNG BÀI ĐỌC]:
+{passage.passage}
+
+[CÂU HỎI CỦA HỌC SINH]:
+{user_query}
+
+Hãy trả lời học sinh một cách tận tình, dễ hiểu bằng tiếng Việt kèm trích dẫn tiếng Anh từ bài đọc nếu cần thiết.
+"""
+        try:
+            res = self._adapter.call_api_chat(query=prompt)
+            return res.answer or "Gia sư AI đã ghi nhận câu hỏi của bạn."
+        except Exception as exc:
+            return f"Gia sư AI tạm thời bận: {exc}. Bạn có thể xem lại đoạn văn bản tương ứng nhé!"
+
+    def generate_reading_exercise(
+        self,
+        passage_text: str,
+        question_type: str = "MATCHING_HEADINGS",
+        count: int = 5,
+        level: str = "IELTS 6.5",
+    ) -> ReadingPassage:
+        """
+        Sinh bài tập đọc hiểu tự động từ đoạn văn người dùng cung cấp qua LLM.
+        Nếu mất mạng hoặc AI lỗi, tự động bốc 1 bài fallback tương ứng trong ngân hàng.
+        """
+        clean_passage = passage_text.strip()
+        if not clean_passage:
+            return self._fallback_passages[0] if self._fallback_passages else ReadingPassage(
+                id="empty",
+                title="Vui lòng nhập đoạn văn",
+                passage="",
+            )
+
+        prompt = self._build_reading_prompt(
+            passage_text=clean_passage,
+            question_type=question_type,
+            count=count,
+            level=level,
         )
 
-        conv_id = conversation_id or f"reading_chat_{passage.id}_{user_id}"
-
         try:
-            chat_res = self._adapter.call_api_chat(
-                query=clean_query,
-                system_prompt=system_instruction,
-                user_id=user_id,
-                conversation_id=conv_id,
+            llm_response = self._adapter.call_api_generate_quiz(prompt)
+            if not llm_response.success or not llm_response.raw_text:
+                raise AIServiceUnavailableError("LLM không phản hồi nội dung bài đọc.")
+
+            passage_obj = self._parse_ai_reading_response(
+                raw_text=llm_response.raw_text,
+                original_passage=clean_passage,
+                question_type=question_type,
+                level=level,
             )
-            return chat_res.answer if chat_res and chat_res.answer else "Gia sư AI chưa thể phản hồi ngay lúc này."
+            return passage_obj
+
         except Exception as exc:
-            logger.error(f"Lỗi khi học sinh hỏi đáp về bài đọc: {exc}")
-            return f"Hiện tại kết nối AI đang gián đoạn ({str(exc)}). Bạn có thể xem lại lời giải thích có sẵn trong đề bài nhé!"
+            logger.warning(f"Lỗi sinh bài đọc từ AI ({type(exc).__name__}: {exc}). Kích hoạt Fallback.")
+            for p in self._fallback_passages:
+                if question_type in p.supported_types:
+                    return p
+            return self._fallback_passages[0] if self._fallback_passages else ReadingPassage(
+                id="fallback_default",
+                title="Bài đọc dự phòng",
+                passage=clean_passage,
+            )
 
+    def _build_reading_prompt(
+        self,
+        passage_text: str,
+        question_type: str,
+        count: int,
+        level: str,
+    ) -> str:
+        """Tạo prompt chuẩn hóa ép LLM trả về cấu trúc JSON câu hỏi đọc hiểu."""
+        type_instructions = {
+            "MATCHING_HEADINGS": (
+                "Yêu cầu tạo dạng MATCHING HEADINGS: Nếu đoạn văn chưa chia đoạn A, B, C, hãy chia theo đoạn. "
+                "Mỗi câu hỏi hỏi tiêu đề phù hợp cho một Paragraph cụ thể. "
+                "options phải gồm 4 phương án tiêu đề A, B, C, D (ví dụ: 'i - ...', 'ii - ...')."
+            ),
+            "TRUE_FALSE_NOT_GIVEN": (
+                "Yêu cầu tạo dạng TRUE / FALSE / NOT GIVEN: Mỗi câu hỏi đưa ra một mệnh đề khẳng định dựa trên bài đọc. "
+                "options BẮT BUỘC chỉ có 3 phương án: {'A': 'TRUE', 'B': 'FALSE', 'C': 'NOT GIVEN'}."
+            ),
+            "YES_NO_NOT_GIVEN": (
+                "Yêu cầu tạo dạng YES / NO / NOT GIVEN: Hỏi về quan điểm, nhận định của tác giả bài viết. "
+                "options BẮT BUỘC chỉ có 3 phương án: {'A': 'YES', 'B': 'NO', 'C': 'NOT GIVEN'}."
+            ),
+            "MULTIPLE_CHOICE": (
+                "Yêu cầu tạo dạng MULTIPLE CHOICE 4 lựa chọn: Hỏi về Ý chính (Main Idea), Chi tiết (Detail), hoặc Từ vựng theo ngữ cảnh. "
+                "options gồm 4 lựa chọn A, B, C, D."
+            ),
+            "MATCHING_INFORMATION": (
+                "Yêu cầu tạo dạng MATCHING INFORMATION TO PARAGRAPHS: Hỏi xem thông tin cụ thể nằm ở đoạn văn nào (Paragraph A, B, C, D...)."
+            ),
+            "MATCHING_FEATURES": (
+                "Yêu cầu tạo dạng MATCHING FEATURES: Nối các nhận định hoặc phát hiện nghiên cứu với nhà khoa học / trường đại học / hệ thống cụ thể."
+            ),
+            "SUMMARY_COMPLETION": (
+                "Yêu cầu tạo dạng SUMMARY COMPLETION: Điền từ còn thiếu vào câu tóm tắt dựa trên đoạn văn."
+            ),
+            "SHORT_ANSWER": (
+                "Yêu cầu tạo dạng SHORT ANSWER: Câu hỏi yêu cầu trả lời ngắn từ 1 đến 2 từ có trong bài đọc."
+            ),
+        }
 
+        specific_inst = type_instructions.get(
+            question_type,
+            "Tạo câu hỏi trắc nghiệm 4 lựa chọn A, B, C, D.",
+        )
+
+        return f"""Bạn là một Chuyên gia Khảo thí Tiếng Anh và Giảng viên IELTS Reading cao cấp.
+Nhiệm vụ của bạn: Đọc kỹ đoạn văn bản dưới đây và tạo ra {count} câu hỏi đọc hiểu chuẩn khảo thí.
+
+[THÔNG TIN BÀI ĐỌC]:
+- Trình độ mục tiêu: {level}
+- Dạng câu hỏi chính: {question_type}
+- Hướng dẫn đặc thù cho dạng này: {specific_inst}
+
+[NỘI DUNG ĐOẠN VĂN]:
+{passage_text}
+
+[QUY TẮC BẮT BUỘC]:
+1. CHỈ TRẢ VỀ DUY NHẤT một chuỗi JSON hợp lệ (không kèm lời dẫn, không bọc markdown ```json nếu có thể).
+2. 'correct_option' phải là đáp án chính xác ('A', 'B', 'C', 'D' hoặc từ vựng cần điền).
+3. 'explanation' phải viết bằng tiếng Việt ngắn gọn, giải thích rõ ràng và TRÍCH DẪN câu chứa manh mối trong bài đọc chứng minh vì sao đáp án đó đúng.
+
+[SCHEMA JSON]:
+{{
+  "title": "Tiêu đề tiếng Anh phù hợp cho bài đọc",
+  "topic": "Chủ đề học thuật ngắn gọn",
+  "questions": [
+    {{
+      "id": "q1",
+      "type": "{question_type}",
+      "stem": "Nội dung câu hỏi tiếng Anh...",
+      "options": {{
+        "A": "Phương án A",
+        "B": "Phương án B",
+        "C": "Phương án C",
+        "D": "Phương án D"
+      }},
+      "correct_option": "A",
+      "explanation": "Lời giải thích bằng tiếng Việt kèm trích dẫn câu trong bài đọc."
+    }}
+  ]
+}}
+"""
+
+    def _parse_ai_reading_response(
+        self,
+        raw_text: str,
+        original_passage: str,
+        question_type: str,
+        level: str,
+    ) -> ReadingPassage:
+        """Bóc tách và kiểm chứng phản hồi JSON từ LLM."""
+        cleaned = raw_text.strip()
+        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.MULTILINE)
+        cleaned = re.sub(r"\s*```$", "", cleaned, flags=re.MULTILINE).strip()
+
+        start_idx = cleaned.find("{")
+        end_idx = cleaned.rfind("}")
+        if start_idx != -1 and end_idx != -1:
+            cleaned = cleaned[start_idx : end_idx + 1]
+
+        data = json.loads(cleaned)
+        title = data.get("title") or "Custom Reading Comprehension Passage"
+        topic = data.get("topic") or "General Reading"
+        questions_raw = data.get("questions") or []
+
+        parsed_questions: List[ReadingQuestion] = []
+        for idx, q_data in enumerate(questions_raw, start=1):
+            qid = str(q_data.get("id") or f"ai_q_{idx}")
+            q_stem = str(q_data.get("stem") or f"Question {idx}")
+            raw_opts = q_data.get("options") or {}
+            opts = {k.upper(): str(v) for k, v in raw_opts.items()}
+            corr = str(q_data.get("correct_option") or "A").strip()
+            if corr.upper() in opts:
+                corr = corr.upper()
+            elif opts and not corr:
+                corr = list(opts.keys())[0]
+
+            expl = str(q_data.get("explanation") or "Dựa trên nội dung trong đoạn văn bản.")
+            parsed_questions.append(
+                ReadingQuestion(
+                    id=qid,
+                    type=question_type,
+                    stem=q_stem,
+                    options=opts,
+                    correct_option=corr,
+                    explanation=expl,
+                )
+            )
+
+        if not parsed_questions:
+            raise AIServiceError("LLM không sinh ra bất kỳ câu hỏi hợp lệ nào.")
+
+        return ReadingPassage(
+            id=f"ai_gen_{abs(hash(original_passage)) % 100000}",
+            title=title,
+            topic=topic,
+            level=level,
+            passage=original_passage,
+            questions=parsed_questions,
+            supported_types=[question_type],
+            is_ai_generated=True,
+        )

@@ -1,11 +1,12 @@
 """
 Reading Comprehension Models (Module Reading)
-Định nghĩa các thực thể dữ liệu cho tính năng Luyện đọc hiểu tiếng Anh:
-- Dạng câu hỏi (Matching Headings, True/False/Not Given, Multiple Choice, Matching Info, Matching Features)
+Định nghĩa các thực thể dữ liệu cho tính năng Luyện đọc hiểu tiếng Anh chuẩn IELTS:
+- Dạng câu hỏi (ReadingQuestionType)
 - Câu hỏi đọc hiểu (ReadingQuestion)
 - Bài đọc hiểu (ReadingPassage)
-- Kết quả chấm điểm (ReadingGradingResult, ReadingQuestionResult)
-- Kết quả AI giải thích lỗi sai & kiến thức (ReadingExplanationResult)
+- Đề thi hoàn chỉnh 3 bài đọc - 40 câu (ReadingTest)
+- Kết quả chấm điểm bài đọc & Đề thi hoàn chỉnh (ReadingGradingResult, ReadingTestGradingResult)
+- Kết quả phân tích giải thích lỗi sai & dẫn chứng từ AI (ReadingExplanationResult)
 """
 
 from __future__ import annotations
@@ -18,31 +19,36 @@ from typing import Dict, List, Optional
 class ReadingQuestionType(str, Enum):
     MATCHING_HEADINGS = "MATCHING_HEADINGS"
     TRUE_FALSE_NOT_GIVEN = "TRUE_FALSE_NOT_GIVEN"
+    YES_NO_NOT_GIVEN = "YES_NO_NOT_GIVEN"
     MULTIPLE_CHOICE = "MULTIPLE_CHOICE"
     MATCHING_INFORMATION = "MATCHING_INFORMATION"
     MATCHING_FEATURES = "MATCHING_FEATURES"
+    SUMMARY_COMPLETION = "SUMMARY_COMPLETION"
+    SHORT_ANSWER = "SHORT_ANSWER"
 
     @classmethod
     def get_display_name(cls, q_type: str) -> str:
         names = {
             cls.MATCHING_HEADINGS.value: "Matching Headings (Nối tiêu đề đoạn)",
             cls.TRUE_FALSE_NOT_GIVEN.value: "True / False / Not Given",
-            cls.MULTIPLE_CHOICE.value: "Multiple Choice (Trắc nghiệm 4 lựa chọn)",
-            cls.MATCHING_INFORMATION.value: "Matching Information (Đoạn văn chứa thông tin)",
+            cls.YES_NO_NOT_GIVEN.value: "Yes / No / Not Given",
+            cls.MULTIPLE_CHOICE.value: "Multiple Choice (Trắc nghiệm)",
+            cls.MATCHING_INFORMATION.value: "Matching Information to Paragraphs",
             cls.MATCHING_FEATURES.value: "Matching Features (Nối đặc điểm / Nghiên cứu)",
+            cls.SUMMARY_COMPLETION.value: "Summary Completion (Điền đoạn tóm tắt)",
+            cls.SHORT_ANSWER.value: "Short Answer (Trả lời ngắn)",
         }
         return names.get(q_type, q_type)
 
 
 @dataclass
 class ReadingQuestion:
-    """Câu hỏi đọc hiểu đi kèm bài đọc với đáp án có sẵn và dẫn chứng trích dẫn."""
     id: str
     type: str
     stem: str
-    options: Dict[str, str]
-    correct_option: str
-    explanation: str = ""  # Lời giải thích & dẫn chứng gốc có sẵn trong ngân hàng đề
+    options: Dict[str, str] = field(default_factory=dict)
+    correct_option: str = ""
+    explanation: str = ""
 
     def to_dict(self) -> dict:
         return {
@@ -61,19 +67,21 @@ class ReadingQuestion:
             type=str(data.get("type", ReadingQuestionType.MULTIPLE_CHOICE.value)),
             stem=str(data.get("stem", "")),
             options=dict(data.get("options", {})),
-            correct_option=str(data.get("correct_option", "A")).upper().strip(),
+            correct_option=str(data.get("correct_option", "")).strip(),
             explanation=str(data.get("explanation", "")),
         )
 
 
 @dataclass
 class ReadingPassage:
-    """Bài đọc hiểu hoàn chỉnh gồm văn bản bài đọc và danh sách câu hỏi kèm đáp án có sẵn."""
     id: str
     title: str
-    topic: str
-    level: str
     passage: str
+    passage_number: int = 1
+    topic: str = ""
+    level: str = "IELTS Academic"
+    question_count: int = 13
+    tags: List[str] = field(default_factory=list)
     questions: List[ReadingQuestion] = field(default_factory=list)
     supported_types: List[str] = field(default_factory=list)
     is_ai_generated: bool = False
@@ -82,8 +90,11 @@ class ReadingPassage:
         return {
             "id": self.id,
             "title": self.title,
+            "passage_number": self.passage_number,
             "topic": self.topic,
             "level": self.level,
+            "question_count": self.question_count or len(self.questions),
+            "tags": self.tags,
             "passage": self.passage,
             "supported_types": self.supported_types,
             "is_ai_generated": self.is_ai_generated,
@@ -93,11 +104,16 @@ class ReadingPassage:
     @classmethod
     def from_dict(cls, data: dict) -> ReadingPassage:
         questions = [ReadingQuestion.from_dict(q) for q in data.get("questions", [])]
+        tags = list(data.get("tags", []))
+        q_count = int(data.get("question_count") or len(questions) or 13)
         return cls(
             id=str(data.get("id", "")),
             title=str(data.get("title", "")),
+            passage_number=int(data.get("passage_number", 1)),
             topic=str(data.get("topic", "")),
-            level=str(data.get("level", "Intermediate")),
+            level=str(data.get("level", "IELTS Academic")),
+            question_count=q_count,
+            tags=tags,
             passage=str(data.get("passage", "")),
             questions=questions,
             supported_types=list(data.get("supported_types", [])),
@@ -106,45 +122,91 @@ class ReadingPassage:
 
 
 @dataclass
+class ReadingTest:
+    """
+    Đại diện cho 1 Đề thi hoàn chỉnh chuẩn IELTS Reading:
+    Bao gồm 3 Passages, tổng cộng 40 câu hỏi, thời gian 60 phút.
+    """
+    id: str
+    title: str
+    duration_minutes: int = 60
+    total_questions: int = 40
+    passages: List[ReadingPassage] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "title": self.title,
+            "duration_minutes": self.duration_minutes,
+            "total_questions": self.total_questions,
+            "passages": [p.to_dict() for p in self.passages],
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> ReadingTest:
+        passages = [ReadingPassage.from_dict(p) for p in data.get("passages", [])]
+        tot = sum(len(p.questions) for p in passages) or int(data.get("total_questions", 40))
+        return cls(
+            id=str(data.get("id", "")),
+            title=str(data.get("title", "")),
+            duration_minutes=int(data.get("duration_minutes", 60)),
+            total_questions=tot,
+            passages=passages,
+        )
+
+
+@dataclass
 class ReadingQuestionResult:
-    """Chi tiết kết quả làm bài của học viên cho một câu hỏi."""
     question_id: str
     stem: str
     user_answer: str
     correct_answer: str
     is_correct: bool
     options: Dict[str, str]
-    explanation: str  # Dẫn chứng và giải thích có sẵn trong đề
-    ai_explanation: Optional[str] = None  # Giải thích chuyên sâu từ AI phân tích lỗi sai & kiến thức (nếu được yêu cầu)
-
-
-@dataclass
-class ReadingExplanationResult:
-    """
-    Kết quả phân tích chuyên sâu từ Gia sư AI cho một câu hỏi:
-    - Phân tích vì sao học sinh chọn sai (bẫy từ vựng, bẫy paraphrase, distractor).
-    - Trích dẫn câu/đoạn văn chính xác trong bài đọc chứng minh đáp án đúng.
-    - Cung cấp kiến thức mở rộng (Từ vựng học thuật, Collocation, Cấu trúc ngữ pháp, Kỹ năng đọc).
-    """
-    question_id: str
-    is_correct: bool
-    user_answer: str
-    correct_answer: str
-    error_analysis: str
-    evidence_quote: str
-    knowledge_points: str
-    full_explanation: str
+    explanation: str
 
 
 @dataclass
 class ReadingGradingResult:
-    """Kết quả chấm điểm toàn bài đọc hiểu dựa trên bộ đáp án có sẵn."""
+    """Kết quả chấm điểm cho 1 bài đọc riêng lẻ (hoặc 1 phần thi 13-14 câu)."""
     passage_id: str
     passage_title: str
-    total_questions: int
-    correct_count: int
-    score_10: float
-    percentage: float
-    details: List[ReadingQuestionResult] = field(default_factory=list)
+    passage_number: Optional[int] = None
+    total_questions: int = 0
+    correct_count: int = 0
+    score_10: float = 0.0
+    band_score: Optional[float] = None
+    percentage: float = 0.0
+    time_taken_seconds: Optional[int] = None
     summary_feedback: Optional[str] = None
-    time_taken_seconds: Optional[int] = None  # Thời gian làm bài tính bằng giây
+    details: List[ReadingQuestionResult] = field(default_factory=list)
+
+
+@dataclass
+class ReadingTestGradingResult:
+    """
+    Kết quả chấm điểm cho Toàn bộ Đề thi (Full Test - 40 câu)
+    hoặc tập hợp các Passage được học sinh tích chọn làm.
+    """
+    test_id: str
+    test_title: str
+    total_questions: int = 40
+    correct_count: int = 0
+    score_10: float = 0.0
+    band_score: float = 1.0
+    percentage: float = 0.0
+    time_taken_seconds: Optional[int] = None
+    summary_feedback: Optional[str] = None
+    passage_results: List[ReadingGradingResult] = field(default_factory=list)
+
+
+@dataclass
+class ReadingExplanationResult:
+    """Kết quả phân tích giải thích câu hỏi chuyên sâu từ Gia sư AI."""
+    question_id: str
+    user_answer: str
+    correct_answer: str
+    is_correct: bool
+    error_analysis: str
+    evidence_quote: str
+    extended_knowledge: str = ""
