@@ -108,6 +108,27 @@ class SessionStateManager:
         if "reading_notice" not in st.session_state:
             st.session_state["reading_notice"] = None
 
+        if "reading_ai_explanations" not in st.session_state:
+            st.session_state["reading_ai_explanations"] = {}
+
+        if "reading_start_time" not in st.session_state:
+            st.session_state["reading_start_time"] = None
+
+        if "reading_qa_history" not in st.session_state:
+            st.session_state["reading_qa_history"] = []
+
+        if "quiz_start_time" not in st.session_state:
+            st.session_state["quiz_start_time"] = None
+
+        if "quiz_elapsed_seconds" not in st.session_state:
+            st.session_state["quiz_elapsed_seconds"] = None
+
+        if "diag_start_time" not in st.session_state:
+            st.session_state["diag_start_time"] = None
+
+        if "diag_elapsed_seconds" not in st.session_state:
+            st.session_state["diag_elapsed_seconds"] = None
+
     @classmethod
     def get_container(cls) -> AppContainer:
         """Lấy instance AppContainer từ session state"""
@@ -152,6 +173,8 @@ class SessionStateManager:
         st.session_state["quiz_submitted"] = False
         st.session_state["last_grading_result"] = None
         st.session_state["ai_explanations_cache"] = {}
+        st.session_state["quiz_start_time"] = None
+        st.session_state["quiz_elapsed_seconds"] = None
 
     @classmethod
     def reset_reading_session_state(cls, clear_passage: bool = True) -> None:
@@ -159,10 +182,13 @@ class SessionStateManager:
         if clear_passage:
             st.session_state["reading_active_passage"] = None
             st.session_state["reading_mode"] = "FALLBACK"
+            st.session_state["reading_qa_history"] = []
             for key in [k for k in list(st.session_state.keys()) if str(k).startswith("reading_radio_")]:
                 del st.session_state[key]
         st.session_state["reading_answers"] = {}
         st.session_state["reading_result"] = None
+        st.session_state["reading_ai_explanations"] = {}
+        st.session_state["reading_start_time"] = None
         st.session_state["reading_notice"] = None
 
     @classmethod
@@ -184,6 +210,8 @@ class SessionStateManager:
         st.session_state["diag_submitted"] = False
         st.session_state["diag_answers"] = {}
         st.session_state["last_diag_result"] = None
+        st.session_state["diag_start_time"] = None
+        st.session_state["diag_elapsed_seconds"] = None
 
         st.session_state["chatbot_messages"] = [
             {
@@ -196,8 +224,13 @@ class SessionStateManager:
         st.session_state["last_read_aloud_result"] = None
         st.session_state["last_topic_result"] = None
 
-        dynamic_prefixes = ("reading_radio_", "radio_s", "diag_radio_")
-        dynamic_exact = {"reading_custom_passage_input", "select_quiz_node", "quiz_generation_alert"}
+        dynamic_prefixes = ("reading_radio_", "reading_qa_input_", "radio_s", "diag_radio_")
+        dynamic_exact = {
+            "reading_custom_passage_input",
+            "reading_offline_selectbox",
+            "select_quiz_node",
+            "quiz_generation_alert",
+        }
         for key in list(st.session_state.keys()):
             k_str = str(key)
             if k_str.startswith(dynamic_prefixes) or k_str in dynamic_exact:

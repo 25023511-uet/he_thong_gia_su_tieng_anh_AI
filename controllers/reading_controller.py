@@ -5,11 +5,15 @@ Reading Controller Module (Application Layer)
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Union
 
 from controllers.base import BaseController
 from models.dto import ServiceResponse
-from models.reading_models import ReadingGradingResult, ReadingPassage
+from models.reading_models import (
+    ReadingExplanationResult,
+    ReadingGradingResult,
+    ReadingPassage,
+)
 from services.reading_service import ReadingService
 from utils.exceptions import ValidationError
 
@@ -21,8 +25,23 @@ class ReadingController(BaseController):
         super().__init__(logger_name="PrepAI.ReadingController")
         self._reading_service = reading_service or ReadingService()
 
+    @staticmethod
+    def _normalize_user_id(user_id: Union[str, int]) -> str:
+        """Chuẩn hóa user_id thành chuỗi định danh an toàn cho LLM/Dify."""
+        if isinstance(user_id, int):
+            return f"student_{user_id}"
+        clean = str(user_id or "").strip()
+        return clean or "student_01"
+
+    def get_all_passages(self) -> ServiceResponse[List[ReadingPassage]]:
+        """Lấy danh sách tất cả các bài đọc có sẵn trong hệ thống."""
+        return self._safe_execute(
+            "get_all_passages",
+            lambda: self._reading_service.get_all_passages(),
+        )
+
     def get_fallback_passages(self) -> ServiceResponse[List[ReadingPassage]]:
-        """Lấy danh sách các bài đọc IELTS mẫu có sẵn."""
+        """Tương thích ngược: lấy danh sách các bài đọc IELTS mẫu có sẵn."""
         return self._safe_execute(
             "get_fallback_passages",
             lambda: self._reading_service.get_all_fallback_passages(),
@@ -86,12 +105,68 @@ class ReadingController(BaseController):
         self,
         passage: ReadingPassage,
         user_answers: Dict[str, str],
+        time_taken_seconds: Optional[int] = None,
     ) -> ServiceResponse[ReadingGradingResult]:
-        """Chấm điểm bài nộp và trả về chi tiết đáp án kèm trích dẫn dẫn chứng."""
+        """Chấm điểm bài nộp dựa trên bộ đáp án có sẵn kèm thời gian hoàn thành."""
 
         def _action() -> ReadingGradingResult:
             if not passage:
                 raise ValidationError("Bài đọc không hợp lệ.", field_name="passage")
-            return self._reading_service.grade_reading(passage=passage, user_answers=user_answers)
+            clean_time: Optional[int] = None
+            if time_taken_seconds is not None:
+                clean_time = max(0, int(time_taken_seconds))
+            return self._reading_service.grade_reading(
+                passage=passage,
+                user_answers=user_answers,
+                time_taken_seconds=clean_time,
+            )
 
         return self._safe_execute("grade_submission", _action)
+
+    def explain_question(
+        self,
+        passage: ReadingPassage,
+        question_id: str,
+        user_answer: str,
+        user_id: Union[str, int] = "student_01",
+    ) -> ServiceResponse[ReadingExplanationResult]:
+        """Gọi Gia sư AI phân tích chuyên sâu lỗi sai, dẫn chứng và kiến thức."""
+
+        def _action() -> ReadingExplanationResult:
+            if not passage:
+                raise ValidationError("Bài đọc không hợp lệ.", field_name="passage")
+            clean_qid = (question_id or "").strip()
+            if not clean_qid:
+                raise ValidationError("Mã câu hỏi không được để trống.", field_name="question_id")
+            return self._reading_service.explain_question_with_ai(
+                passage=passage,
+                question_id=clean_qid,
+                user_answer=user_answer,
+                user_id=self._normalize_user_id(user_id),
+            )
+
+        return self._safe_execute("explain_question", _action)
+
+    def ask_ai_about_passage(
+        self,
+        passage: ReadingPassage,
+        user_query: str,
+        user_id: Union[str, int] = "student_01",
+    ) -> ServiceResponse[str]:
+        """Học sinh hỏi đáp tự do 1-1 với Gia sư AI về bài đọc."""
+
+        def _action() -> str:
+            if not passage:
+                raise ValidationError("Bài đọc không hợp lệ.", field_name="passage")
+            clean_q = (user_query or "").strip()
+            if not clean_q:
+                raise ValidationError("Câu hỏi không được để trống.", field_name="user_query")
+            if len(clean_q) > 2000:
+                raise ValidationError("Câu hỏi quá dài (tối đa 2.000 ký tự).", field_name="user_query")
+            return self._reading_service.ask_ai_about_passage(
+                passage=passage,
+                user_query=clean_q,
+                user_id=self._normalize_user_id(user_id),
+            )
+
+        return self._safe_execute("ask_ai_about_passage", _action)

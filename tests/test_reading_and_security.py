@@ -331,3 +331,283 @@ def test_ai_adapters_logger_and_xss_escaping():
     assert "<img" not in formatted_passage
     assert "&lt;img src=x onerror=alert(1)&gt;" in formatted_passage
     assert formatted_passage == "Title<br/><br/>A. Hello &lt;img src=x onerror=alert(1)&gt; world."
+
+    safe_ai_md = ReadingView._format_safe_markdown("<script>x</script>\n**Tip:** *scan*")
+    assert "<script>" not in safe_ai_md
+    assert "&lt;script&gt;x&lt;/script&gt;" in safe_ai_md
+    assert "<strong>Tip:</strong>" in safe_ai_md
+    assert "<em>scan</em>" in safe_ai_md
+
+
+# ==============================================================================
+# 5. New Reading Flow (AI Explain, Passage Q&A, Timer & Gemini max_output_tokens)
+# ==============================================================================
+
+
+def test_reading_controller_new_workflow_methods():
+    service = ReadingService(llm_adapter=_StubReadingLLMAdapter())
+    ctrl = ReadingController(reading_service=service)
+
+    all_res = ctrl.get_all_passages()
+    assert all_res.success is True
+    assert len(all_res.data) == 3
+
+    p1 = all_res.data[0]
+    grade_res = ctrl.grade_submission(
+        passage=p1,
+        user_answers={q.id: q.correct_option for q in p1.questions},
+        time_taken_seconds=125,
+    )
+    assert grade_res.success is True
+    assert grade_res.data is not None
+    assert grade_res.data.score_10 == 10.0
+    assert grade_res.data.time_taken_seconds == 125
+
+    expl_ok = ctrl.explain_question(
+        passage=p1,
+        question_id=p1.questions[0].id,
+        user_answer="A",
+        user_id=7,
+    )
+    assert expl_ok.success is True
+    assert expl_ok.data is not None
+    assert expl_ok.data.question_id == p1.questions[0].id
+
+    assert ctrl.explain_question(None, p1.questions[0].id, "A").success is False  # type: ignore[arg-type]
+    assert ctrl.explain_question(p1, "   ", "A").success is False
+
+    qa_ok = ctrl.ask_ai_about_passage(p1, "Explain paragraph A", user_id=7)
+    assert qa_ok.success is True
+    assert qa_ok.data == "ok"
+
+    assert ctrl.ask_ai_about_passage(p1, "   ").success is False
+    assert ctrl.ask_ai_about_passage(p1, "x" * 2001).success is False
+
+
+def test_reading_and_quiz_timer_helpers_and_state():
+    import streamlit as st
+
+    assert ReadingView._format_duration(45) == "45 giây"
+    assert ReadingView._format_duration(125) == "2 phút 05 giây"
+    assert QuizView._format_duration(45) == "45 giây"
+    assert QuizView._format_duration(125) == "2 phút 05 giây"
+
+    st.session_state = {}
+    SessionStateManager.initialize_state()
+    for key in (
+        "reading_ai_explanations",
+        "reading_start_time",
+        "reading_qa_history",
+        "quiz_start_time",
+        "quiz_elapsed_seconds",
+        "diag_start_time",
+        "diag_elapsed_seconds",
+    ):
+        assert key in st.session_state
+
+    st.session_state["reading_ai_explanations"] = {"q1": "cached"}
+    st.session_state["reading_start_time"] = 100.0
+    st.session_state["reading_qa_history"] = [{"role": "user", "content": "hi"}]
+    st.session_state["quiz_start_time"] = 200.0
+    st.session_state["quiz_elapsed_seconds"] = 33
+    st.session_state["diag_start_time"] = 300.0
+    st.session_state["diag_elapsed_seconds"] = 99
+
+    SessionStateManager.reset_quiz_session_state()
+    assert st.session_state["quiz_start_time"] is None
+    assert st.session_state["quiz_elapsed_seconds"] is None
+
+    SessionStateManager.reset_reading_session_state(clear_passage=False)
+    assert st.session_state["reading_ai_explanations"] == {}
+    assert st.session_state["reading_start_time"] is None
+    assert len(st.session_state["reading_qa_history"]) == 1
+
+    SessionStateManager.reset_all_user_session_state()
+    assert st.session_state["reading_qa_history"] == []
+    assert st.session_state["diag_start_time"] is None
+    assert st.session_state["diag_elapsed_seconds"] is None
+
+
+def test_gemini_adapter_chat_respects_max_output_tokens_kwarg():
+    from ai.adapters import GeminiAdapter
+
+    adapter = object.__new__(GeminiAdapter)
+    adapter.model_name = "gemini-2.5-flash"
+    adapter.temperature = 0.4
+    adapter._chat_histories = {}
+
+    captured = {}
+
+    class _FakeModels:
+        def generate_content(self, model, contents, config):
+            captured["max_output_tokens"] = config.get("max_output_tokens")
+            return type("_Resp", (), {"text": "Gemini chat ok"})()
+
+    adapter._client = type("_Client", (), {"models": _FakeModels()})()
+    adapter._execute_with_retry = lambda call_fn: (call_fn("gemini-2.5-flash"), "gemini-2.5-flash")
+
+    res = adapter.call_api_chat(query="Explain", user_id="student_1", max_output_tokens=1200)
+    assert res.success is True
+    assert res.answer == "Gemini chat ok"
+    assert captured["max_output_tokens"] == 1200
+
+
+def test_reading_view_markdown_bullets_and_navigation_preservation(monkeypatch):
+    import streamlit as st
+    import ui.reading_view as rv_mod
+
+    # 1. Kiểm tra định dạng bullet + italic + bold an toàn XSS
+    md_html = ReadingView._format_safe_markdown(
+        "- **Từ 1:** *olfaction*\n* Từ 2: *amygdala*\n<script>alert(1)</script>"
+    )
+    assert "• <strong>Từ 1:</strong> <em>olfaction</em>" in md_html
+    assert "• Từ 2: <em>amygdala</em>" in md_html
+    assert "<script>" not in md_html
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in md_html
+
+    # 2. Kiểm tra bảo toàn bài đọc đang làm khi rời trang và quay lại READING
+    service = ReadingService(llm_adapter=_StubReadingLLMAdapter())
+    ctrl = ReadingController(reading_service=service)
+    view = ReadingView(reading_controller=ctrl)
+    passages = ctrl.get_all_passages().data
+    p2 = passages[1]
+
+    fake_state = {
+        "reading_active_passage": p2,
+        "reading_answers": {p2.questions[0].id: "A"},
+        "reading_result": "dummy_result",
+        "reading_ai_explanations": {p2.questions[0].id: "cached_ai"},
+        "reading_qa_history": [{"role": "user", "content": "keep me"}],
+        "reading_start_time": 1234.0,
+    }
+    captured_selectbox = {}
+
+    def _fake_selectbox(label, options, index=0, format_func=None, key=None):
+        captured_selectbox["index"] = index
+        return options[index]
+
+    monkeypatch.setattr(st, "session_state", fake_state)
+    monkeypatch.setattr(rv_mod.st, "session_state", fake_state)
+    monkeypatch.setattr(rv_mod.st, "selectbox", _fake_selectbox)
+    monkeypatch.setattr(rv_mod.st, "markdown", lambda *args, **kwargs: None)
+
+    selected = view._render_passage_selector_and_metadata(passages)
+    assert selected is not None
+    assert captured_selectbox["index"] == 1
+    assert selected.id == p2.id
+
+    view._ensure_active_passage(selected)
+    assert fake_state["reading_answers"] == {p2.questions[0].id: "A"}
+    assert fake_state["reading_result"] == "dummy_result"
+    assert fake_state["reading_ai_explanations"] == {p2.questions[0].id: "cached_ai"}
+    assert fake_state["reading_qa_history"] == [{"role": "user", "content": "keep me"}]
+
+
+def test_reading_view_render_e2e_mocked_streamlit(monkeypatch):
+    import streamlit as st
+    import ui.reading_view as rv_mod
+
+    class _DummyCtx:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_val, exc_tb):
+            return False
+
+    class _RerunSignal(Exception):
+        pass
+
+    service = ReadingService(llm_adapter=_StubReadingLLMAdapter())
+    ctrl = ReadingController(reading_service=service)
+    view = ReadingView(reading_controller=ctrl)
+
+    fake_state = {}
+    SessionStateManager_keys_needed = {
+        "reading_active_passage": None,
+        "reading_answers": {},
+        "reading_result": None,
+        "reading_ai_explanations": {},
+        "reading_start_time": None,
+        "reading_qa_history": [],
+    }
+    fake_state.update(SessionStateManager_keys_needed)
+
+    warnings = []
+    buttons_to_click = set()
+    radio_selection = {"choice": None}
+    qa_form_state = {"submitted": False, "text": ""}
+    rerun_count = {"count": 0}
+
+    monkeypatch.setattr(st, "session_state", fake_state)
+    monkeypatch.setattr(rv_mod.st, "session_state", fake_state)
+    monkeypatch.setattr(rv_mod, "_has_streamlit_context", lambda: False)
+    monkeypatch.setattr(rv_mod.st, "markdown", lambda *a, **kw: None)
+    monkeypatch.setattr(rv_mod.st, "error", lambda msg: warnings.append(("error", msg)))
+    monkeypatch.setattr(rv_mod.st, "warning", lambda msg: warnings.append(("warning", msg)))
+    monkeypatch.setattr(rv_mod.st, "info", lambda msg: warnings.append(("info", msg)))
+    monkeypatch.setattr(rv_mod.st, "columns", lambda spec, **kw: [_DummyCtx() for _ in range(len(spec) if isinstance(spec, (list, tuple)) else int(spec))])
+    monkeypatch.setattr(rv_mod.st, "expander", lambda *a, **kw: _DummyCtx())
+    monkeypatch.setattr(rv_mod.st, "form", lambda *a, **kw: _DummyCtx())
+    monkeypatch.setattr(rv_mod.st, "spinner", lambda *a, **kw: _DummyCtx())
+    monkeypatch.setattr(rv_mod.st, "chat_message", lambda *a, **kw: _DummyCtx())
+    monkeypatch.setattr(rv_mod.st, "selectbox", lambda label, options, index=0, **kw: options[index])
+    monkeypatch.setattr(rv_mod.st, "radio", lambda label, options, index=None, **kw: radio_selection["choice"])
+    monkeypatch.setattr(rv_mod.st, "button", lambda label, key=None, **kw: (key in buttons_to_click or label in buttons_to_click))
+    monkeypatch.setattr(rv_mod.st, "text_input", lambda *a, **kw: qa_form_state["text"])
+    monkeypatch.setattr(rv_mod.st, "form_submit_button", lambda *a, **kw: qa_form_state["submitted"])
+
+    def _fake_rerun():
+        rerun_count["count"] += 1
+        raise _RerunSignal()
+
+    monkeypatch.setattr(rv_mod.st, "rerun", _fake_rerun)
+
+    # 1. Render ban đầu & bấm nộp bài khi chưa chọn đáp án -> cảnh báo thiếu câu
+    buttons_to_click = {"btn_submit_reading_reading_01"}
+    view.render(user_id=1)
+    assert any(kind == "warning" and "chưa chọn đáp án" in msg for kind, msg in warnings)
+    assert fake_state["reading_result"] is None
+
+    # 2. Chọn đáp án cho tất cả câu và nộp bài -> chấm điểm + lưu time_taken_seconds
+    warnings.clear()
+    radio_selection["choice"] = "A"
+    fake_state["reading_start_time"] = 1000.0
+    monkeypatch.setattr(rv_mod.time, "time", lambda: 1095.0)
+    try:
+        view.render(user_id=1)
+    except _RerunSignal:
+        pass
+    assert fake_state["reading_result"] is not None
+    assert fake_state["reading_result"].time_taken_seconds == 95
+
+    # 3. Bấm gọi AI phân tích cho câu đầu tiên -> lưu vào reading_ai_explanations
+    first_qid = fake_state["reading_active_passage"].questions[0].id
+    buttons_to_click = {f"btn_ai_reading_01_{first_qid}"}
+    try:
+        view.render(user_id=1)
+    except _RerunSignal:
+        pass
+    assert first_qid in fake_state["reading_ai_explanations"]
+
+    # 4. Gửi câu hỏi Q&A về bài đọc -> thêm vào reading_qa_history
+    buttons_to_click = set()
+    qa_form_state["submitted"] = True
+    qa_form_state["text"] = "Explain paragraph A"
+    try:
+        view.render(user_id=1)
+    except _RerunSignal:
+        pass
+    assert len(fake_state["reading_qa_history"]) == 2
+    assert fake_state["reading_qa_history"][0]["content"] == "Explain paragraph A"
+
+    # 5. Bấm Làm lại bài này -> reset đáp án, kết quả và AI explanations
+    qa_form_state["submitted"] = False
+    buttons_to_click = {"btn_retry_reading_reading_01"}
+    try:
+        view.render(user_id=1)
+    except _RerunSignal:
+        pass
+    assert fake_state["reading_result"] is None
+    assert fake_state["reading_answers"] == {}
+    assert fake_state["reading_ai_explanations"] == {}
+    assert rerun_count["count"] >= 4

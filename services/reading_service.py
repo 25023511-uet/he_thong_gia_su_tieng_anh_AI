@@ -464,11 +464,13 @@ Nhiệm vụ của bạn: Đọc kỹ đoạn văn bản dưới đây và tạo
         )
 
         try:
+            safe_uid = str(user_id or "student_01")
             chat_res = self._adapter.call_api_chat(
                 query=user_prompt,
                 system_prompt=system_instruction,
-                user_id=user_id,
-                conversation_id=f"reading_expl_{passage.id}_{question_id}",
+                user_id=safe_uid,
+                conversation_id=f"reading_expl_{safe_uid}_{passage.id}_{question_id}",
+                max_output_tokens=1200,
             )
 
             raw_ai_text = chat_res.answer.strip() if chat_res and chat_res.answer else ""
@@ -641,14 +643,16 @@ Hãy chú ý các từ khóa then chốt trong câu hỏi và so chiếu với �
             "Nếu học sinh hỏi về từ vựng, ngữ pháp hoặc câu trong bài đọc, hãy trích dẫn và phân tích chi tiết."
         )
 
-        conv_id = conversation_id or f"reading_chat_{passage.id}_{user_id}"
+        safe_uid = str(user_id or "student_01")
+        conv_id = conversation_id or f"reading_chat_{passage.id}_{safe_uid}"
 
         try:
             chat_res = self._adapter.call_api_chat(
                 query=clean_query,
                 system_prompt=system_instruction,
-                user_id=user_id,
+                user_id=safe_uid,
                 conversation_id=conv_id,
+                max_output_tokens=1024,
             )
             return chat_res.answer if chat_res and chat_res.answer else "Gia sư AI chưa thể phản hồi ngay lúc này."
         except Exception as exc:

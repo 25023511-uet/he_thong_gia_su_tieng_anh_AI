@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import html
 import re
+import time
 from typing import Any, Dict, List, Optional
 
 import streamlit as st
@@ -15,6 +16,45 @@ from models.dto import ExplanationResult, QuizGradingResult
 from models.enums import QuestionSource, QuizType, SessionStatus
 from models.quiz_models import Question, QuizSession
 from ui.state_manager import SessionStateManager
+
+
+def _has_streamlit_context() -> bool:
+    """Kiểm tra đang chạy trong phiên ScriptRunContext thực của Streamlit hay không."""
+    try:
+        from streamlit.runtime.scriptrunner_utils.script_run_context import get_script_run_ctx
+
+        return get_script_run_ctx() is not None
+    except Exception:
+        return False
+
+
+def _render_quiz_timer_badge_html(elapsed_sec: int, label: str) -> None:
+    """Render badge đồng hồ chuẩn Design System PrepAI."""
+    mins, secs = divmod(max(0, int(elapsed_sec)), 60)
+    st.markdown(
+        f"""
+        <div style="display: inline-flex; align-items: center; gap: 8px; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 20px; padding: 4px 14px; font-size: 0.85rem; font-weight: 700; color: #1D4ED8; margin-bottom: 12px;">
+            <span>{html.escape(label)}</span>
+            <span style="font-family: monospace; font-size: 0.95rem;">{mins:02d}:{secs:02d}</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def _quiz_live_timer_impl(start_state_key: str, label: str) -> None:
+    start_ts = st.session_state.get(start_state_key)
+    if start_ts is None:
+        start_ts = time.time()
+        st.session_state[start_state_key] = start_ts
+    elapsed = max(0, int(time.time() - start_ts))
+    _render_quiz_timer_badge_html(elapsed, label)
+
+
+if hasattr(st, "fragment") and callable(st.fragment):
+    _quiz_live_timer_fragment = st.fragment(run_every=1)(_quiz_live_timer_impl)
+else:
+    _quiz_live_timer_fragment = _quiz_live_timer_impl
 
 
 class QuizView:
@@ -177,6 +217,9 @@ class QuizView:
         questions = active_session.questions if hasattr(active_session, "questions") else []
         is_submitted = st.session_state.get("quiz_submitted", False)
 
+        if not is_submitted and st.session_state.get("quiz_start_time") is None:
+            st.session_state["quiz_start_time"] = time.time()
+
         # Header phòng luyện tập
         col_hdr_left, col_hdr_right = st.columns([3, 1.5])
         with col_hdr_left:
@@ -193,6 +236,8 @@ class QuizView:
                 """,
                 unsafe_allow_html=True,
             )
+            if not is_submitted:
+                self._render_timer_badge("quiz_start_time", "⏱️ Thời gian làm bài:")
         with col_hdr_right:
             # Nút bấm sinh thêm câu hỏi thích ứng bằng AI (GenAI Exercise Generator)
             if not is_submitted:
@@ -207,10 +252,9 @@ class QuizView:
                                 use_ai_generation=True,
                             )
                             if res.success and res.data:
+                                SessionStateManager.reset_quiz_session_state()
                                 st.session_state["active_quiz_session"] = res.data
-                                st.session_state["draft_answers"] = {}
-                                st.session_state["quiz_submitted"] = False
-                                st.session_state["ai_explanations_cache"] = {}
+                                st.session_state["quiz_start_time"] = time.time()
                                 self._record_quiz_generation_alert(res.data)
                             else:
                                 st.session_state["quiz_generation_alert"] = (
@@ -449,6 +493,13 @@ class QuizView:
                 f"</div>"
             )
 
+        elapsed_info = ""
+        quiz_elapsed = st.session_state.get("quiz_elapsed_seconds")
+        if quiz_elapsed is not None:
+            elapsed_info = (
+                f" &nbsp;|&nbsp; ⏱️ Thời gian: <strong>{html.escape(self._format_duration(quiz_elapsed))}</strong>"
+            )
+
         st.markdown(
             f"""
             <div style="background-color: {bg_color}; border: 1px solid {border_color}; border-radius: 12px; padding: 16px 20px; margin-bottom: 20px;">
@@ -457,7 +508,7 @@ class QuizView:
                 </div>
                 <div style="font-size: 0.95rem; color: #1E293B; margin-top: 6px;">
                     Điểm số: <strong class="tabular-nums" style="font-size: 1.05rem;">{result.score_percentage:.1f}%</strong> 
-                    ({result.correct_count}/{result.total_questions} câu đúng).{weakness_info}
+                    ({result.correct_count}/{result.total_questions} câu đúng).{weakness_info}{elapsed_info}
                 </div>
                 {unlock_info}
             </div>
@@ -469,6 +520,9 @@ class QuizView:
         """Xử lý nộp bài thi, chống bấm đúp và chấm điểm"""
         st.session_state["quiz_submitted"] = True
         st.session_state["current_learning_path"] = None  # Ép Dashboard tính lại lộ trình & nút mở khóa mới
+        start_ts = st.session_state.get("quiz_start_time")
+        if start_ts is not None:
+            st.session_state["quiz_elapsed_seconds"] = max(0, int(time.time() - start_ts))
 
         if self.quiz_controller and hasattr(self.quiz_controller, "submit_quiz"):
             try:
@@ -600,9 +654,12 @@ Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi �
         questions = active_diag.questions if hasattr(active_diag, "questions") else []
         is_submitted = st.session_state.get("diag_submitted", False)
 
+        if not is_submitted and st.session_state.get("diag_start_time") is None:
+            st.session_state["diag_start_time"] = time.time()
+
         st.markdown(
             """
-            <div style="background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%); color: white; padding: 20px 24px; border-radius: 12px; margin-bottom: 24px;">
+            <div style="background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%); color: white; padding: 20px 24px; border-radius: 12px; margin-bottom: 16px;">
                 <h2 style="margin: 0; color: white !important; font-size: 1.4rem;">
                     📋 Khảo sát Năng lực Ngữ pháp Đầu vào (Diagnostic Test)
                 </h2>
@@ -615,25 +672,41 @@ Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi �
             unsafe_allow_html=True,
         )
 
+        if not is_submitted:
+            self._render_timer_badge("diag_start_time", "⏱️ Thời gian khảo sát:")
+
         diag_answers = st.session_state.get("diag_answers", {})
 
         if is_submitted:
             last_res: Optional[QuizGradingResult] = st.session_state.get("last_diag_result")
+            diag_elapsed = st.session_state.get("diag_elapsed_seconds")
+            time_suffix = (
+                f" | ⏱️ Thời gian hoàn thành: {self._format_duration(diag_elapsed)}"
+                if diag_elapsed is not None
+                else ""
+            )
             if last_res:
-                st.success(f"🎉 Hoàn thành bài khảo sát! Bạn đạt {last_res.correct_count}/{last_res.total_questions} câu đúng ({last_res.score_percentage:.1f}%).")
-                st.info("💡 Hệ thống đã phân tích ma trận điểm yếu N1..N8 và sẵn sàng thiết lập Lộ trình học cá nhân hóa cho bạn.")
-                if st.button("🚀 Vào Bảng điều khiển & Xem Lộ trình học ngay", type="primary", use_container_width=True):
-                    user = SessionStateManager.get_current_user()
-                    if user:
-                        user.has_completed_diagnostic = True
-                    st.session_state["diag_submitted"] = False
-                    st.session_state["diag_answers"] = {}
-                    st.session_state["last_diag_result"] = None
-                    st.session_state["active_diagnostic_session"] = None
-                    st.session_state["current_learning_path"] = None
-                    SessionStateManager.navigate_to("DASHBOARD")
-                    st.rerun()
-                st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
+                st.success(
+                    f"🎉 Hoàn thành bài khảo sát! Bạn đạt {last_res.correct_count}/{last_res.total_questions} "
+                    f"câu đúng ({last_res.score_percentage:.1f}%){time_suffix}."
+                )
+            else:
+                st.success(f"🎉 Đã ghi nhận bài khảo sát đầu vào của bạn{time_suffix}!")
+            st.info("💡 Hệ thống đã phân tích ma trận điểm yếu N1..N8 và sẵn sàng thiết lập Lộ trình học cá nhân hóa cho bạn.")
+            if st.button("🚀 Vào Bảng điều khiển & Xem Lộ trình học ngay", type="primary", use_container_width=True):
+                user = SessionStateManager.get_current_user()
+                if user:
+                    user.has_completed_diagnostic = True
+                st.session_state["diag_submitted"] = False
+                st.session_state["diag_answers"] = {}
+                st.session_state["last_diag_result"] = None
+                st.session_state["active_diagnostic_session"] = None
+                st.session_state["current_learning_path"] = None
+                st.session_state["diag_start_time"] = None
+                st.session_state["diag_elapsed_seconds"] = None
+                SessionStateManager.navigate_to("DASHBOARD")
+                st.rerun()
+            st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
 
         for idx, q in enumerate(questions, start=1):
             with st.container(border=True):
@@ -658,10 +731,11 @@ Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi �
                 opt_keys = list(opts.keys())
                 opt_labels = [f"{k}. {opts[k]}" for k in opt_keys]
 
+                q_key = q.question_id or idx
                 cur_idx = None
-                if q.question_id in diag_answers:
+                if q_key in diag_answers:
                     try:
-                        cur_idx = opt_keys.index(diag_answers[q.question_id])
+                        cur_idx = opt_keys.index(diag_answers[q_key])
                     except ValueError:
                         pass
 
@@ -670,13 +744,13 @@ Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi �
                     options=opt_labels,
                     index=cur_idx,
                     disabled=is_submitted,
-                    key=f"diag_radio_{q.question_id or idx}",
+                    key=f"diag_radio_{q_key}",
                     label_visibility="collapsed",
                 )
 
                 if sel and not is_submitted:
                     chosen_key = sel.split(".")[0]
-                    diag_answers[q.question_id or idx] = chosen_key
+                    diag_answers[q_key] = chosen_key
                     st.session_state["diag_answers"] = diag_answers
 
         st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
@@ -690,6 +764,9 @@ Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi �
                     st.warning(f"Bạn còn {missing_diag} câu chưa chọn đáp án. Hãy hoàn thành hết bài khảo sát nhé!")
                     return
 
+                diag_start = st.session_state.get("diag_start_time")
+                if diag_start is not None:
+                    st.session_state["diag_elapsed_seconds"] = max(0, int(time.time() - diag_start))
                 st.session_state["diag_submitted"] = True
                 st.session_state["active_page"] = "DIAGNOSTIC"
                 if self.quiz_controller and hasattr(self.quiz_controller, "submit_quiz"):
@@ -707,6 +784,27 @@ Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi �
                 if user:
                     user.has_completed_diagnostic = True
                 st.rerun()
+
+    @staticmethod
+    def _format_duration(seconds: int) -> str:
+        """Định dạng thời gian làm bài sang tiếng Việt dễ đọc."""
+        total_sec = max(0, int(seconds))
+        mins, secs = divmod(total_sec, 60)
+        if mins == 0:
+            return f"{secs} giây"
+        return f"{mins} phút {secs:02d} giây"
+
+    @staticmethod
+    def _render_timer_badge_html(elapsed_sec: int, label: str) -> None:
+        """Render badge đồng hồ chuẩn Design System PrepAI."""
+        _render_quiz_timer_badge_html(elapsed_sec, label)
+
+    def _render_timer_badge(self, start_state_key: str, label: str) -> None:
+        """Hiển thị đồng hồ đếm thời gian bằng st.fragment (hoặc fallback tĩnh)."""
+        if _has_streamlit_context():
+            _quiz_live_timer_fragment(start_state_key, label)
+        else:
+            _quiz_live_timer_impl(start_state_key, label)
 
     @staticmethod
     def _format_markdown_explanation(text: str) -> str:

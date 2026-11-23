@@ -792,7 +792,7 @@ class GeminiAdapter(LLMApiAdapter):
                 config = self._build_fast_config(
                     model_name=model_to_use,
                     temperature=self.temperature,
-                    max_output_tokens=300,
+                    max_output_tokens=int(kwargs.get("max_output_tokens") or 512),
                 )
                 response = self._client.models.generate_content(
                     model=model_to_use,
