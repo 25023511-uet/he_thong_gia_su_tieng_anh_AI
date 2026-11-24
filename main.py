@@ -35,6 +35,7 @@ from ui.chatbot_widget import FloatingChatbotWidget
 from ui.dashboard_view import DashboardView
 from ui.graph_visualizer import GraphVisualizer
 from ui.chat_view import ChatTutorView
+from ui.listening_view import ListeningView
 from ui.quiz_view import QuizView
 from ui.reading_view import ReadingView
 from ui.speaking_view import SpeakingView
@@ -64,6 +65,17 @@ def main() -> None:
         auth_view.render()
         return
 
+    # Hiển thị thông báo flash sau rerun (ví dụ vừa đăng nhập / đăng ký)
+    flash_notice = st.session_state.pop("flash_notice", None)
+    if isinstance(flash_notice, (tuple, list)) and len(flash_notice) >= 2:
+        notice_kind, notice_msg = flash_notice[0], flash_notice[1]
+        if hasattr(st, "toast") and callable(st.toast):
+            st.toast(notice_msg, icon="✅" if notice_kind == "success" else "ℹ️")
+        elif notice_kind == "success":
+            st.success(notice_msg)
+        else:
+            st.info(notice_msg)
+
     # 4. Giao diện Thanh điều hướng bên trái (Commercial EdTech Left Sidebar)
     with st.sidebar:
         # A. Brand Header
@@ -74,7 +86,7 @@ def main() -> None:
                     <span>🎓</span> PrepAI English
                 </div>
                 <div style="font-size: 0.8rem; color: #64748B; margin-top: 2px;">
-                    Nền tảng Gia sư Ngữ pháp Thích ứng
+                    Gia sư Ngữ pháp &amp; Luyện thi IELTS AI
                 </div>
             </div>
             """,
@@ -97,87 +109,155 @@ def main() -> None:
         # C. Navigation Menu
         active_page = st.session_state.get("active_page", "DASHBOARD")
         has_done_diagnostic = getattr(current_user, "has_completed_diagnostic", False)
+        is_nav_locked = (not has_done_diagnostic) or (active_page == "DIAGNOSTIC")
 
         st.markdown(
             "<div style='font-size: 0.75rem; font-weight: 700; color: #64748B; text-transform: uppercase; margin-bottom: 6px;'>Phân hệ học tập</div>",
             unsafe_allow_html=True,
         )
+        if is_nav_locked:
+            st.caption("🔒 Hoàn thành Khảo sát Đầu vào (16 câu) để mở khóa thanh điều hướng.")
 
         if sac:
-            menu_idx_map = {"DASHBOARD": 0, "QUIZ": 1, "SPEAKING": 2, "READING": 3, "KNOWLEDGE_GRAPH": 4, "CHAT": 5}
-            cur_idx = menu_idx_map.get(active_page, 0)
+            menu_idx_map = {
+                "DASHBOARD": 1,
+                "QUIZ": 2,
+                "KNOWLEDGE_GRAPH": 3,
+                "SPEAKING": 5,
+                "READING": 6,
+                "LISTENING": 7,
+                "CHAT": 9,
+            }
+            cur_idx = menu_idx_map.get(active_page, 1)
+            nav_epoch = int(st.session_state.get("nav_menu_epoch", 0))
             selected_menu = sac.menu(
                 items=[
-                    sac.MenuItem("Tổng quan & Lộ trình", icon="compass", tag="Live"),
-                    sac.MenuItem("Phòng Luyện tập Thích ứng", icon="pencil-square", tag="5 câu"),
-                    sac.MenuItem("Luyện Nói Cùng AI", icon="mic", tag="AI"),
-                    sac.MenuItem("Luyện Đọc hiểu (Reading)", icon="book", tag="IELTS"),
-                    sac.MenuItem("Đồ thị Tri thức DAG", icon="diagram-3"),
-                    sac.MenuItem("Nhắn tin với Gia sư AI", icon="chat-dots"),
+                    sac.MenuItem(
+                        "NGỮ PHÁP THÍCH ỨNG",
+                        type="group",
+                        children=[
+                            sac.MenuItem("Tổng quan & Lộ trình", icon="compass", tag="Live", disabled=is_nav_locked),
+                            sac.MenuItem("Phòng Luyện tập Thích ứng", icon="pencil-square", disabled=is_nav_locked),
+                            sac.MenuItem("Đồ thị Tri thức DAG", icon="diagram-3", disabled=is_nav_locked),
+                        ],
+                    ),
+                    sac.MenuItem(
+                        "LUYỆN KỸ NĂNG IELTS",
+                        type="group",
+                        children=[
+                            sac.MenuItem("Luyện Nói Cùng AI", icon="mic", tag="AI", disabled=is_nav_locked),
+                            sac.MenuItem("Luyện Đọc hiểu (Reading)", icon="book", tag="40 câu", disabled=is_nav_locked),
+                            sac.MenuItem("Luyện Nghe hiểu (Listening)", icon="headphones", tag="40 câu", disabled=is_nav_locked),
+                        ],
+                    ),
+                    sac.MenuItem(
+                        "HỖ TRỢ AI",
+                        type="group",
+                        children=[
+                            sac.MenuItem("Nhắn tin với Gia sư AI", icon="chat-dots", disabled=is_nav_locked),
+                        ],
+                    ),
                 ],
                 index=cur_idx,
+                open_all=True,
                 color="#2563EB",
+                key=f"sidebar_sac_nav_menu_{nav_epoch}",
             )
             menu_page_map = {
                 "Tổng quan & Lộ trình": "DASHBOARD",
                 "Phòng Luyện tập Thích ứng": "QUIZ",
+                "Đồ thị Tri thức DAG": "KNOWLEDGE_GRAPH",
                 "Luyện Nói Cùng AI": "SPEAKING",
                 "Luyện Đọc hiểu (Reading)": "READING",
-                "Đồ thị Tri thức DAG": "KNOWLEDGE_GRAPH",
+                "Luyện Nghe hiểu (Listening)": "LISTENING",
                 "Nhắn tin với Gia sư AI": "CHAT",
             }
-            target_page = menu_page_map.get(selected_menu, "DASHBOARD")
-            if has_done_diagnostic and active_page != "DIAGNOSTIC" and target_page != active_page:
-                SessionStateManager.navigate_to(target_page)
-                st.rerun()
+            if not is_nav_locked and selected_menu in menu_page_map:
+                target_page = menu_page_map[selected_menu]
+                if target_page != active_page:
+                    st.session_state["active_page"] = target_page
+                    st.rerun()
         else:
-            nav_options = [
-                ("DASHBOARD", "🏠 Tổng quan & Lộ trình"),
-                ("QUIZ", "✍️ Phòng Luyện tập Thích ứng"),
-                ("SPEAKING", "🎙️ Luyện Nói Cùng AI"),
-                ("READING", "📖 Luyện Đọc hiểu (Reading)"),
-                ("KNOWLEDGE_GRAPH", "🗺️ Đồ thị Tri thức DAG"),
-                ("CHAT", "💬 Nhắn tin với Gia sư AI"),
+            nav_groups = [
+                (
+                    "NGỮ PHÁP THÍCH ỨNG",
+                    [
+                        ("DASHBOARD", "🏠 Tổng quan & Lộ trình"),
+                        ("QUIZ", "✍️ Phòng Luyện tập Thích ứng"),
+                        ("KNOWLEDGE_GRAPH", "🗺️ Đồ thị Tri thức DAG"),
+                    ],
+                ),
+                (
+                    "LUYỆN KỸ NĂNG IELTS",
+                    [
+                        ("SPEAKING", "🎙️ Luyện Nói Cùng AI"),
+                        ("READING", "📖 Luyện Đọc hiểu (Reading)"),
+                        ("LISTENING", "🎧 Luyện Nghe hiểu (Listening)"),
+                    ],
+                ),
+                (
+                    "HỖ TRỢ AI",
+                    [
+                        ("CHAT", "💬 Nhắn tin với Gia sư AI"),
+                    ],
+                ),
             ]
-            for page_key, label in nav_options:
-                is_active = (active_page == page_key)
-                button_type = "primary" if is_active else "secondary"
-                if st.button(
-                    label,
-                    key=f"nav_{page_key}",
-                    type=button_type,
-                    use_container_width=True,
-                    disabled=(not has_done_diagnostic or active_page == "DIAGNOSTIC"),
-                ):
-                    if active_page != page_key:
-                        SessionStateManager.navigate_to(page_key)
-                        st.rerun()
+            for group_title, group_items in nav_groups:
+                st.markdown(
+                    f"<div style='font-size:0.7rem; font-weight:700; color:#94A3B8; margin:8px 0 4px 0;'>{group_title}</div>",
+                    unsafe_allow_html=True,
+                )
+                for page_key, label in group_items:
+                    is_active = (active_page == page_key)
+                    button_type = "primary" if is_active else "secondary"
+                    if st.button(
+                        label,
+                        key=f"nav_{page_key}",
+                        type=button_type,
+                        use_container_width=True,
+                        disabled=is_nav_locked,
+                    ):
+                        if active_page != page_key:
+                            SessionStateManager.navigate_to(page_key)
+                            st.rerun()
 
         st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
 
-        # D. Current Goal
-        target_id = st.session_state.get("selected_target_node_id", "N8")
-        target_name_map = {
-            "N1": "N1 • Động từ To Be (am/is/are)",
-            "N2": "N2 • Trợ động từ (Do/Does/Did)",
-            "N3": "N3 • Động từ Bất quy tắc & V3",
-            "N4": "N4 • Thì Hiện tại đơn",
-            "N5": "N5 • Thì Hiện tại tiếp diễn",
-            "N6": "N6 • Thì Quá khứ đơn",
-            "N7": "N7 • Thì Hiện tại hoàn thành",
-            "N8": "N8 • Câu bị động cơ bản",
-        }
-        target_display = target_name_map.get(target_id, f"{target_id} • Chuyên đề mục tiêu")
-
-        if sac:
-            sac.alert(
-                label="Mục tiêu chinh phục:",
-                description=target_display,
-                color="info",
-                icon="bullseye",
-            )
+        # D. Current Goal / Contextual Mode Card
+        if active_page in ("SPEAKING", "READING", "LISTENING"):
+            mode_labels = {
+                "SPEAKING": ("Luyện Nói AI", "Chấm phát âm IPA, độ trôi chảy & gợi ý diễn đạt bản xứ."),
+                "READING": ("IELTS Reading", "Hỗ trợ Full Test 40 câu / 60 phút & AI phân tích bẫy đề."),
+                "LISTENING": ("IELTS Listening", "4 Recordings chuẩn Cambridge & AI giải thích Audioscript."),
+            }
+            mode_title, mode_desc = mode_labels[active_page]
+            if sac:
+                sac.alert(label=f"Chế độ {mode_title}:", description=mode_desc, color="info", icon="award")
+            else:
+                st.info(f"🏅 {mode_title}: {mode_desc}")
         else:
-            st.info(f"🎯 Mục tiêu: {target_display}")
+            target_id = st.session_state.get("selected_target_node_id", "N8")
+            target_name_map = {
+                "N1": "N1 • Động từ To Be (am/is/are)",
+                "N2": "N2 • Trợ động từ (Do/Does/Did)",
+                "N3": "N3 • Động từ Bất quy tắc & V3",
+                "N4": "N4 • Thì Hiện tại đơn",
+                "N5": "N5 • Thì Hiện tại tiếp diễn",
+                "N6": "N6 • Thì Quá khứ đơn",
+                "N7": "N7 • Thì Hiện tại hoàn thành",
+                "N8": "N8 • Câu bị động cơ bản",
+            }
+            target_display = target_name_map.get(target_id, f"{target_id} • Chuyên đề mục tiêu")
+
+            if sac:
+                sac.alert(
+                    label="Mục tiêu ngữ pháp:",
+                    description=target_display,
+                    color="info",
+                    icon="bullseye",
+                )
+            else:
+                st.info(f"🎯 Mục tiêu: {target_display}")
 
         st.markdown("<div style='height: 20px;'></div>", unsafe_allow_html=True)
 
@@ -211,6 +291,9 @@ def main() -> None:
     elif active_page == "READING":
         reading_view = ReadingView(reading_controller=container.reading_controller)
         reading_view.render(user_id=user_id)
+    elif active_page == "LISTENING":
+        listening_view = ListeningView(listening_controller=container.listening_controller)
+        listening_view.render(user_id=user_id)
     elif active_page == "CHAT":
         chat_view = ChatTutorView(tutor_controller=container.tutor_controller)
         chat_view.render(user_id=user_id, user_full_name=current_user.full_name)
@@ -223,8 +306,13 @@ def main() -> None:
         )
         dashboard_view.render(user_id=user_id)
 
-    # 6. Hiển thị Cửa sổ AI Chatbot Hỏi đáp nổi toàn cục trên các màn hình khác (ẩn khi đang ở trang CHAT)
-    if active_page != "CHAT":
+    # 6. Hiển thị Cửa sổ AI Chatbot Hỏi đáp nổi toàn cục trên các màn hình (ẩn ở CHAT và lúc đang làm bài thi Reading/Listening)
+    hide_floating_chatbot = (
+        active_page == "CHAT"
+        or (active_page == "READING" and bool(st.session_state.get("reading_in_progress")))
+        or (active_page == "LISTENING" and bool(st.session_state.get("listening_in_progress")))
+    )
+    if not hide_floating_chatbot:
         chatbot_widget = FloatingChatbotWidget(tutor_controller=container.tutor_controller)
         chatbot_widget.render(user_id=user_id, user_full_name=current_user.full_name)
 
@@ -338,12 +426,20 @@ def _render_knowledge_graph_page(container: Any, user_id: int) -> None:
                     focus_node_id=focus_node_id,
                 )
             elif "hổng kiến thức" in active_filter:
+                weak_gaps = [
+                    nid
+                    for nid, prog in progress_map.items()
+                    if getattr(prog, "is_unlocked", True) and prog.weakness_score > 3.5
+                ]
+                if progress_map and not weak_gaps:
+                    st.success("🎉 Hiện tại bạn chưa có lỗ hổng kiến thức nào ở các chuyên đề đã mở khóa!")
                 dot_code = GraphVisualizer.build_graphviz_dot(
                     graph=graph,
                     progress_map=progress_map,
                     learning_path=None,
                     target_node_id=target_node_id,
-                    focus_node_id=None,
+                    focus_node_id=focus_node_id,
+                    only_weak_nodes=True,
                 )
             else:
                 dot_code = GraphVisualizer.build_graphviz_dot(
@@ -355,6 +451,7 @@ def _render_knowledge_graph_page(container: Any, user_id: int) -> None:
                 )
             st.graphviz_chart(dot_code, use_container_width=True)
             GraphVisualizer.render_legend()
+            st.caption("💡 Chọn một chuyên đề ở thanh bên phải để xem chi tiết điểm yếu, đặt làm mục tiêu hoặc vào luyện tập ngay.")
 
     with col_inspector:
         sel_node = st.session_state["selected_inspector_node"]
@@ -391,18 +488,15 @@ def _render_knowledge_graph_page(container: Any, user_id: int) -> None:
 
             st.progress(m_pct / 100.0)
 
-            # Quan hệ phụ thuộc DAG (Prerequisites & Unlocks) giống ui_preview_demo
-            prereqs_map = {
-                "N1": ([], ["N4", "N5", "N8"]),
-                "N2": ([], ["N4", "N6"]),
-                "N3": ([], ["N6", "N7", "N8"]),
-                "N4": (["N1", "N2"], ["N7"]),
-                "N5": (["N1"], []),
-                "N6": (["N2", "N3"], []),
-                "N7": (["N3", "N4"], []),
-                "N8": (["N1", "N3"], []),
-            }
-            prereqs_list, unlocks_list = prereqs_map.get(sel_node, ([], []))
+            # Đọc quan hệ phụ thuộc DAG trực tiếp từ mô hình KnowledgeGraph
+            all_graph_nodes = graph.get_all_nodes() if hasattr(graph, "get_all_nodes") else {}
+            sel_graph_node = all_graph_nodes.get(sel_node)
+            prereqs_list = list(sel_graph_node.prerequisite_ids) if sel_graph_node else []
+            unlocks_list = sorted(
+                nid
+                for nid, node_obj in all_graph_nodes.items()
+                if sel_node in (getattr(node_obj, "prerequisite_ids", None) or [])
+            )
             prereqs_str = ", ".join(prereqs_list) if prereqs_list else "Không (Nút gốc nền tảng)"
             unlocks_str = ", ".join(unlocks_list) if unlocks_list else "Chuyên đề tổng hợp cuối"
 
@@ -414,9 +508,12 @@ def _render_knowledge_graph_page(container: Any, user_id: int) -> None:
             st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
             if st.button(f"🎯 Đặt {sel_node} làm Chuyên đề Mục tiêu", key=f"btn_set_target_{sel_node}", use_container_width=True):
                 st.session_state["selected_target_node_id"] = sel_node
+                st.session_state["current_learning_path"] = None
                 if container.navigation_controller:
-                    container.navigation_controller.select_target_topic(user_id=user_id, target_node_id=sel_node)
-                st.success(f"Đã đặt {sel_node} làm mục tiêu!")
+                    res_nav = container.navigation_controller.select_target_topic(user_id=user_id, target_node_id=sel_node)
+                    if res_nav.success and res_nav.data:
+                        st.session_state["current_learning_path"] = res_nav.data
+                st.session_state["flash_notice"] = ("success", f"Đã đặt {sel_node} làm mục tiêu chinh phục mới!")
                 st.rerun()
 
             if not is_unlocked:

@@ -86,9 +86,10 @@ class QuizView:
             for q in session.questions
         )
         if is_ai:
+            q_count = len(session.questions)
             st.session_state["quiz_generation_alert"] = (
                 "success",
-                "✨ Đã sinh thành công 5 câu hỏi mới bằng AI!",
+                f"✨ Đã sinh thành công {q_count} câu hỏi mới bằng AI!",
             )
         else:
             st.session_state["quiz_generation_alert"] = (
@@ -216,52 +217,36 @@ class QuizView:
 
         questions = active_session.questions if hasattr(active_session, "questions") else []
         is_submitted = st.session_state.get("quiz_submitted", False)
+        draft_answers = st.session_state.get("draft_answers", {})
+        answered_quiz_count = sum(1 for q in questions if draft_answers.get(q.question_id))
 
         if not is_submitted and st.session_state.get("quiz_start_time") is None:
             st.session_state["quiz_start_time"] = time.time()
 
-        # Header phòng luyện tập
-        col_hdr_left, col_hdr_right = st.columns([3, 1.5])
-        with col_hdr_left:
-            st.markdown(
-                """
-                <div style="margin-bottom: 12px;">
-                    <h1 style="margin: 0; font-size: 1.5rem; font-weight: 800; color: #0F172A;">
-                        ✍️ Phòng Luyện tập Ngữ pháp Thích ứng
-                    </h1>
-                    <p style="margin: 4px 0 0 0; color: #475569; font-size: 0.95rem;">
-                        Chọn một phương án chính xác nhất. Gia sư AI sẽ hướng dẫn và phân tích ngay khi bạn cần.
-                    </p>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-            if not is_submitted:
+        # Header phòng luyện tập (loại bỏ nút sinh đề AI trùng lặp ở góc trên)
+        st.markdown(
+            """
+            <div style="margin-bottom: 10px;">
+                <h1 style="margin: 0; font-size: 1.5rem; font-weight: 800; color: #0F172A;">
+                    ✍️ Phòng Luyện tập Ngữ pháp Thích ứng
+                </h1>
+                <p style="margin: 4px 0 0 0; color: #475569; font-size: 0.95rem;">
+                    Chọn một phương án chính xác nhất. Gia sư AI sẽ hướng dẫn và phân tích ngay khi bạn cần.
+                </p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        if not is_submitted:
+            col_timer, col_prog = st.columns([2.5, 1.5])
+            with col_timer:
                 self._render_timer_badge("quiz_start_time", "⏱️ Thời gian làm bài:")
-        with col_hdr_right:
-            # Nút bấm sinh thêm câu hỏi thích ứng bằng AI (GenAI Exercise Generator)
-            if not is_submitted:
-                is_curr_locked = bool(current_topic in progress_map and not progress_map[current_topic].is_unlocked)
-                if st.button("✨ AI Sinh thêm đề mới", key="btn_gen_ai_quiz", use_container_width=True, disabled=is_curr_locked):
-                    if self.quiz_controller and hasattr(self.quiz_controller, "start_remedial_quiz"):
-                        with st.spinner("🤖 Gia sư AI đang thiết kế bộ 5 câu hỏi mới theo điểm yếu..."):
-                            res = self.quiz_controller.start_remedial_quiz(
-                                user_id=user_id,
-                                node_id=current_topic,
-                                count=5,
-                                use_ai_generation=True,
-                            )
-                            if res.success and res.data:
-                                SessionStateManager.reset_quiz_session_state()
-                                st.session_state["active_quiz_session"] = res.data
-                                st.session_state["quiz_start_time"] = time.time()
-                                self._record_quiz_generation_alert(res.data)
-                            else:
-                                st.session_state["quiz_generation_alert"] = (
-                                    "warning",
-                                    "⚠️ Không thể kết nối Gemini AI để sinh đề mới, hệ thống đang tạm dùng ngân hàng câu hỏi dự phòng.",
-                                )
-                        st.rerun()
+            with col_prog:
+                st.markdown(
+                    f"<div style='text-align:right; font-size:0.9rem; font-weight:700; color:#334155; padding-top:4px;'>"
+                    f"📝 Đã chọn: <span style='color:#1D4ED8;'>{answered_quiz_count} / {len(questions)}</span> câu</div>",
+                    unsafe_allow_html=True,
+                )
 
         # Thanh công cụ chọn chuyên đề & Sinh đề mới bằng AI
         topic_options = {
@@ -302,7 +287,7 @@ class QuizView:
                     st.rerun()
             with col_btn:
                 st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
-                if st.button("✨ Sinh đề mới bằng AI", key="btn_generate_ai_quiz", type="primary", use_container_width=True, disabled=is_chosen_locked):
+                if st.button("✨ Sinh đề mới bằng AI", key="btn_generate_ai_quiz", type="secondary", use_container_width=True, disabled=is_chosen_locked):
                     SessionStateManager.reset_quiz_session_state()
                     st.session_state["current_quiz_topic"] = chosen_node
                     if self.quiz_controller and hasattr(self.quiz_controller, "start_remedial_quiz"):
@@ -405,27 +390,31 @@ class QuizView:
                             unsafe_allow_html=True,
                         )
 
-                        # Nút bấm mở giải thích của Gia sư AI
-                        col_ai_btn, _ = st.columns([1.8, 2.2])
-                        with col_ai_btn:
-                            if st.button(
-                                "💡 Giải thích chi tiết từ Gia sư AI",
-                                key=f"btn_explain_s{session_tag}_q_{q.question_id}",
-                                use_container_width=True,
-                            ):
-                                self.on_click_explain_error(
-                                    user_id=user_id,
-                                    question_id=q.question_id or idx,
-                                    wrong_option=user_ans or "A",
-                                    session_id=active_session.session_id or 1,
-                                    question=q,
-                                    node_name=q.node_id,
-                                )
+                    ai_btn_label = (
+                        "💡 Xem Gia sư AI giải thích quy tắc"
+                        if is_correct
+                        else "💡 Giải thích chi tiết từ Gia sư AI"
+                    )
+                    col_ai_btn, _ = st.columns([1.9, 2.1])
+                    with col_ai_btn:
+                        if st.button(
+                            ai_btn_label,
+                            key=f"btn_explain_s{session_tag}_q_{q.question_id}",
+                            use_container_width=True,
+                        ):
+                            self.on_click_explain_error(
+                                user_id=user_id,
+                                question_id=q.question_id or idx,
+                                wrong_option=user_ans or q.correct_option or "A",
+                                session_id=active_session.session_id or 1,
+                                question=q,
+                                node_name=q.node_id,
+                            )
 
-                        # Render khung giải thích nếu đã có trong cache
-                        ai_cache: Dict[int, ExplanationResult] = st.session_state.get("ai_explanations_cache", {})
-                        if q.question_id in ai_cache:
-                            self.render_ai_explanation_box(ai_cache[q.question_id])
+                    # Render khung giải thích nếu đã có trong cache
+                    ai_cache: Dict[int, ExplanationResult] = st.session_state.get("ai_explanations_cache", {})
+                    if q.question_id in ai_cache:
+                        self.render_ai_explanation_box(ai_cache[q.question_id])
 
         st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
 
@@ -435,9 +424,13 @@ class QuizView:
             if not is_submitted:
                 if st.button("📤 Hoàn thành & Nộp bài", type="primary", use_container_width=True):
                     submitted_draft = st.session_state.get("draft_answers", {})
-                    missing_count = sum(1 for q in questions if not submitted_draft.get(q.question_id))
-                    if missing_count > 0:
-                        st.warning(f"Bạn còn {missing_count} câu chưa chọn đáp án. Hãy hoàn thành hết các câu nhé!")
+                    missing_nums = [
+                        str(i) for i, q in enumerate(questions, start=1) if not submitted_draft.get(q.question_id)
+                    ]
+                    if missing_nums:
+                        st.warning(
+                            f"Bạn còn {len(missing_nums)} câu chưa chọn đáp án: Câu {', '.join(missing_nums)}. Hãy hoàn thành hết các câu nhé!"
+                        )
                     else:
                         self.handle_submission(
                             user_id=user_id,
@@ -573,14 +566,15 @@ class QuizView:
         """Xử lý sự kiện yêu cầu AI giải thích nguyên nhân làm sai (INT-06)"""
         if self.tutor_controller and hasattr(self.tutor_controller, "get_error_explanation"):
             try:
-                res = self.tutor_controller.get_error_explanation(
-                    user_id=user_id,
-                    question_id=question_id,
-                    wrong_option=wrong_option,
-                    session_id=session_id,
-                    question=question,
-                    node_name=node_name,
-                )
+                with st.spinner("🤖 Gia sư AI đang phân tích câu hỏi này..."):
+                    res = self.tutor_controller.get_error_explanation(
+                        user_id=user_id,
+                        question_id=question_id,
+                        wrong_option=wrong_option,
+                        session_id=session_id,
+                        question=question,
+                        node_name=node_name,
+                    )
                 if res.success and res.data:
                     cache = st.session_state.get("ai_explanations_cache", {})
                     cache[question_id] = res.data
@@ -672,10 +666,21 @@ Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi �
             unsafe_allow_html=True,
         )
 
-        if not is_submitted:
-            self._render_timer_badge("diag_start_time", "⏱️ Thời gian khảo sát:")
-
         diag_answers = st.session_state.get("diag_answers", {})
+        answered_diag_count = sum(
+            1 for idx, q in enumerate(questions, start=1) if diag_answers.get(q.question_id or idx)
+        )
+
+        if not is_submitted:
+            col_d_timer, col_d_prog = st.columns([2.5, 1.5])
+            with col_d_timer:
+                self._render_timer_badge("diag_start_time", "⏱️ Thời gian khảo sát:")
+            with col_d_prog:
+                st.markdown(
+                    f"<div style='text-align:right; font-size:0.9rem; font-weight:700; color:#334155; padding-top:4px;'>"
+                    f"📝 Tiến độ khảo sát: <span style='color:#1D4ED8;'>{answered_diag_count} / {len(questions)}</span> câu</div>",
+                    unsafe_allow_html=True,
+                )
 
         if is_submitted:
             last_res: Optional[QuizGradingResult] = st.session_state.get("last_diag_result")
@@ -692,7 +697,39 @@ Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi �
                 )
             else:
                 st.success(f"🎉 Đã ghi nhận bài khảo sát đầu vào của bạn{time_suffix}!")
-            st.info("💡 Hệ thống đã phân tích ma trận điểm yếu N1..N8 và sẵn sàng thiết lập Lộ trình học cá nhân hóa cho bạn.")
+
+            # Bảng tóm tắt năng lực 8 chuyên đề N1..N8 ngay sau khi nộp khảo sát
+            node_stats: Dict[str, List[int]] = {}
+            for idx, q in enumerate(questions, start=1):
+                nid = str(getattr(q, "node_id", "N1") or "N1")
+                q_key_stat = q.question_id or idx
+                chosen = diag_answers.get(q_key_stat, "")
+                bucket = node_stats.setdefault(nid, [0, 0])
+                bucket[1] += 1
+                if chosen and chosen == getattr(q, "correct_option", ""):
+                    bucket[0] += 1
+
+            if node_stats:
+                st.markdown("**📊 Kết quả quét kiến thức 8 chuyên đề (N1 – N8):**")
+                sorted_nodes = sorted(node_stats.keys())
+                for row_start in range(0, len(sorted_nodes), 4):
+                    row_cols = st.columns(4)
+                    for col_idx, nid in enumerate(sorted_nodes[row_start : row_start + 4]):
+                        ok_cnt, tot_cnt = node_stats[nid]
+                        is_ok = tot_cnt > 0 and ok_cnt == tot_cnt
+                        card_bg = "#F0FDF4" if is_ok else ("#FEF3C7" if ok_cnt > 0 else "#FEF2F2")
+                        card_fg = "#15803D" if is_ok else ("#B45309" if ok_cnt > 0 else "#B91C1C")
+                        card_lbl = "Vững" if is_ok else ("Cần ôn" if ok_cnt > 0 else "Hổng")
+                        with row_cols[col_idx]:
+                            st.markdown(
+                                f"<div style='background:{card_bg}; border:1px solid {card_fg}33; border-radius:8px; padding:8px 12px; margin-bottom:8px;'>"
+                                f"<div style='font-size:0.8rem; font-weight:800; color:{card_fg};'>{html.escape(nid)} • {card_lbl}</div>"
+                                f"<div style='font-size:0.86rem; color:#1E293B; font-weight:600;'>Đúng {ok_cnt}/{tot_cnt} câu</div>"
+                                f"</div>",
+                                unsafe_allow_html=True,
+                            )
+
+            st.info("💡 Hệ thống đã thiết lập Lộ trình học cá nhân hóa dựa trên kết quả khảo sát bên trên.")
             if st.button("🚀 Vào Bảng điều khiển & Xem Lộ trình học ngay", type="primary", use_container_width=True):
                 user = SessionStateManager.get_current_user()
                 if user:
@@ -753,15 +790,38 @@ Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi �
                     diag_answers[q_key] = chosen_key
                     st.session_state["diag_answers"] = diag_answers
 
+                if is_submitted:
+                    chosen_ans = diag_answers.get(q_key, "")
+                    corr_ans = getattr(q, "correct_option", "")
+                    static_expl = getattr(q, "static_explanation", "") or ""
+                    if chosen_ans and chosen_ans == corr_ans:
+                        st.markdown(
+                            f"<div style='background:#DCFCE7; border:1px solid #86EFAC; border-radius:8px; padding:8px 12px; margin-top:8px; color:#15803D; font-size:0.88rem;'>"
+                            f"✅ <strong>Chính xác</strong> • Đáp án đúng: <strong>{html.escape(str(corr_ans))}</strong>"
+                            f"{'<br/><span style=\"color:#334155;\">' + html.escape(static_expl) + '</span>' if static_expl else ''}"
+                            f"</div>",
+                            unsafe_allow_html=True,
+                        )
+                    else:
+                        st.markdown(
+                            f"<div style='background:#FFE4E6; border:1px solid #FDA4AF; border-radius:8px; padding:8px 12px; margin-top:8px; color:#BE123C; font-size:0.88rem;'>"
+                            f"❌ <strong>Chưa chính xác</strong> • Bạn chọn: <strong>{html.escape(str(chosen_ans or 'Chưa chọn'))}</strong> • Đáp án đúng: <strong>{html.escape(str(corr_ans))}</strong>"
+                            f"{'<br/><span style=\"color:#334155;\">' + html.escape(static_expl) + '</span>' if static_expl else ''}"
+                            f"</div>",
+                            unsafe_allow_html=True,
+                        )
+
         st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
         if not is_submitted:
             if st.button("📤 Hoàn thành & Nộp bài Khảo sát Đầu vào", type="primary", use_container_width=True):
                 current_diag_answers = st.session_state.get("diag_answers", {})
-                missing_diag = sum(
-                    1 for idx, q in enumerate(questions, start=1) if not current_diag_answers.get(q.question_id or idx)
-                )
-                if missing_diag > 0:
-                    st.warning(f"Bạn còn {missing_diag} câu chưa chọn đáp án. Hãy hoàn thành hết bài khảo sát nhé!")
+                missing_diag_nums = [
+                    str(idx) for idx, q in enumerate(questions, start=1) if not current_diag_answers.get(q.question_id or idx)
+                ]
+                if missing_diag_nums:
+                    st.warning(
+                        f"Bạn còn {len(missing_diag_nums)} câu chưa chọn đáp án: Câu {', '.join(missing_diag_nums)}. Hãy hoàn thành hết bài khảo sát nhé!"
+                    )
                     return
 
                 diag_start = st.session_state.get("diag_start_time")

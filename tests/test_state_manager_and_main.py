@@ -149,19 +149,30 @@ def test_inject_custom_css_tokens():
     for token in required_tokens:
         assert token in css_string, f"Thiếu token thiết kế bắt buộc: {token}"
 
+    # Đảm bảo Popover nổi được cô lập theo anchor, không kéo nhầm Popover trên Dashboard
+    assert ".st-key-floating_chatbot_anchor div[data-testid=\"stPopover\"]" in css_string
+    assert "\n        div[data-testid=\"stPopover\"] {" not in css_string
+
 
 def test_chat_tutor_view_state_management():
-    """Kiểm tra khởi tạo và duy trì trạng thái hội thoại của ChatTutorView"""
+    """Kiểm tra khởi tạo và duy trì trạng thái hội thoại cá nhân hóa của ChatTutorView"""
     import streamlit as st
+    from ui.state_manager import SessionStateManager
+
     st.session_state = {}
+    SessionStateManager.initialize_state()
+    assert st.session_state["nav_menu_epoch"] == 0
+    SessionStateManager.navigate_to("READING")
+    assert st.session_state["nav_menu_epoch"] == 1
 
     from ui.chat_view import ChatTutorView
 
     chat_view = ChatTutorView()
+    # Khi mới initialize_state, tin nhắn đầu là default greeting -> phải tự thay bằng tên học viên
     chat_view._ensure_chat_state("Nguyễn Học Viên")
 
     assert "chatbot_conversation_id" in st.session_state
     assert "chatbot_messages" in st.session_state
-    assert len(st.session_state["chatbot_messages"]) >= 1
+    assert len(st.session_state["chatbot_messages"]) == 1
     assert st.session_state["chatbot_messages"][0]["role"] == "assistant"
     assert "Nguyễn Học Viên" in st.session_state["chatbot_messages"][0]["content"]

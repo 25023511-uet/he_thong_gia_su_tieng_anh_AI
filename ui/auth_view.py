@@ -68,8 +68,18 @@ class AuthView:
                         response = self.auth_controller.login(username=username, password=password)
                         if response.success and response.data:
                             SessionStateManager.set_current_user(response.data)
-                            SessionStateManager.navigate_to("DASHBOARD")
-                            st.success(f"Chào mừng {response.data.full_name} quay trở lại!")
+                            if not getattr(response.data, "has_completed_diagnostic", False):
+                                SessionStateManager.navigate_to("DIAGNOSTIC")
+                                st.session_state["flash_notice"] = (
+                                    "info",
+                                    "Bạn chưa hoàn thành Khảo sát Đầu vào (16 câu). Hãy hoàn thành để hệ thống xây dựng lộ trình cá nhân hóa!",
+                                )
+                            else:
+                                SessionStateManager.navigate_to("DASHBOARD")
+                                st.session_state["flash_notice"] = (
+                                    "success",
+                                    f"Chào mừng {response.data.full_name} quay trở lại!",
+                                )
                             st.rerun()
                         else:
                             st.error(response.message or "Đăng nhập không thành công.")
@@ -90,7 +100,10 @@ class AuthView:
                     )
                     SessionStateManager.set_current_user(user)
                     SessionStateManager.navigate_to("DASHBOARD")
-                    st.success(f"Chào mừng {user.full_name} đã đăng nhập!")
+                    st.session_state["flash_notice"] = (
+                        "success",
+                        f"Chào mừng {user.full_name} đã đăng nhập!",
+                    )
                     st.rerun()
 
         # Nút hỗ trợ đăng nhập nhanh cho giảng viên / ban giám khảo chấm thi
@@ -134,15 +147,20 @@ class AuthView:
 
             SessionStateManager.set_current_user(demo_user)
             SessionStateManager.navigate_to("DASHBOARD")
+            st.session_state["flash_notice"] = (
+                "success",
+                f"Đã đăng nhập tài khoản Demo: {demo_user.full_name}!",
+            )
             st.rerun()
 
     def _render_register_tab(self) -> None:
         """Render form đăng ký tài khoản mới"""
         with st.form("form_register", clear_on_submit=False):
             full_name = st.text_input("Họ và tên học sinh", placeholder="Ví dụ: Nguyễn Văn An")
-            username = st.text_input("Tên đăng nhập mong muốn", placeholder="Từ 3-50 ký tự")
+            username = st.text_input("Tên đăng nhập mong muốn", placeholder="Từ 3-50 ký tự, không chứa dấu cách")
             password = st.text_input("Mật khẩu bảo mật", type="password", placeholder="Tối thiểu 6 ký tự")
             confirm_pwd = st.text_input("Xác nhận lại mật khẩu", type="password", placeholder="Nhập lại mật khẩu")
+            st.caption("Tên đăng nhập 3–50 ký tự không dấu cách • Mật khẩu tối thiểu 6 ký tự.")
             submitted = st.form_submit_button("Hoàn tất đăng ký", type="primary", use_container_width=True)
 
             if submitted:
@@ -164,13 +182,23 @@ class AuthView:
                             SessionStateManager.set_current_user(response.data)
                             if not response.data.has_completed_diagnostic:
                                 SessionStateManager.navigate_to("DIAGNOSTIC")
-                                st.success("Đăng ký thành công! Đang chuyển đến Bài kiểm tra khảo sát đầu vào...")
+                                st.session_state["flash_notice"] = (
+                                    "info",
+                                    "Đăng ký thành công! Vui lòng hoàn thành Khảo sát Đầu vào (16 câu) để tạo lộ trình.",
+                                )
                             else:
                                 SessionStateManager.navigate_to("DASHBOARD")
-                                st.success("Đăng ký tài khoản thành công! Đang chuyển hướng...")
+                                st.session_state["flash_notice"] = (
+                                    "success",
+                                    f"Chào mừng {response.data.full_name} gia nhập PrepAI!",
+                                )
                             st.rerun()
                         else:
-                            st.error(response.message or "Đăng ký không thành công.")
+                            err_msg = response.message or "Đăng ký không thành công."
+                            if "tồn tại" in err_msg.lower() or "đã" in err_msg.lower():
+                                st.error(f"{err_msg} Nếu đã có tài khoản, hãy chuyển sang tab 🔑 Đăng nhập.")
+                            else:
+                                st.error(err_msg)
                     except Exception as e:
                         st.error(f"Lỗi đăng ký: {e}")
                 else:
@@ -185,5 +213,8 @@ class AuthView:
                     )
                     SessionStateManager.set_current_user(new_user)
                     SessionStateManager.navigate_to("DIAGNOSTIC")
-                    st.success("Tạo tài khoản thành công! Đang chuyển đến Bài kiểm tra khảo sát đầu vào...")
+                    st.session_state["flash_notice"] = (
+                        "info",
+                        "Tạo tài khoản thành công! Vui lòng làm Bài kiểm tra khảo sát đầu vào.",
+                    )
                     st.rerun()

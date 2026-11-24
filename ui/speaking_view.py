@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 import streamlit as st
 
 from models.enums import SpeakingPracticeMode, WordPronunciationStatus
+from ui.ielts_shared import render_tts_button
 
 
 class SpeakingView:
@@ -81,6 +82,12 @@ class SpeakingView:
         options = {f"[{p.get('level', 'A1')}] {p.get('title', 'Prompt')}": p for p in prompts}
         selected_label = st.selectbox("Chọn câu mẫu luyện đọc:", list(options.keys()), key="select_prompt_read_aloud")
         selected_prompt = options.get(selected_label, next(iter(options.values())))
+        prompt_id = selected_prompt.get("id", "RA-01")
+
+        # Xóa kết quả chấm điểm cũ nếu người dùng vừa đổi sang câu mẫu khác
+        if st.session_state.get("_prev_read_aloud_prompt_id") not in (None, prompt_id):
+            st.session_state["last_read_aloud_result"] = None
+        st.session_state["_prev_read_aloud_prompt_id"] = prompt_id
 
         escaped_level = html.escape(str(selected_prompt.get("level", "")))
         escaped_sample_text = html.escape(str(selected_prompt.get("sample_text", "")))
@@ -88,13 +95,19 @@ class SpeakingView:
 
         st.markdown(
             f"""
-            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px; margin: 15px 0;">
+            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px; margin: 15px 0 8px 0;">
                 <div style="font-size: 0.8rem; font-weight: 700; color: #3B82F6; text-transform: uppercase;">Câu mẫu chuẩn ({escaped_level}):</div>
                 <div style="font-size: 1.25rem; font-weight: 700; color: #1E293B; margin: 8px 0;">"{escaped_sample_text}"</div>
                 <div style="font-size: 0.85rem; color: #64748B;">💡 <strong>Lưu ý phát âm:</strong> {escaped_tips}</div>
             </div>
             """,
             unsafe_allow_html=True,
+        )
+        render_tts_button(
+            text=str(selected_prompt.get("sample_text", "")),
+            widget_id=f"ra_{prompt_id}",
+            play_label="🔊 Nghe đọc mẫu chuẩn",
+            include_pause=False,
         )
 
         is_demo_mode = st.checkbox(
@@ -110,7 +123,6 @@ class SpeakingView:
 
         if is_demo_mode:
             st.info("ℹ️ Chế độ Demo: Hệ thống sử dụng âm thanh giả lập chuẩn WAV để kiểm tra thuật toán so khớp ngữ âm.")
-            prompt_id = selected_prompt.get("id", "RA-01")
             raw_sample = str(selected_prompt.get("sample_text", ""))
 
             scenario_choice = st.radio(
@@ -137,13 +149,13 @@ class SpeakingView:
             if (
                 scenario_tracker_key not in st.session_state
                 or st.session_state[scenario_tracker_key] != scenario_choice
+                or input_key not in st.session_state
             ):
                 st.session_state[scenario_tracker_key] = scenario_choice
                 st.session_state[input_key] = default_demo_spoken
 
             demo_transcript = st.text_input(
                 "Nội dung nhận dạng giọng nói giả lập (STT Transcript):",
-                value=default_demo_spoken,
                 key=input_key,
                 help="Bạn có thể chỉnh sửa câu này để kiểm tra xem hệ thống phát hiện từ đúng / sai / thừa / thiếu như thế nào.",
             )
@@ -216,6 +228,15 @@ class SpeakingView:
         st.markdown(f"**Văn bản AI nghe được:** *\"{escaped_transcript}\"*")
 
         st.markdown("#### 🔍 Chi tiết từng từ:")
+        st.markdown(
+            "<div style='font-size:0.8rem; color:#475569; margin-bottom:8px;'>"
+            "Chú giải: <span style='color:#15803D; font-weight:600;'>✅ Đọc chuẩn</span> • "
+            "<span style='color:#B91C1C; font-weight:600;'>⚠️ Phát âm lệch</span> • "
+            "<span style='color:#64748B;'>❌ Bỏ sót từ</span> • "
+            "<span style='color:#B45309; font-weight:600;'>+Từ đọc thừa</span>"
+            "</div>",
+            unsafe_allow_html=True,
+        )
         words_html = []
         for w in res.word_breakdown:
             w_text = html.escape(str(w.word or ""))
@@ -284,6 +305,12 @@ class SpeakingView:
         options = {f"[{p.get('level', 'A2')}] {p.get('title', 'Topic')}": p for p in prompts}
         selected_label = st.selectbox("Chọn chủ đề giao tiếp:", list(options.keys()), key="select_topic_speech")
         selected_prompt = options.get(selected_label, next(iter(options.values())))
+        topic_id = selected_prompt.get("id", "TOPIC-01")
+
+        # Xóa kết quả chấm bài nói tự do cũ khi đổi chủ đề
+        if st.session_state.get("_prev_topic_prompt_id") not in (None, topic_id):
+            st.session_state["last_topic_result"] = None
+        st.session_state["_prev_topic_prompt_id"] = topic_id
 
         escaped_title = html.escape(str(selected_prompt.get("title", "")))
         escaped_guide = html.escape(str(selected_prompt.get("sample_text", "")))

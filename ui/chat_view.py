@@ -9,6 +9,8 @@ from __future__ import annotations
 from typing import Any, Optional
 import streamlit as st
 
+from ui.state_manager import SessionStateManager
+
 
 class ChatTutorView:
     """
@@ -21,24 +23,8 @@ class ChatTutorView:
 
     @staticmethod
     def _ensure_chat_state(user_full_name: str = "Học viên") -> None:
-        """Đảm bảo khởi tạo lịch sử tin nhắn và conversation_id trong session_state"""
-        if "chatbot_conversation_id" not in st.session_state:
-            st.session_state["chatbot_conversation_id"] = ""
-
-        if "chatbot_messages" not in st.session_state or not st.session_state["chatbot_messages"]:
-            st.session_state["chatbot_messages"] = [
-                {
-                    "role": "assistant",
-                    "content": (
-                        f"👋 Xin chào **{user_full_name}**! Tôi là **Gia sư Ngữ pháp AI** của PrepAI.\n\n"
-                        "Tôi có thể hỗ trợ bạn trực tiếp:\n"
-                        "- 💡 **Giải thích lý thuyết:** Quy tắc các thì, trợ động từ, câu bị động, động từ bất quy tắc...\n"
-                        "- 🔍 **Giải bài tập:** Phân tích câu hỏi khó, chỉ ra bẫy ngữ pháp và lý do đúng/sai.\n"
-                        "- 🎯 **Mẹo ghi nhớ:** Công thức rút gọn, dấu hiệu nhận biết nhanh khi làm bài trắc nghiệm.\n\n"
-                        "Bạn muốn trao đổi về chủ đề ngữ pháp nào hôm nay? Hãy nhắn tin cho tôi ở khung bên dưới nhé!"
-                    ),
-                }
-            ]
+        """Đảm bảo khởi tạo lịch sử tin nhắn cá nhân hóa và conversation_id trong session_state."""
+        SessionStateManager.ensure_chat_state(user_full_name=user_full_name)
 
     def render(self, user_id: int, user_full_name: str = "Học viên") -> None:
         """Render giao diện nhắn tin trực tiếp toàn màn hình"""

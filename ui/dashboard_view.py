@@ -107,13 +107,13 @@ class DashboardView:
 
         # 1. Header khu vực làm việc
         st.markdown(
-            f"""
+            """
             <div style="margin-bottom: 16px;">
                 <h1 style="margin: 0; font-size: 1.6rem; font-weight: 800; color: #0F172A;">
-                    Lộ trình Chinh phục Ngữ pháp Tiếng Anh
+                    Tổng quan &amp; Lộ trình Chinh phục Tiếng Anh
                 </h1>
                 <p style="margin: 4px 0 0 0; color: #475569; font-size: 0.95rem;">
-                    Hệ thống gia sư AI liên tục phân tích và thiết kế lộ trình ngắn nhất giúp bạn đạt mục tiêu.
+                    Hệ thống Gia sư AI thiết kế lộ trình Ngữ pháp tối ưu và hỗ trợ luyện 3 kỹ năng Speaking, Reading &amp; Listening chuẩn IELTS.
                 </p>
             </div>
             """,
@@ -121,6 +121,15 @@ class DashboardView:
         )
 
         focus_node_current = getattr(learning_path, "focus_node_id", None) or user.focus_node_id or "N2"
+        if avg_mastery >= 75:
+            mastery_status = "Nền tảng rất vững chắc"
+            mastery_color = "#16A34A"
+        elif avg_mastery >= 50:
+            mastery_status = "Đang tiến bộ ổn định"
+            mastery_color = "#2563EB"
+        else:
+            mastery_status = "Giai đoạn khởi đầu"
+            mastery_color = "#D97706"
 
         # 4 Thẻ KPI hàng đầu chuẩn SaaS
         c1, c2, c3, c4 = st.columns(4)
@@ -130,7 +139,7 @@ class DashboardView:
                 <div class="metric-box-blue">
                     <div class="metric-label-blue">Độ thành thạo trung bình</div>
                     <div class="metric-value-blue" style="color: #2563EB;">{avg_mastery}%</div>
-                    <div style="font-size: 0.75rem; color: #16A34A; margin-top: 4px; font-weight: 600;">↑ Tăng tiến theo thời gian</div>
+                    <div style="font-size: 0.75rem; color: {mastery_color}; margin-top: 4px; font-weight: 600;">{mastery_status}</div>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -330,6 +339,91 @@ class DashboardView:
                     u = prog.is_unlocked if prog else False
                     self._render_node_card(nid, user_id, weakness_score=w, is_unlocked=u)
 
+        st.markdown("<div style='height: 22px;'></div>", unsafe_allow_html=True)
+        self._render_ielts_quick_launch_section()
+
+    @staticmethod
+    def _render_ielts_quick_launch_section() -> None:
+        """Khu vực lối tắt nhanh sang 3 phân hệ luyện kỹ năng Speaking, Reading & Listening."""
+        st.markdown(
+            "<div style='font-size: 1.05rem; font-weight: 700; color: #0F172A; margin-bottom: 10px;'>"
+            "Luyện Kỹ năng IELTS &amp; Giao tiếp cùng AI</div>",
+            unsafe_allow_html=True,
+        )
+        col_sp, col_rd, col_ls = st.columns(3)
+        cards = [
+            (
+                col_sp,
+                "🎙️ Luyện Nói AI",
+                "Đọc câu mẫu chấm IPA hoặc luyện nói tự do sửa lỗi Vinglish.",
+                "Mở Speaking Coach",
+                "SPEAKING",
+                "btn_dash_goto_speaking",
+            ),
+            (
+                col_rd,
+                "📖 Đọc hiểu IELTS (40 câu)",
+                "Làm Full Test 3 Passages hoặc chọn từng Passage + AI giải thích dẫn chứng.",
+                "Mở IELTS Reading",
+                "READING",
+                "btn_dash_goto_reading",
+            ),
+            (
+                col_ls,
+                "🎧 Nghe hiểu IELTS (40 câu)",
+                "4 Recordings chuẩn Cambridge + Quy đổi Band Score & AI soi bẫy nghe.",
+                "Mở IELTS Listening",
+                "LISTENING",
+                "btn_dash_goto_listening",
+            ),
+        ]
+        for col, title, desc, btn_label, page_key, btn_key in cards:
+            with col:
+                with st.container(border=True):
+                    st.markdown(
+                        f"<div style='font-size: 1rem; font-weight: 800; color: #1D4ED8; margin-bottom: 4px;'>{title}</div>"
+                        f"<div style='font-size: 0.84rem; color: #475569; min-height: 40px; margin-bottom: 10px;'>{desc}</div>",
+                        unsafe_allow_html=True,
+                    )
+                    if st.button(btn_label, key=btn_key, use_container_width=True):
+                        SessionStateManager.navigate_to(page_key)
+                        st.rerun()
+
+    def _render_ai_quiz_generator_popover(
+        self,
+        user: User,
+        focus_node_id: str,
+        progress_map: Optional[Dict[str, UserProgress]] = None,
+    ) -> None:
+        """Render popover sinh đề bài tập thích ứng bằng AI (dùng chung cho cả trạng thái mở và khóa)."""
+        with st.popover("✨ Sinh thêm câu hỏi bằng AI (GenAI)", use_container_width=True):
+            st.markdown("<strong style='font-size: 0.95rem; color: #0F172A;'>🤖 Máy sinh bài tập thích ứng AI</strong>", unsafe_allow_html=True)
+            st.caption("AI tự động thiết kế câu hỏi trắc nghiệm dựa theo mức độ điểm yếu hiện tại của bạn.")
+            if progress_map:
+                unlocked_topics = [
+                    nid for nid in self.TOPICS_CATALOG.keys()
+                    if nid not in progress_map or progress_map[nid].is_unlocked
+                ]
+            else:
+                unlocked_topics = list(self.TOPICS_CATALOG.keys())
+            if not unlocked_topics:
+                unlocked_topics = ["N1"]
+            default_idx = unlocked_topics.index(focus_node_id) if focus_node_id in unlocked_topics else 0
+            sel_topic = st.selectbox(
+                "Chọn chuyên đề muốn luyện:",
+                options=unlocked_topics,
+                index=default_idx,
+                format_func=lambda x: f"{x} • {self.TOPICS_CATALOG[x]['name']}",
+                key="dashboard_sel_gen_node",
+            )
+            gen_count = st.slider("Số lượng câu hỏi muốn sinh:", min_value=3, max_value=10, value=5, key="dashboard_slider_gen_count")
+            if st.button("⚡ Bắt đầu tạo bộ đề mới với AI", type="primary", use_container_width=True, key="dashboard_btn_gen_now"):
+                st.session_state["pending_ai_quiz_request"] = {
+                    "node_id": sel_topic,
+                    "count": gen_count,
+                }
+                self.on_start_remedial_practice(user.user_id or 1, sel_topic)
+
     def _render_hero_recommendation_card(
         self,
         user: User,
@@ -373,33 +467,7 @@ class DashboardView:
                 ):
                     self.on_start_remedial_practice(user.user_id or 1, focus_node_id)
             with col_ai_gen:
-                with st.popover("✨ Sinh thêm câu hỏi bằng AI (GenAI)", use_container_width=True):
-                    st.markdown("<strong style='font-size: 0.95rem; color: #0F172A;'>🤖 Máy sinh bài tập thích ứng AI</strong>", unsafe_allow_html=True)
-                    st.caption("AI tự động thiết kế câu hỏi trắc nghiệm dựa theo mức độ điểm yếu hiện tại của bạn.")
-                    if progress_map:
-                        unlocked_topics = [
-                            nid for nid in self.TOPICS_CATALOG.keys()
-                            if nid not in progress_map or progress_map[nid].is_unlocked
-                        ]
-                    else:
-                        unlocked_topics = list(self.TOPICS_CATALOG.keys())
-                    if not unlocked_topics:
-                        unlocked_topics = ["N1"]
-                    default_idx = unlocked_topics.index(focus_node_id) if focus_node_id in unlocked_topics else 0
-                    sel_topic = st.selectbox(
-                        "Chọn chuyên đề muốn luyện:",
-                        options=unlocked_topics,
-                        index=default_idx,
-                        format_func=lambda x: f"{x} • {self.TOPICS_CATALOG[x]['name']}",
-                        key="dashboard_sel_gen_node",
-                    )
-                    gen_count = st.slider("Số lượng câu hỏi muốn sinh:", min_value=3, max_value=10, value=5, key="dashboard_slider_gen_count")
-                    if st.button("⚡ Bắt đầu tạo bộ đề mới với AI", type="primary", use_container_width=True, key="dashboard_btn_gen_now"):
-                        st.session_state["pending_ai_quiz_request"] = {
-                            "node_id": sel_topic,
-                            "count": gen_count,
-                        }
-                        self.on_start_remedial_practice(user.user_id or 1, sel_topic)
+                self._render_ai_quiz_generator_popover(user, focus_node_id, progress_map)
         else:
             st.markdown(
                 f"""
@@ -417,7 +485,7 @@ class DashboardView:
                 """,
                 unsafe_allow_html=True,
             )
-            col_btn, _ = st.columns([1.6, 3.4])
+            col_btn, col_ai_gen, _ = st.columns([1.8, 2.2, 1.0])
             with col_btn:
                 if st.button(
                     f"▶️ Vào học ngay: {target_info['name']}",
@@ -426,6 +494,8 @@ class DashboardView:
                     key="btn_hero_start_target",
                 ):
                     self.on_start_remedial_practice(user.user_id or 1, target_node_id)
+            with col_ai_gen:
+                self._render_ai_quiz_generator_popover(user, target_node_id, progress_map)
 
     def _render_node_card(self, node_id: str, user_id: int, weakness_score: float, is_unlocked: bool) -> None:
         """Render thẻ chuyên đề đơn lẻ chuẩn thiết kế topic-card-v2-blue với hiệu ứng tương tác"""

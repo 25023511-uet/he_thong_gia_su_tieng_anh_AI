@@ -104,3 +104,27 @@ def test_graph_visualizer_render_legend():
         assert "Đã nắm vững" in html_content
         assert "Bài học hôm nay" in html_content
         assert "Chưa mở khóa" in html_content
+        assert "#2563EB" in html_content
+
+
+def test_graph_visualizer_only_weak_nodes_filter():
+    graph = KnowledgeGraph.create_default_8_node_graph()
+    progress_map = {
+        "N1": UserProgress(user_id=1, node_id="N1", weakness_score=2.0, is_unlocked=True),
+        "N2": UserProgress(user_id=1, node_id="N2", weakness_score=6.5, is_unlocked=True),
+        "N3": UserProgress(user_id=1, node_id="N3", weakness_score=5.5, is_unlocked=True),
+        "N4": UserProgress(user_id=1, node_id="N4", weakness_score=5.0, is_unlocked=False),
+    }
+
+    dot = GraphVisualizer.build_graphviz_dot(
+        graph=graph,
+        progress_map=progress_map,
+        target_node_id="N8",
+        focus_node_id="N2",
+        only_weak_nodes=True,
+    )
+
+    assert "Đã đạt / Chưa mở" in dot
+    assert "dotted" in dot
+    assert "#FEF3C7" in dot
+    assert "#FFE4E6" in dot

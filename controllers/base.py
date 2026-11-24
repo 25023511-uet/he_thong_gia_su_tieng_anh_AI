@@ -7,7 +7,7 @@ Chuẩn hóa xử lý ngoại lệ nghiệp vụ và đóng gói kết quả the
 from __future__ import annotations
 
 import logging
-from typing import Any, Callable, TypeVar
+from typing import Any, Callable, TypeVar, Union
 
 from models.dto import ServiceResponse
 from utils.exceptions import (
@@ -21,11 +21,19 @@ T = TypeVar("T")
 
 class BaseController:
     """
-    Lớp cơ sở cho toàn bộ 5 Controllers theo mô hình Modular Layered Architecture.
+    Lớp cơ sở cho các Controllers theo mô hình Modular Layered Architecture.
     """
 
     def __init__(self, logger_name: str = "PrepAI.Controller") -> None:
         self.logger = logging.getLogger(logger_name)
+
+    @staticmethod
+    def _normalize_user_id(user_id: Union[str, int]) -> str:
+        """Chuẩn hóa user_id thành chuỗi định danh an toàn cho LLM/Dify."""
+        if isinstance(user_id, int):
+            return f"student_{user_id}"
+        clean = str(user_id or "").strip()
+        return clean or "student_01"
 
     def _safe_execute(self, action_name: str, func: Callable[[], T]) -> ServiceResponse[T]:
         """

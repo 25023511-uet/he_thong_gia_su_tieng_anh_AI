@@ -31,6 +31,7 @@ class AppContainer:
         navigation_controller: Optional[Any] = None,
         quiz_controller: Optional[Any] = None,
         reading_controller: Optional[Any] = None,
+        listening_controller: Optional[Any] = None,
         tutor_controller: Optional[Any] = None,
         # Core Services
         user_service: Optional[Any] = None,
@@ -41,6 +42,7 @@ class AppContainer:
         ai_tutor_service: Optional[Any] = None,
         speaking_service: Optional[Any] = None,
         reading_service: Optional[Any] = None,
+        listening_service: Optional[Any] = None,
         # Repositories
         user_repo: Optional[Any] = None,
         question_repo: Optional[Any] = None,
@@ -56,6 +58,7 @@ class AppContainer:
         self.navigation_controller: Any = navigation_controller
         self.quiz_controller: Any = quiz_controller
         self.reading_controller: Any = reading_controller
+        self.listening_controller: Any = listening_controller
         self.tutor_controller: Any = tutor_controller
         # Services
         self.user_service: Any = user_service
@@ -66,6 +69,7 @@ class AppContainer:
         self.ai_tutor_service: Any = ai_tutor_service
         self.speaking_service: Any = speaking_service
         self.reading_service: Any = reading_service
+        self.listening_service: Any = listening_service
         # Repositories
         self.user_repo: Any = user_repo
         self.question_repo: Any = question_repo
@@ -256,6 +260,16 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
     except Exception as exc:
         logger.warning(f"Lỗi khởi tạo ReadingService / ReadingController: {exc}", exc_info=True)
 
+    listening_srv = None
+    listening_ctrl = None
+    try:
+        from services.listening_service import ListeningService
+        from controllers.listening_controller import ListeningController
+        listening_srv = ListeningService()
+        listening_ctrl = ListeningController(listening_service=listening_srv)
+    except Exception as exc:
+        logger.warning(f"Lỗi khởi tạo ListeningService / ListeningController: {exc}", exc_info=True)
+
     # 7. Đóng gói vào đối tượng AppContainer
     container = AppContainer(
         config=app_config,
@@ -264,6 +278,7 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         navigation_controller=nav_ctrl,
         quiz_controller=quiz_ctrl,
         reading_controller=reading_ctrl,
+        listening_controller=listening_ctrl,
         tutor_controller=tutor_ctrl,
         user_service=user_service,
         progress_service=progress_service,
@@ -273,6 +288,7 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         ai_tutor_service=ai_tutor_service,
         speaking_service=speaking_srv,
         reading_service=reading_srv,
+        listening_service=listening_srv,
         user_repo=user_repo,
         question_repo=question_repo,
         quiz_repo=quiz_repo,

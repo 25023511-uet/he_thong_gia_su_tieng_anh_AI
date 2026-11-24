@@ -75,8 +75,15 @@ class SessionStateManager:
                 {
                     "role": "assistant",
                     "content": "👋 Xin chào! Tôi là **Gia sư Ngữ pháp AI của PrepAI**.\n\nBạn có bất kỳ thắc mắc nào về bài học, cấu trúc câu, trợ động từ hay các thì, hãy hỏi tôi ở đây nhé!",
+                    "is_default_greeting": True,
                 }
             ]
+
+        if "nav_menu_epoch" not in st.session_state:
+            st.session_state["nav_menu_epoch"] = 0
+
+        if "flash_notice" not in st.session_state:
+            st.session_state["flash_notice"] = None
 
         if "chatbot_conversation_id" not in st.session_state:
             st.session_state["chatbot_conversation_id"] = ""
@@ -117,6 +124,60 @@ class SessionStateManager:
         if "reading_qa_history" not in st.session_state:
             st.session_state["reading_qa_history"] = []
 
+        if "reading_active_test" not in st.session_state:
+            st.session_state["reading_active_test"] = None
+
+        if "reading_selected_passages" not in st.session_state:
+            st.session_state["reading_selected_passages"] = []
+
+        if "reading_in_progress" not in st.session_state:
+            st.session_state["reading_in_progress"] = False
+
+        if "reading_active_passage_idx" not in st.session_state:
+            st.session_state["reading_active_passage_idx"] = 0
+
+        if "reading_test_result" not in st.session_state:
+            st.session_state["reading_test_result"] = None
+
+        if "reading_duration_limit_sec" not in st.session_state:
+            st.session_state["reading_duration_limit_sec"] = 3600
+
+        if "reading_auto_submitted" not in st.session_state:
+            st.session_state["reading_auto_submitted"] = False
+
+        if "listening_active_exam" not in st.session_state:
+            st.session_state["listening_active_exam"] = None
+
+        if "listening_selected_sections" not in st.session_state:
+            st.session_state["listening_selected_sections"] = []
+
+        if "listening_in_progress" not in st.session_state:
+            st.session_state["listening_in_progress"] = False
+
+        if "listening_active_section_idx" not in st.session_state:
+            st.session_state["listening_active_section_idx"] = 0
+
+        if "listening_answers" not in st.session_state:
+            st.session_state["listening_answers"] = {}
+
+        if "listening_result" not in st.session_state:
+            st.session_state["listening_result"] = None
+
+        if "listening_ai_explanations" not in st.session_state:
+            st.session_state["listening_ai_explanations"] = {}
+
+        if "listening_start_time" not in st.session_state:
+            st.session_state["listening_start_time"] = None
+
+        if "listening_duration_limit_sec" not in st.session_state:
+            st.session_state["listening_duration_limit_sec"] = 1800
+
+        if "listening_auto_submitted" not in st.session_state:
+            st.session_state["listening_auto_submitted"] = False
+
+        if "listening_qa_history" not in st.session_state:
+            st.session_state["listening_qa_history"] = []
+
         if "quiz_start_time" not in st.session_state:
             st.session_state["quiz_start_time"] = None
 
@@ -149,16 +210,43 @@ class SessionStateManager:
             st.session_state["selected_target_node_id"] = user.target_node_id
 
     @classmethod
+    def ensure_chat_state(cls, user_full_name: str = "Học viên") -> None:
+        """Khởi tạo và cá nhân hóa lời chào Gia sư AI theo tên học viên đang đăng nhập."""
+        if "chatbot_conversation_id" not in st.session_state:
+            st.session_state["chatbot_conversation_id"] = ""
+
+        safe_name = str(user_full_name or "Học viên").strip() or "Học viên"
+        personalized_msg = {
+            "role": "assistant",
+            "content": (
+                f"👋 Xin chào **{safe_name}**! Tôi là **Gia sư Ngữ pháp AI của PrepAI**.\n\n"
+                "Tôi có thể hỗ trợ bạn trực tiếp:\n"
+                "- 💡 **Giải thích lý thuyết:** Quy tắc các thì, trợ động từ, câu bị động, động từ bất quy tắc...\n"
+                "- 🔍 **Giải bài tập:** Phân tích câu hỏi khó, chỉ ra bẫy ngữ pháp và lý do đúng/sai.\n"
+                "- 🎯 **Mẹo ghi nhớ:** Công thức rút gọn, dấu hiệu nhận biết nhanh khi làm bài trắc nghiệm.\n\n"
+                "Bạn muốn trao đổi về chủ đề nào hôm nay? Hãy nhắn cho tôi ở khung bên dưới nhé!"
+            ),
+        }
+
+        msgs = st.session_state.get("chatbot_messages")
+        if not msgs:
+            st.session_state["chatbot_messages"] = [personalized_msg]
+        elif len(msgs) == 1 and isinstance(msgs[0], dict) and msgs[0].get("is_default_greeting"):
+            st.session_state["chatbot_messages"] = [personalized_msg]
+
+    @classmethod
     def navigate_to(cls, page: str) -> None:
-        """Chuyển hướng trang hiện tại ('DASHBOARD' | 'QUIZ' | 'PROGRESS' | 'DIAGNOSTIC' | 'CHAT' | 'KNOWLEDGE_GRAPH' | 'SPEAKING' | 'READING')"""
-        if page in ("DASHBOARD", "QUIZ", "PROGRESS", "DIAGNOSTIC", "CHAT", "KNOWLEDGE_GRAPH", "SPEAKING", "READING"):
+        """Chuyển hướng trang hiện tại ('DASHBOARD' | 'QUIZ' | 'PROGRESS' | 'DIAGNOSTIC' | 'CHAT' | 'KNOWLEDGE_GRAPH' | 'SPEAKING' | 'READING' | 'LISTENING')"""
+        if page in ("DASHBOARD", "QUIZ", "PROGRESS", "DIAGNOSTIC", "CHAT", "KNOWLEDGE_GRAPH", "SPEAKING", "READING", "LISTENING"):
             st.session_state["active_page"] = page
+            st.session_state["nav_menu_epoch"] = int(st.session_state.get("nav_menu_epoch", 0)) + 1
             # Đồng bộ trạng thái sac.menu nếu có trong session_state để tránh giật quay lại trang cũ
             menu_page_sync = {
                 "DASHBOARD": "Tổng quan & Lộ trình",
                 "QUIZ": "Phòng Luyện tập Thích ứng",
                 "SPEAKING": "Luyện Nói Cùng AI",
                 "READING": "Luyện Đọc hiểu (Reading)",
+                "LISTENING": "Luyện Nghe hiểu (Listening)",
                 "KNOWLEDGE_GRAPH": "Đồ thị Tri thức DAG",
                 "CHAT": "Nhắn tin với Gia sư AI",
             }
@@ -179,17 +267,58 @@ class SessionStateManager:
     @classmethod
     def reset_reading_session_state(cls, clear_passage: bool = True) -> None:
         """Đặt lại trạng thái phiên luyện đọc hiểu (Reading Comprehension)."""
+        clear_prefixes = ["reading_radio_", "reading_text_"]
         if clear_passage:
             st.session_state["reading_active_passage"] = None
+            st.session_state["reading_active_test"] = None
+            st.session_state["reading_selected_passages"] = []
+            st.session_state["reading_in_progress"] = False
+            st.session_state["reading_active_passage_idx"] = 0
+            st.session_state["reading_duration_limit_sec"] = 3600
             st.session_state["reading_mode"] = "FALLBACK"
             st.session_state["reading_qa_history"] = []
-            for key in [k for k in list(st.session_state.keys()) if str(k).startswith("reading_radio_")]:
+            clear_prefixes.extend(["cb_reading_", "reading_qa_input_"])
+
+        for key in list(st.session_state.keys()):
+            if str(key).startswith(tuple(clear_prefixes)):
                 del st.session_state[key]
+
         st.session_state["reading_answers"] = {}
         st.session_state["reading_result"] = None
+        st.session_state["reading_test_result"] = None
         st.session_state["reading_ai_explanations"] = {}
         st.session_state["reading_start_time"] = None
         st.session_state["reading_notice"] = None
+        st.session_state["reading_auto_submitted"] = False
+        st.session_state["reading_confirm_early_submit"] = False
+        if clear_passage and "_reading_active_controller" in st.session_state:
+            del st.session_state["_reading_active_controller"]
+
+    @classmethod
+    def reset_listening_session_state(cls, clear_exam: bool = True) -> None:
+        """Đặt lại trạng thái phiên luyện nghe IELTS (Listening Comprehension)."""
+        clear_prefixes = ["listening_input_", "listening_radio_"]
+        if clear_exam:
+            st.session_state["listening_active_exam"] = None
+            st.session_state["listening_selected_sections"] = []
+            st.session_state["listening_in_progress"] = False
+            st.session_state["listening_active_section_idx"] = 0
+            st.session_state["listening_duration_limit_sec"] = 1800
+            st.session_state["listening_qa_history"] = []
+            clear_prefixes.extend(["sec_cb_", "listening_qa_input_", "listening_qa_sec_select_"])
+            if "_listening_active_controller" in st.session_state:
+                del st.session_state["_listening_active_controller"]
+
+        for key in list(st.session_state.keys()):
+            if str(key).startswith(tuple(clear_prefixes)):
+                del st.session_state[key]
+
+        st.session_state["listening_answers"] = {}
+        st.session_state["listening_result"] = None
+        st.session_state["listening_ai_explanations"] = {}
+        st.session_state["listening_start_time"] = None
+        st.session_state["listening_auto_submitted"] = False
+        st.session_state["listening_confirm_early_submit"] = False
 
     @classmethod
     def reset_all_user_session_state(cls) -> None:
@@ -203,6 +332,7 @@ class SessionStateManager:
 
         cls.reset_quiz_session_state()
         cls.reset_reading_session_state(clear_passage=True)
+        cls.reset_listening_session_state(clear_exam=True)
         st.session_state["reading_awaiting_selection"] = False
         st.session_state["reading_last_offline_id"] = None
 
@@ -217,19 +347,40 @@ class SessionStateManager:
             {
                 "role": "assistant",
                 "content": "👋 Xin chào! Tôi là **Gia sư Ngữ pháp AI của PrepAI**.\n\nBạn có bất kỳ thắc mắc nào về bài học, cấu trúc câu, trợ động từ hay các thì, hãy hỏi tôi ở đây nhé!",
+                "is_default_greeting": True,
             }
         ]
         st.session_state["chatbot_conversation_id"] = ""
+        st.session_state["nav_menu_epoch"] = 0
+        st.session_state["flash_notice"] = None
 
         st.session_state["last_read_aloud_result"] = None
         st.session_state["last_topic_result"] = None
 
-        dynamic_prefixes = ("reading_radio_", "reading_qa_input_", "radio_s", "diag_radio_")
+        dynamic_prefixes = (
+            "reading_radio_",
+            "reading_text_",
+            "reading_qa_input_",
+            "cb_reading_",
+            "listening_input_",
+            "listening_radio_",
+            "listening_qa_input_",
+            "listening_qa_sec_select_",
+            "lis_upload_",
+            "sec_cb_",
+            "radio_s",
+            "diag_radio_",
+        )
         dynamic_exact = {
             "reading_custom_passage_input",
             "reading_offline_selectbox",
+            "reading_test_selectbox",
+            "listening_exam_selectbox",
+            "listening_search_input",
             "select_quiz_node",
             "quiz_generation_alert",
+            "_prev_read_aloud_prompt_id",
+            "_prev_topic_prompt_id",
         }
         for key in list(st.session_state.keys()):
             k_str = str(key)
@@ -710,14 +861,14 @@ class SessionStateManager:
             font-weight: 600;
             margin-top: 4px;
         }
-        /* FLOATING CHATBOT BUTTON & CHAT BUBBLES (DESIGN.md) */
-        div[data-testid="stPopover"] {
+        /* FLOATING CHATBOT BUTTON & CHAT BUBBLES (DESIGN.md - scoped to anchor) */
+        .st-key-floating_chatbot_anchor div[data-testid="stPopover"] {
             position: fixed !important;
             bottom: 24px !important;
             right: 28px !important;
             z-index: 999999 !important;
         }
-        div[data-testid="stPopover"] > button {
+        .st-key-floating_chatbot_anchor div[data-testid="stPopover"] > button {
             background: #2563EB !important;
             color: #FFFFFF !important;
             border: none !important;
@@ -728,7 +879,7 @@ class SessionStateManager:
             box-shadow: 0 8px 24px rgba(37, 99, 235, 0.35) !important;
             transition: all 0.2s ease !important;
         }
-        div[data-testid="stPopover"] > button:hover {
+        .st-key-floating_chatbot_anchor div[data-testid="stPopover"] > button:hover {
             background: #1D4ED8 !important;
             transform: scale(1.05) !important;
             box-shadow: 0 12px 28px rgba(37, 99, 235, 0.45) !important;
@@ -754,6 +905,17 @@ class SessionStateManager:
             max-width: 90%;
             margin-right: auto;
             line-height: 1.5;
+        }
+        /* IELTS Tags Badge (Reading & Listening UI Specs) */
+        .badge-tag {
+            display: inline-block;
+            background-color: #1E293B;
+            color: #E2E8F0;
+            border-radius: 12px;
+            padding: 3px 10px;
+            font-size: 0.76rem;
+            font-weight: 600;
+            margin: 2px 6px 2px 0;
         }
         </style>
         """

@@ -8,6 +8,7 @@ from ui.chat_view import ChatTutorView
 from ui.chatbot_widget import FloatingChatbotWidget
 from ui.dashboard_view import DashboardView
 from ui.graph_visualizer import GraphVisualizer
+from ui.listening_view import ListeningView
 from ui.quiz_view import QuizView
 from ui.reading_view import ReadingView
 from ui.speaking_view import SpeakingView
@@ -19,6 +20,7 @@ __all__ = [
     "DashboardView",
     "QuizView",
     "ReadingView",
+    "ListeningView",
     "GraphVisualizer",
     "FloatingChatbotWidget",
     "ChatTutorView",

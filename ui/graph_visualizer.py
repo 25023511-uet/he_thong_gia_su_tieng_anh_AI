@@ -41,6 +41,7 @@ class GraphVisualizer:
         learning_path: Optional[Any] = None,
         target_node_id: Optional[str] = None,
         focus_node_id: Optional[str] = None,
+        only_weak_nodes: bool = False,
     ) -> str:
         """
         Sinh chuỗi mã Graphviz DOT biểu diễn đồ thị tri thức có hướng không chu trình.
@@ -100,12 +101,20 @@ class GraphVisualizer:
 
             is_focus = (node_id == effective_focus)
             is_target = (node_id == effective_target)
+            is_gap = is_unlocked and (weakness > 3.5)
 
             short_title = cls.SHORT_NODE_NAMES.get(node_id, node.node_name)
             target_badge = " [🎯 Mục tiêu]" if is_target else ""
 
-            # Xác định Style và Color Token
-            if is_focus:
+            # Xác định Style và Color Token (làm mờ các nút không phải lỗ hổng khi lọc only_weak_nodes)
+            if only_weak_nodes and not is_gap:
+                fillcolor = "#F8FAFC"
+                color = "#E2E8F0"
+                fontcolor = "#94A3B8"
+                penwidth = "0.9"
+                style = "filled,rounded,dotted"
+                sublabel = "⚪ Đã đạt / Chưa mở"
+            elif is_focus:
                 fillcolor = "#FEF3C7"
                 color = "#B45309"
                 fontcolor = "#92400E"
@@ -207,9 +216,9 @@ class GraphVisualizer:
                 <span style="display: inline-block; width: 12px; height: 12px; background: #F1F5F9; border: 1px dashed #94A3B8; border-radius: 3px;"></span>
                 ⚪ Chưa mở khóa
             </div>
-            <div style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; color: #4F46E5;">
-                <span style="display: inline-block; width: 16px; height: 3px; background: #4F46E5;"></span>
-                🟣 Cạnh lộ trình A*
+            <div style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; color: #2563EB;">
+                <span style="display: inline-block; width: 16px; height: 3px; background: #2563EB;"></span>
+                🔵 Cạnh lộ trình A*
             </div>
         </div>
         """

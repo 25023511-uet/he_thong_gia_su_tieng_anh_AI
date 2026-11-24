@@ -1,19 +1,20 @@
 """
 Reading Comprehension View Module (Presentation Layer)
-Giao diện Luyện Đọc hiểu IELTS (Split View 2 cột) theo luồng nghiệp vụ mới:
-1. Chọn bài đọc IELTS mẫu có sẵn (Metadata Card + Bộ đếm giờ làm bài).
-2. Không gian làm bài chia đôi: Cột trái đọc bài khóa cuộn độc lập, Cột phải trả lời câu hỏi.
-3. Nộp bài & Chấm điểm tức thì dựa trên bộ đáp án chuẩn có sẵn.
-4. Nhờ Gia sư AI phân tích chuyên sâu lỗi sai, trích dẫn dẫn chứng và mở rộng kiến thức.
-5. Khung hỏi đáp tự do 1-1 với Gia sư AI về bài đọc đang học.
+Giao diện Luyện Đọc hiểu chuẩn Cambridge IELTS (IELTS Reading Coach) theo HUONG_DAN_UI_READING.md:
+1. Danh mục bài đọc: Làm Full Test 40 câu (3 Passages, 60 phút) hoặc tích chọn Checkbox từng Passage (kèm Badge Tags).
+2. Không gian làm bài chia đôi (Split Layout): hai cột cuộn độc lập song song 620px, chuyển Passage mượt mà.
+3. Bộ đếm giờ (Countdown Timer 60 phút / 20 phút mỗi Passage) với tự động nộp bài khi hết giờ.
+4. Chấm điểm tức thì & quy đổi IELTS Band Score (1.0 - 9.0) + chi tiết từng Passage.
+5. Nhờ Gia sư AI phân tích chuyên sâu lỗi sai, trích dẫn dẫn chứng và từ vựng mở rộng + Chat 1-1 về bài đọc.
 """
 
 from __future__ import annotations
 
 import html
+import inspect
 import re
 import time
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import streamlit as st
 
@@ -22,208 +23,128 @@ from models.reading_models import (
     ReadingExplanationResult,
     ReadingGradingResult,
     ReadingPassage,
+    ReadingQuestion,
     ReadingQuestionResult,
     ReadingQuestionType,
+    ReadingTest,
+    ReadingTestGradingResult,
+)
+from ui.ielts_shared import (
+    format_duration,
+    format_safe_markdown,
+    has_streamlit_context,
+    render_countdown_badge,
+    render_elapsed_badge,
+    render_overall_score_banner,
+    render_tag_badges_html,
+    trigger_full_rerun,
 )
 from ui.state_manager import SessionStateManager
 
 
-def _has_streamlit_context() -> bool:
-    """Kiểm tra đang chạy trong phiên ScriptRunContext thực của Streamlit hay không."""
-    try:
-        from streamlit.runtime.scriptrunner_utils.script_run_context import get_script_run_ctx
+def _resolve_reading_controller() -> Optional[ReadingController]:
+    """Lấy ReadingController đang hoạt động để phục vụ tự động nộp bài khi hết giờ."""
+    ctrl = st.session_state.get("_reading_active_controller")
+    if ctrl is not None:
+        return ctrl
+    container = st.session_state.get("app_container")
+    return getattr(container, "reading_controller", None) if container else None
 
-        return get_script_run_ctx() is not None
-    except Exception:
-        return False
 
-
-def _render_reading_timer_badge(elapsed_sec: int, prefix_label: str = "⏱️ Thời gian làm bài:") -> None:
-    """Render badge đồng hồ chuẩn Design System PrepAI."""
-    mins, secs = divmod(max(0, int(elapsed_sec)), 60)
-    st.markdown(
-        f"""
-        <div style="display: inline-flex; align-items: center; gap: 8px; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 20px; padding: 4px 14px; font-size: 0.85rem; font-weight: 700; color: #1D4ED8; margin-bottom: 12px;">
-            <span>{html.escape(prefix_label)}</span>
-            <span style="font-family: monospace; font-size: 0.95rem;">{mins:02d}:{secs:02d}</span>
-        </div>
-        """,
-        unsafe_allow_html=True,
+def _grade_and_store_reading_test(
+    controller: ReadingController,
+    active_test: ReadingTest,
+    selected_passages: List[ReadingPassage],
+    user_answers: Dict[str, str],
+    time_taken_seconds: int,
+    auto_submitted: bool = False,
+) -> Optional[ReadingTestGradingResult]:
+    """Chấm điểm toàn bộ các Passage đã chọn và đồng bộ vào session_state."""
+    selected_numbers = [p.passage_number for p in selected_passages] if selected_passages else None
+    grade_resp = controller.grade_full_test(
+        test=active_test,
+        user_answers=user_answers,
+        selected_passage_numbers=selected_numbers,
+        time_taken_seconds=time_taken_seconds,
     )
+    if not grade_resp.success or not grade_resp.data:
+        return None
+
+    test_res = grade_resp.data
+    st.session_state["reading_test_result"] = test_res
+    st.session_state["reading_auto_submitted"] = auto_submitted
+    st.session_state["reading_confirm_early_submit"] = False
+
+    active_p: Optional[ReadingPassage] = st.session_state.get("reading_active_passage")
+    if active_p is not None and test_res.passage_results:
+        matched = next(
+            (pr for pr in test_res.passage_results if pr.passage_id == active_p.id),
+            test_res.passage_results[0],
+        )
+        st.session_state["reading_result"] = matched
+    elif test_res.passage_results:
+        st.session_state["reading_result"] = test_res.passage_results[0]
+    return test_res
 
 
-def _reading_live_timer_impl() -> None:
+def _reading_countdown_timer_impl() -> None:
+    """Bộ đếm ngược thời gian làm bài IELTS Reading và tự động nộp khi hết giờ."""
+    if st.session_state.get("reading_test_result") is not None:
+        return
+
+    limit_sec = int(st.session_state.get("reading_duration_limit_sec") or 3600)
     start_ts = st.session_state.get("reading_start_time")
     if start_ts is None:
         start_ts = time.time()
         st.session_state["reading_start_time"] = start_ts
+
     elapsed = max(0, int(time.time() - start_ts))
-    _render_reading_timer_badge(elapsed)
+    remaining = max(0, limit_sec - elapsed)
+    render_countdown_badge(
+        remaining,
+        prefix_label="⏳ Thời gian làm bài còn lại:",
+        warn_threshold_sec=300,
+    )
+
+    if remaining <= 0 and st.session_state.get("reading_test_result") is None:
+        controller = _resolve_reading_controller()
+        active_test: Optional[ReadingTest] = st.session_state.get("reading_active_test")
+        selected_passages: List[ReadingPassage] = st.session_state.get("reading_selected_passages") or []
+        user_answers: Dict[str, str] = st.session_state.get("reading_answers") or {}
+        if controller is not None and active_test is not None:
+            stored = _grade_and_store_reading_test(
+                controller=controller,
+                active_test=active_test,
+                selected_passages=selected_passages,
+                user_answers=user_answers,
+                time_taken_seconds=limit_sec,
+                auto_submitted=True,
+            )
+            if stored is not None:
+                trigger_full_rerun()
 
 
 if hasattr(st, "fragment") and callable(st.fragment):
-    _reading_live_timer_fragment = st.fragment(run_every=1)(_reading_live_timer_impl)
+    _reading_countdown_timer_fragment = st.fragment(run_every=1)(_reading_countdown_timer_impl)
 else:
-    _reading_live_timer_fragment = _reading_live_timer_impl
+    _reading_countdown_timer_fragment = _reading_countdown_timer_impl
 
 
 class ReadingView:
-    """Giao diện Luyện Đọc hiểu IELTS theo chuẩn Design System PrepAI."""
+    """Giao diện Luyện Đọc hiểu IELTS theo chuẩn Design System PrepAI & HUONG_DAN_UI_READING.md."""
 
     def __init__(self, reading_controller: Optional[ReadingController] = None) -> None:
         self._controller: ReadingController = reading_controller or ReadingController()
 
-    def render(self, user_id: Union[str, int] = 1) -> None:
-        """Render toàn bộ màn hình Luyện Đọc hiểu IELTS."""
-        self._render_header()
-
-        passages = self._load_passages()
-        if not passages:
-            st.error("Không thể tải danh sách bài đọc mẫu. Vui lòng kiểm tra CSDL hoặc reading_bank.json.")
-            return
-
-        selected_passage = self._render_passage_selector_and_metadata(passages)
-        if selected_passage is None:
-            return
-
-        self._ensure_active_passage(selected_passage)
-        active_passage: ReadingPassage = st.session_state["reading_active_passage"]
-
-        grading_result: Optional[ReadingGradingResult] = st.session_state.get("reading_result")
-        is_submitted = grading_result is not None
-        final_seconds = grading_result.time_taken_seconds if grading_result else None
-
-        self._render_live_timer(is_submitted=is_submitted, final_seconds=final_seconds)
-        self._render_split_workspace(active_passage, user_id=user_id)
-
-        st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
-        self._render_passage_qa_expander(active_passage, user_id=user_id)
-
-    def _load_passages(self) -> List[ReadingPassage]:
-        """Nạp danh sách bài đọc từ ReadingController."""
-        if hasattr(self._controller, "get_all_passages"):
-            resp = self._controller.get_all_passages()
-        else:
-            resp = self._controller.get_fallback_passages()
-        if not resp.success or not resp.data:
-            return []
-        return list(resp.data)
-
-    def _render_header(self) -> None:
-        """Hiển thị tiêu đề phân hệ Reading."""
-        st.markdown(
-            """
-            <div style="margin-bottom: 14px;">
-                <h2 style="margin: 0; font-size: 1.5rem; font-weight: 800; color: #0F172A;">
-                    📖 Luyện Đọc hiểu IELTS (Reading Comprehension)
-                </h2>
-                <div style="font-size: 0.9rem; color: #64748B; margin-top: 4px;">
-                    Chọn bài đọc IELTS chuẩn hóa ➔ Làm bài &amp; Chấm điểm tức thì ➔ Nhờ Gia sư AI phân tích bẫy và mở rộng kiến thức.
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-    def _render_passage_selector_and_metadata(
-        self,
-        passages: List[ReadingPassage],
-    ) -> Optional[ReadingPassage]:
-        """Thanh chọn bài đọc IELTS và Card Metadata chi tiết."""
-        passage_map: Dict[str, ReadingPassage] = {p.id: p for p in passages}
-        passage_ids = [p.id for p in passages]
-
-        current_active: Optional[ReadingPassage] = st.session_state.get("reading_active_passage")
-        default_idx = 0
-        if current_active is not None and current_active.id in passage_ids:
-            default_idx = passage_ids.index(current_active.id)
-
-        selected_id = st.selectbox(
-            "📚 Chọn bài đọc IELTS:",
-            options=passage_ids,
-            index=default_idx,
-            format_func=lambda pid: f"{passage_map[pid].title} ({passage_map[pid].level})",
-            key="reading_offline_selectbox",
-        )
-        selected_passage = passage_map.get(selected_id)
-        if selected_passage is None:
-            return None
-
-        safe_topic = html.escape(selected_passage.topic)
-        safe_level = html.escape(selected_passage.level)
-        badges_html = "".join(
-            f'<span style="display:inline-block; background:#EFF6FF; color:#1D4ED8; '
-            f'border:1px solid #BFDBFE; border-radius:999px; padding:2px 10px; '
-            f'font-size:0.76rem; font-weight:600; margin-right:6px; margin-top:4px;">'
-            f'{html.escape(ReadingQuestionType.get_display_name(q_type))}</span>'
-            for q_type in selected_passage.supported_types
-        )
-
-        st.markdown(
-            f"""
-            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px 16px; margin: 8px 0 12px 0;">
-                <div style="display: flex; flex-wrap: wrap; gap: 18px; font-size: 0.88rem; color: #334155;">
-                    <div><strong style="color: #0F172A;">Chủ đề:</strong> {safe_topic}</div>
-                    <div><strong style="color: #0F172A;">Trình độ:</strong> {safe_level}</div>
-                    <div><strong style="color: #0F172A;">Số câu hỏi:</strong> {len(selected_passage.questions)} câu</div>
-                </div>
-                <div style="margin-top: 8px;">{badges_html}</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        return selected_passage
-
-    def _ensure_active_passage(self, selected_passage: ReadingPassage) -> None:
-        """Đồng bộ bài đọc đang chọn và reset trạng thái làm bài khi đổi bài."""
-        current_active: Optional[ReadingPassage] = st.session_state.get("reading_active_passage")
-        if current_active is None or current_active.id != selected_passage.id:
-            self._clear_radio_widget_keys(current_active)
-            self._clear_radio_widget_keys(selected_passage)
-            st.session_state["reading_active_passage"] = selected_passage
-            st.session_state["reading_answers"] = {}
-            st.session_state["reading_result"] = None
-            st.session_state["reading_ai_explanations"] = {}
-            st.session_state["reading_qa_history"] = []
-            st.session_state["reading_start_time"] = time.time()
-        elif st.session_state.get("reading_start_time") is None:
-            st.session_state["reading_start_time"] = time.time()
-
-    @staticmethod
-    def _clear_radio_widget_keys(passage: Optional[ReadingPassage]) -> None:
-        """Xóa các key radio cũ của bài đọc để reset lựa chọn sạch sẽ."""
-        if passage is None:
-            return
-        for q in passage.questions:
-            radio_key = f"reading_radio_{passage.id}_{q.id}"
-            if radio_key in st.session_state:
-                del st.session_state[radio_key]
-
     @staticmethod
     def _format_duration(seconds: Optional[int]) -> str:
         """Định dạng thời gian làm bài sang tiếng Việt dễ đọc."""
-        total_sec = max(0, int(seconds or 0))
-        mins, secs = divmod(total_sec, 60)
-        if mins == 0:
-            return f"{secs} giây"
-        return f"{mins} phút {secs:02d} giây"
+        return format_duration(seconds)
 
     @staticmethod
-    def _render_timer_badge_html(elapsed_sec: int, prefix_label: str = "⏱️ Thời gian làm bài:") -> None:
-        """Render badge đồng hồ chuẩn Design System PrepAI."""
-        _render_reading_timer_badge(elapsed_sec, prefix_label=prefix_label)
-
-    def _render_live_timer(self, is_submitted: bool, final_seconds: Optional[int]) -> None:
-        """Hiển thị bộ đếm giờ thời gian thực bằng st.fragment (hoặc chốt thời gian khi đã nộp)."""
-        if is_submitted:
-            if final_seconds is not None:
-                _render_reading_timer_badge(final_seconds, prefix_label="⏱️ Thời gian hoàn thành:")
-            return
-
-        if _has_streamlit_context():
-            _reading_live_timer_fragment()
-        else:
-            _reading_live_timer_impl()
+    def _format_safe_markdown(text: str) -> str:
+        """Escape HTML chống XSS trước khi chuyển đổi Markdown cơ bản sang HTML an toàn."""
+        return format_safe_markdown(text)
 
     @staticmethod
     def _format_passage_html(raw_text: str) -> str:
@@ -258,33 +179,440 @@ class ReadingView:
 
         return "<br/><br/>".join(paragraphs)
 
-    @staticmethod
-    def _format_safe_markdown(text: str) -> str:
-        """Escape HTML chống XSS trước khi chuyển đổi Markdown cơ bản sang HTML an toàn."""
-        safe = html.escape(str(text or "").strip())
-        safe = re.sub(r"^###?\s*(.+)$", r"<strong>\1</strong>", safe, flags=re.MULTILINE)
-        safe = re.sub(r"^\s*[-*]\s+", "• ", safe, flags=re.MULTILINE)
-        safe = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", safe)
-        safe = re.sub(r"(?<!\*)\*(?!\s)(.+?)(?<!\s)\*(?!\*)", r"<em>\1</em>", safe)
-        return safe.replace("\n", "<br/>")
+    def render(self, user_id: Union[str, int] = 1) -> None:
+        """Render toàn bộ màn hình Luyện Đọc hiểu IELTS (Chọn đề/Passage hoặc Phòng làm bài)."""
+        st.session_state["_reading_active_controller"] = self._controller
+        self._render_header()
 
-    def _render_split_workspace(self, passage: ReadingPassage, user_id: Union[str, int]) -> None:
-        """Không gian làm bài chia đôi: Trái đọc bài cuộn độc lập, Phải làm câu hỏi."""
+        if not st.session_state.get("reading_in_progress", False):
+            tests = self._load_tests()
+            if not tests:
+                st.error("Không thể tải ngân hàng đề thi Reading. Vui lòng kiểm tra data/reading_bank.json.")
+                return
+            self._render_selection_screen(tests)
+            return
+
+        active_test: Optional[ReadingTest] = st.session_state.get("reading_active_test")
+        selected_passages: List[ReadingPassage] = st.session_state.get("reading_selected_passages") or []
+        if active_test is None or not selected_passages:
+            st.session_state["reading_in_progress"] = False
+            trigger_full_rerun()
+            return
+
+        self._render_practice_workspace(active_test, selected_passages, user_id=user_id)
+
+    def _load_tests(self) -> List[ReadingTest]:
+        """Nạp danh sách đề thi IELTS Reading Full Test từ controller (fallback sang passages nếu cần)."""
+        if hasattr(self._controller, "get_all_tests"):
+            resp = self._controller.get_all_tests()
+            if resp.success and resp.data:
+                return list(resp.data)
+
+        p_resp = (
+            self._controller.get_all_passages()
+            if hasattr(self._controller, "get_all_passages")
+            else self._controller.get_fallback_passages()
+        )
+        if p_resp.success and p_resp.data:
+            passages = list(p_resp.data)
+            return [
+                ReadingTest(
+                    id="ielts_actual_test_01",
+                    title="IELTS Academic Reading Practice Test",
+                    duration_minutes=60,
+                    total_questions=sum(len(p.questions) for p in passages),
+                    passages=passages,
+                )
+            ]
+        return []
+
+    @staticmethod
+    def _get_passage_tags(passage: ReadingPassage) -> List[str]:
+        """Lấy danh sách huy hiệu tags của Passage (ưu tiên trường tags, fallback supported_types)."""
+        if passage.tags:
+            return list(passage.tags)
+        return [
+            f"#[Reading] {ReadingQuestionType.get_display_name(qt)}"
+            for qt in passage.supported_types
+        ]
+
+    @staticmethod
+    def _clear_passage_widget_keys(passages: List[ReadingPassage]) -> None:
+        """Xóa toàn bộ radio/text widget keys của danh sách Passages khi làm lại hoặc đổi đề."""
+        target_ids = {p.id for p in passages}
+        prefixes = tuple(f"reading_radio_{pid}_" for pid in target_ids) + tuple(
+            f"reading_text_{pid}_" for pid in target_ids
+        )
+        for key in list(st.session_state.keys()):
+            if str(key).startswith(prefixes):
+                del st.session_state[key]
+
+    def _start_reading_session(
+        self,
+        test: ReadingTest,
+        chosen_passages: List[ReadingPassage],
+        duration_seconds: int,
+    ) -> None:
+        """Khởi tạo phiên làm bài mới cho Full Test hoặc tập hợp Passage đã tích chọn."""
+        self._clear_passage_widget_keys(test.passages)
+        ordered = sorted(chosen_passages, key=lambda p: p.passage_number)
+        st.session_state["reading_active_test"] = test
+        st.session_state["reading_selected_passages"] = ordered
+        st.session_state["reading_active_passage_idx"] = 0
+        st.session_state["reading_active_passage"] = ordered[0]
+        st.session_state["reading_in_progress"] = True
+        st.session_state["reading_answers"] = {}
+        st.session_state["reading_result"] = None
+        st.session_state["reading_test_result"] = None
+        st.session_state["reading_ai_explanations"] = {}
+        st.session_state["reading_qa_history"] = []
+        st.session_state["reading_duration_limit_sec"] = max(60, int(duration_seconds))
+        st.session_state["reading_start_time"] = time.time()
+        st.session_state["reading_auto_submitted"] = False
+        st.session_state["reading_confirm_early_submit"] = False
+
+    @staticmethod
+    def _switch_to_passage(
+        target_idx: int,
+        selected_passages: List[ReadingPassage],
+        test_result: Optional[ReadingTestGradingResult],
+    ) -> None:
+        """Chuyển sang Passage theo index mà vẫn giữ nguyên toàn bộ câu trả lời đã điền."""
+        if not selected_passages:
+            return
+        clamped = max(0, min(len(selected_passages) - 1, int(target_idx)))
+        target_p = selected_passages[clamped]
+        st.session_state["reading_active_passage_idx"] = clamped
+        st.session_state["reading_active_passage"] = target_p
+        if test_result and test_result.passage_results:
+            st.session_state["reading_result"] = next(
+                (pr for pr in test_result.passage_results if pr.passage_id == target_p.id),
+                None,
+            )
+
+    def _render_header(self) -> None:
+        """Hiển thị tiêu đề phân hệ IELTS Reading Coach."""
+        st.markdown(
+            """
+            <div style="margin-bottom: 14px;">
+                <h2 style="margin: 0; font-size: 1.5rem; font-weight: 800; color: #0F172A;">
+                    📖 Luyện Đọc hiểu IELTS (Reading Coach)
+                </h2>
+                <div style="font-size: 0.9rem; color: #64748B; margin-top: 4px;">
+                    Hỗ trợ làm Full Test 40 câu (3 Passages - 60 phút) hoặc tích chọn từng Passage ➔ Chấm Band Score tức thì ➔ AI phân tích bẫy &amp; dẫn chứng.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    def _render_selection_screen(self, tests: List[ReadingTest]) -> None:
+        """Màn hình 1: Chọn Đề thi Full Test hoặc tích chọn Checkbox từng Passage kèm Tags."""
+        test_map = {t.id: t for t in tests}
+        test_ids = [t.id for t in tests]
+
+        if len(tests) > 1:
+            selected_test_id = st.selectbox(
+                "📚 Chọn bộ đề IELTS Reading:",
+                options=test_ids,
+                index=0,
+                format_func=lambda tid: f"{test_map[tid].title} ({test_map[tid].total_questions} câu • {test_map[tid].duration_minutes} phút)",
+                key="reading_test_selectbox",
+            )
+            test = test_map[selected_test_id]
+        else:
+            test = tests[0]
+
+        safe_title = html.escape(test.title)
+        st.markdown(
+            f"""
+            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 16px 20px; margin-bottom: 16px;">
+                <div style="font-size: 1.12rem; font-weight: 800; color: #1D4ED8; margin-bottom: 6px;">
+                    {safe_title}
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 20px; font-size: 0.88rem; color: #334155;">
+                    <div><strong>Số phần:</strong> {len(test.passages)} Passages</div>
+                    <div><strong>Tổng số câu hỏi:</strong> {test.total_questions} câu chuẩn Cambridge</div>
+                    <div><strong>Thời gian chuẩn:</strong> {test.duration_minutes} phút</div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        if st.button(
+            f"🚀 Làm toàn bộ bài thi (Full Test - {test.total_questions} câu, {test.duration_minutes} phút)",
+            key=f"btn_reading_full_{test.id}",
+            type="primary",
+            use_container_width=True,
+        ):
+            self._start_reading_session(
+                test=test,
+                chosen_passages=list(test.passages),
+                duration_seconds=test.duration_minutes * 60,
+            )
+            trigger_full_rerun()
+            return
+
+        col_title, col_all, col_none = st.columns([3.0, 1.0, 1.0])
+        with col_title:
+            st.markdown(
+                "<div style='font-size: 0.95rem; font-weight: 700; color: #0F172A; margin: 14px 0 6px 0;'>Hoặc tích chọn Checkbox từng Passage muốn luyện tập:</div>",
+                unsafe_allow_html=True,
+            )
+        with col_all:
+            if st.button("☑️ Chọn tất cả", key=f"btn_reading_select_all_{test.id}", use_container_width=True):
+                for p in test.passages:
+                    st.session_state[f"cb_reading_{test.id}_{p.id}"] = True
+                trigger_full_rerun()
+                return
+        with col_none:
+            if st.button("⬜ Bỏ chọn", key=f"btn_reading_clear_all_{test.id}", use_container_width=True):
+                for p in test.passages:
+                    st.session_state[f"cb_reading_{test.id}_{p.id}"] = False
+                trigger_full_rerun()
+                return
+
+        checked_passages: List[ReadingPassage] = []
+        for p in test.passages:
+            with st.container(border=True):
+                col_cb, col_info = st.columns([1.6, 3.4])
+                with col_cb:
+                    is_selected = st.checkbox(
+                        f"{p.title} ({len(p.questions)} câu hỏi)",
+                        value=True,
+                        key=f"cb_reading_{test.id}_{p.id}",
+                    )
+                    if is_selected:
+                        checked_passages.append(p)
+                with col_info:
+                    tags_html = render_tag_badges_html(self._get_passage_tags(p))
+                    safe_topic = html.escape(p.topic or "Academic Reading")
+                    safe_level = html.escape(p.level or "IELTS Academic")
+                    st.markdown(
+                        f"<div>{tags_html}</div>"
+                        f"<div style='font-size: 0.82rem; color: #64748B; margin-top: 6px;'>"
+                        f"Chủ đề: {safe_topic} • Trình độ: {safe_level}</div>",
+                        unsafe_allow_html=True,
+                    )
+
+        chosen_q_count = sum(len(p.questions) for p in checked_passages)
+        dur_sec = (
+            test.duration_minutes * 60
+            if len(checked_passages) == len(test.passages)
+            else len(checked_passages) * 20 * 60
+        )
+        start_label = (
+            f"📖 Bắt đầu luyện tập ({len(checked_passages)} Passage • {chosen_q_count} câu • {dur_sec // 60} phút)"
+            if checked_passages
+            else "📖 Bắt đầu luyện tập các Passage đã chọn"
+        )
+
+        st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
+        if st.button(
+            start_label,
+            key=f"btn_reading_start_selected_{test.id}",
+            use_container_width=True,
+        ):
+            if not checked_passages:
+                st.warning("Vui lòng tích chọn ít nhất 1 Passage để bắt đầu làm bài!")
+                return
+
+            self._start_reading_session(
+                test=test,
+                chosen_passages=checked_passages,
+                duration_seconds=dur_sec,
+            )
+            trigger_full_rerun()
+
+    def _render_practice_workspace(
+        self,
+        active_test: ReadingTest,
+        selected_passages: List[ReadingPassage],
+        user_id: Union[str, int],
+    ) -> None:
+        """Màn hình 2+: Không gian làm bài chia đôi, chuyển Passage, chấm điểm Band Score & AI Coach."""
+        active_idx = int(st.session_state.get("reading_active_passage_idx", 0) or 0)
+        if active_idx < 0 or active_idx >= len(selected_passages):
+            active_idx = 0
+        active_passage = selected_passages[active_idx]
+        st.session_state["reading_active_passage_idx"] = active_idx
+        st.session_state["reading_active_passage"] = active_passage
+
+        test_result: Optional[ReadingTestGradingResult] = st.session_state.get("reading_test_result")
+        is_submitted = test_result is not None
+        user_answers: Dict[str, str] = st.session_state.setdefault("reading_answers", {})
+
+        total_qs_selected = sum(len(p.questions) for p in selected_passages)
+        answered_total = sum(
+            1
+            for p in selected_passages
+            for q in p.questions
+            if str(user_answers.get(q.id, "")).strip()
+        )
+
+        col_back, col_timer, col_progress = st.columns([1.4, 2.2, 1.4])
+        with col_back:
+            if st.button("⬅️ Chọn lại đề / Passage", key="btn_reading_back_top", use_container_width=True):
+                SessionStateManager.reset_reading_session_state(clear_passage=True)
+                trigger_full_rerun()
+                return
+        with col_timer:
+            if is_submitted and test_result is not None:
+                if test_result.time_taken_seconds is not None:
+                    render_elapsed_badge(test_result.time_taken_seconds, prefix_label="⏱️ Thời gian hoàn thành:")
+            else:
+                if has_streamlit_context():
+                    _reading_countdown_timer_fragment()
+                else:
+                    _reading_countdown_timer_impl()
+        with col_progress:
+            st.markdown(
+                f"""
+                <div style="text-align: right; font-size: 0.88rem; font-weight: 700; color: #334155; padding-top: 6px;">
+                    📝 Đã trả lời: <span style="color: #1D4ED8;">{answered_total} / {total_qs_selected}</span> câu
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        if is_submitted and test_result is not None:
+            self._render_test_result_header(test_result)
+
+        # Bộ chuyển đổi Passage ở thanh trên khi làm nhiều hơn 1 Passage
+        q_offsets = self._compute_question_offsets(selected_passages)
+        if len(selected_passages) > 1:
+            nav_cols = st.columns(len(selected_passages))
+            for idx, p in enumerate(selected_passages):
+                ans_in_p = sum(1 for q in p.questions if str(user_answers.get(q.id, "")).strip())
+                btn_type = "primary" if idx == active_idx else "secondary"
+                with nav_cols[idx]:
+                    if st.button(
+                        f"Passage {p.passage_number} ({ans_in_p}/{len(p.questions)})",
+                        key=f"btn_switch_reading_p_{p.id}",
+                        type=btn_type,
+                        use_container_width=True,
+                    ):
+                        self._switch_to_passage(idx, selected_passages, test_result)
+                        trigger_full_rerun()
+                        return
+
+        self._render_split_workspace(
+            active_test=active_test,
+            active_passage=active_passage,
+            active_idx=active_idx,
+            selected_passages=selected_passages,
+            q_offsets=q_offsets,
+            test_result=test_result,
+            user_id=user_id,
+        )
+
+        st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
+        self._render_passage_qa_expander(active_passage, user_id=user_id)
+
+    @staticmethod
+    def _compute_question_offsets(passages: List[ReadingPassage]) -> Dict[str, int]:
+        """Tính số thứ tự bắt đầu của câu hỏi cho từng Passage đã chọn."""
+        offsets: Dict[str, int] = {}
+        current = 1
+        for p in passages:
+            offsets[p.id] = current
+            current += len(p.questions)
+        return offsets
+
+    @staticmethod
+    def _format_missing_questions_summary(
+        selected_passages: List[ReadingPassage],
+        user_answers: Dict[str, str],
+        q_offsets: Dict[str, int],
+    ) -> Tuple[int, str]:
+        """Thống kê số câu bỏ trống kèm danh sách Passage và số thứ tự câu hỏi cụ thể."""
+        total_missing = 0
+        parts: List[str] = []
+        for p in selected_passages:
+            start_num = q_offsets.get(p.id, 1)
+            missing_nums = [
+                str(start_num + i)
+                for i, q in enumerate(p.questions)
+                if not str(user_answers.get(q.id, "")).strip()
+            ]
+            if missing_nums:
+                total_missing += len(missing_nums)
+                preview = ", ".join(missing_nums[:6])
+                if len(missing_nums) > 6:
+                    preview += ", ..."
+                parts.append(f"Passage {p.passage_number} (Câu {preview})")
+        return total_missing, " • ".join(parts)
+
+    def _render_test_result_header(self, test_result: ReadingTestGradingResult) -> None:
+        """Hiển thị Card Tổng kết Điểm số & IELTS Band Score + Bảng phân tích từng Passage."""
+        render_overall_score_banner(
+            title=f"KẾT QUẢ BÀI THI: {test_result.test_title}",
+            band_score=test_result.band_score,
+            score_10=test_result.score_10,
+            correct_count=test_result.correct_count,
+            total_questions=test_result.total_questions,
+            percentage=test_result.percentage,
+            time_taken_seconds=test_result.time_taken_seconds,
+            summary_feedback=test_result.summary_feedback or "",
+            auto_submitted=bool(st.session_state.get("reading_auto_submitted", False)),
+        )
+
+        if len(test_result.passage_results) > 1:
+            p_cols = st.columns(len(test_result.passage_results))
+            for idx, p_res in enumerate(test_result.passage_results):
+                with p_cols[idx]:
+                    band_str = f"{p_res.band_score:.1f}" if p_res.band_score is not None else "N/A"
+                    st.markdown(
+                        f"""
+                        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px;">
+                            <div style="font-size: 0.78rem; font-weight: 700; color: #64748B;">PASSAGE {p_res.passage_number or (idx + 1)}</div>
+                            <div style="font-size: 1.05rem; font-weight: 800; color: #1D4ED8; margin: 2px 0;">Band {band_str}</div>
+                            <div style="font-size: 0.84rem; color: #334155;">Đúng <b>{p_res.correct_count}/{p_res.total_questions}</b> câu ({p_res.percentage}%)</div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+
+    @staticmethod
+    def _open_scroll_pane(height_px: int = 620) -> Any:
+        """Mở container cuộn song song (fallback nhẹ nhàng nếu môi trường test mock không hỗ trợ height)."""
+        try:
+            sig = inspect.signature(st.container)
+            if "height" in sig.parameters:
+                return st.container(height=height_px, border=False)
+        except (ValueError, TypeError):
+            pass
+        return st.container(border=False)
+
+    def _render_split_workspace(
+        self,
+        active_test: ReadingTest,
+        active_passage: ReadingPassage,
+        active_idx: int,
+        selected_passages: List[ReadingPassage],
+        q_offsets: Dict[str, int],
+        test_result: Optional[ReadingTestGradingResult],
+        user_id: Union[str, int],
+    ) -> None:
+        """Không gian làm bài chia đôi: Trái đọc bài cuộn 620px, Phải câu hỏi cuộn song song 620px."""
         col_passage, col_questions = st.columns([1, 1], gap="large")
 
         with col_passage:
-            safe_title = html.escape(passage.title)
-            safe_topic = html.escape(passage.topic)
-            safe_level = html.escape(passage.level)
-            safe_content = self._format_passage_html(passage.passage)
+            safe_title = html.escape(active_passage.title)
+            safe_topic = html.escape(active_passage.topic or "Academic Reading")
+            safe_level = html.escape(active_passage.level or "IELTS Academic")
+            tags_html = render_tag_badges_html(self._get_passage_tags(active_passage))
+            safe_content = self._format_passage_html(active_passage.passage)
 
             st.markdown(
                 f"""
-                <div style="height: 620px; overflow-y: auto; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 20px 24px; font-size: 0.95rem; line-height: 1.75; color: #1E293B;">
+                <div style="height: 620px; overflow-y: auto; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; padding: 20px 24px; font-size: 0.95rem; line-height: 1.75; color: #1E293B;">
                     <h3 style="margin-top: 0; margin-bottom: 4px; color: #1D4ED8; font-weight: 800;">{safe_title}</h3>
-                    <div style="font-size: 0.8rem; color: #64748B; margin-bottom: 14px;">
+                    <div style="font-size: 0.8rem; color: #64748B; margin-bottom: 8px;">
                         Chủ đề: {safe_topic} • Trình độ: {safe_level}
                     </div>
+                    <div style="margin-bottom: 14px;">{tags_html}</div>
                     <div>{safe_content}</div>
                 </div>
                 """,
@@ -292,55 +620,64 @@ class ReadingView:
             )
 
         with col_questions:
-            self._render_questions_column(passage, user_id=user_id)
+            with self._open_scroll_pane(height_px=620):
+                self._render_questions_column(
+                    active_test=active_test,
+                    active_passage=active_passage,
+                    active_idx=active_idx,
+                    selected_passages=selected_passages,
+                    q_offsets=q_offsets,
+                    test_result=test_result,
+                    user_id=user_id,
+                )
 
-    def _render_questions_column(self, passage: ReadingPassage, user_id: Union[str, int]) -> None:
-        """Cột phải: Render danh sách câu hỏi, thẻ điểm tổng kết, dẫn chứng và nút gọi AI."""
-        if not passage.questions:
-            st.info("Bài đọc này hiện chưa có câu hỏi nào.")
+    def _render_questions_column(
+        self,
+        active_test: ReadingTest,
+        active_passage: ReadingPassage,
+        active_idx: int,
+        selected_passages: List[ReadingPassage],
+        q_offsets: Dict[str, int],
+        test_result: Optional[ReadingTestGradingResult],
+        user_id: Union[str, int],
+    ) -> None:
+        """Cột phải: Render danh sách câu hỏi, thẻ đúng/sai, điều hướng đáy & phân tích Gia sư AI."""
+        if not active_passage.questions:
+            st.info("Passage này hiện chưa có câu hỏi nào.")
             return
 
-        grading_result: Optional[ReadingGradingResult] = st.session_state.get("reading_result")
-        is_submitted = grading_result is not None
-
-        if grading_result is not None:
-            self._render_score_summary_card(grading_result)
+        is_submitted = test_result is not None
+        passage_res: Optional[ReadingGradingResult] = None
+        if test_result is not None:
+            passage_res = next(
+                (pr for pr in test_result.passage_results if pr.passage_id == active_passage.id),
+                None,
+            )
 
         details_by_qid: Dict[str, ReadingQuestionResult] = {}
-        if grading_result is not None:
-            details_by_qid = {d.question_id: d for d in grading_result.details}
+        if passage_res is not None:
+            details_by_qid = {d.question_id: d for d in passage_res.details}
 
         user_answers: Dict[str, str] = st.session_state.setdefault("reading_answers", {})
         ai_cache: Dict[str, ReadingExplanationResult] = st.session_state.setdefault(
             "reading_ai_explanations", {}
         )
 
-        for idx, q in enumerate(passage.questions, start=1):
+        q_start_num = q_offsets.get(active_passage.id, 1)
+        for local_idx, q in enumerate(active_passage.questions):
+            global_num = q_start_num + local_idx
+            q_type_label = html.escape(ReadingQuestionType.get_display_name(q.type))
             st.markdown(
-                f"**Câu {idx}:** {html.escape(q.stem)}",
+                f"**Câu {global_num}** <span style='font-size:0.78rem; color:#64748B;'>({q_type_label})</span>: {html.escape(q.stem)}",
                 unsafe_allow_html=True,
             )
-            option_keys = list(q.options.keys())
-            radio_key = f"reading_radio_{passage.id}_{q.id}"
-
-            if not option_keys:
-                st.warning("Câu hỏi này chưa có phương án lựa chọn hợp lệ.")
-                continue
-
-            prev_choice = user_answers.get(q.id)
-            default_index = option_keys.index(prev_choice) if prev_choice in option_keys else None
-
-            selected = st.radio(
-                label=f"Lựa chọn câu {idx}",
-                options=option_keys,
-                index=default_index,
-                format_func=lambda opt_k, opts=q.options: f"{opt_k}. {opts.get(opt_k, '')}",
-                key=radio_key,
-                disabled=is_submitted,
-                label_visibility="collapsed",
+            self._render_single_question_input(
+                passage_id=active_passage.id,
+                question=q,
+                global_num=global_num,
+                user_answers=user_answers,
+                is_submitted=is_submitted,
             )
-            if selected is not None and not is_submitted:
-                user_answers[q.id] = selected
 
             if is_submitted and q.id in details_by_qid:
                 detail = details_by_qid[q.id]
@@ -351,18 +688,18 @@ class ReadingView:
                     self._render_ai_explanation_card(ai_cache[q.id])
 
                 ai_btn_label = (
-                    f"🔄 Phân tích lại với Gia sư AI (Câu {idx})"
+                    f"🔄 Phân tích lại với Gia sư AI (Câu {global_num})"
                     if has_cached_ai
-                    else f"🤖 Nhờ AI phân tích lỗi sai & kiến thức (Câu {idx})"
+                    else f"🤖 Nhờ AI phân tích lỗi sai & kiến thức (Câu {global_num})"
                 )
                 if st.button(
                     ai_btn_label,
-                    key=f"btn_ai_{passage.id}_{q.id}",
+                    key=f"btn_ai_{active_passage.id}_{q.id}",
                     use_container_width=True,
                 ):
-                    with st.spinner(f"🤖 Gia sư AI đang phân tích Câu {idx} và trích dẫn bài đọc..."):
+                    with st.spinner(f"🤖 Gia sư AI đang phân tích Câu {global_num} và trích dẫn bài đọc..."):
                         expl_resp = self._controller.explain_question(
-                            passage=passage,
+                            passage=active_passage,
                             question_id=q.id,
                             user_answer=detail.user_answer,
                             user_id=user_id,
@@ -370,45 +707,83 @@ class ReadingView:
                     if expl_resp.success and expl_resp.data:
                         ai_cache[q.id] = expl_resp.data
                         st.session_state["reading_ai_explanations"] = ai_cache
-                        st.rerun()
+                        trigger_full_rerun()
+                        return
                     else:
                         st.warning(expl_resp.message or "Không thể kết nối Gia sư AI lúc này.")
 
             st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
 
-        self._render_action_buttons(passage, user_answers, is_submitted)
+        # Nút chuyển nhanh Passage trước / tiếp theo ở cuối cột câu hỏi
+        if len(selected_passages) > 1:
+            col_prev, col_next = st.columns(2)
+            with col_prev:
+                if st.button(
+                    "⬅️ Passage trước",
+                    key=f"btn_reading_prev_{active_passage.id}",
+                    disabled=(active_idx <= 0),
+                    use_container_width=True,
+                ):
+                    self._switch_to_passage(active_idx - 1, selected_passages, test_result)
+                    trigger_full_rerun()
+                    return
+            with col_next:
+                if st.button(
+                    "➡️ Sang Passage tiếp theo",
+                    key=f"btn_reading_next_{active_passage.id}",
+                    disabled=(active_idx >= len(selected_passages) - 1),
+                    use_container_width=True,
+                ):
+                    self._switch_to_passage(active_idx + 1, selected_passages, test_result)
+                    trigger_full_rerun()
+                    return
 
-    def _render_score_summary_card(self, result: ReadingGradingResult) -> None:
-        """Hiển thị Banner Tổng kết Điểm số nền tối #1E293B chữ Cyan #38BDF8."""
-        safe_feedback = html.escape(result.summary_feedback or "")
-        time_line = ""
-        if result.time_taken_seconds is not None:
-            formatted_time = html.escape(self._format_duration(result.time_taken_seconds))
-            time_line = (
-                f'<div style="font-size: 0.85rem; color: #38BDF8; font-weight: 600; margin-top: 6px;">'
-                f'⏱️ Thời gian hoàn thành: {formatted_time}</div>'
-            )
-
-        st.markdown(
-            f"""
-            <div style="background: #1E293B; color: #FFFFFF; border-radius: 10px; padding: 16px 20px; margin-bottom: 20px; text-align: center;">
-                <div style="font-size: 0.82rem; color: #94A3B8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.04em;">
-                    KẾT QUẢ BÀI THI ĐỌC HIỂU
-                </div>
-                <div style="font-size: 2.2rem; font-weight: 800; color: #38BDF8; margin: 4px 0;">
-                    {result.score_10} / 10
-                </div>
-                <div style="font-size: 0.95rem; color: #E2E8F0;">
-                    Số câu đúng: <b>{result.correct_count} / {result.total_questions}</b> ({result.percentage}%)
-                </div>
-                {time_line}
-                <div style="font-size: 0.85rem; color: #CBD5E1; margin-top: 8px; font-style: italic;">
-                    {safe_feedback}
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
+        self._render_action_buttons(
+            active_test=active_test,
+            selected_passages=selected_passages,
+            q_offsets=q_offsets,
+            user_answers=user_answers,
+            is_submitted=is_submitted,
         )
+
+    @staticmethod
+    def _render_single_question_input(
+        passage_id: str,
+        question: ReadingQuestion,
+        global_num: int,
+        user_answers: Dict[str, str],
+        is_submitted: bool,
+    ) -> None:
+        """Render radio (trắc nghiệm) hoặc text_input (điền từ / trả lời ngắn)."""
+        option_keys = list(question.options.keys())
+        if option_keys:
+            radio_key = f"reading_radio_{passage_id}_{question.id}"
+            prev_choice = user_answers.get(question.id)
+            default_index = option_keys.index(prev_choice) if prev_choice in option_keys else None
+            selected = st.radio(
+                label=f"Lựa chọn câu {global_num}",
+                options=option_keys,
+                index=default_index,
+                format_func=lambda opt_k, opts=question.options: f"{opt_k}. {opts.get(opt_k, '')}",
+                key=radio_key,
+                disabled=is_submitted,
+                label_visibility="collapsed",
+            )
+            if selected is not None and not is_submitted:
+                user_answers[question.id] = selected
+        else:
+            text_key = f"reading_text_{passage_id}_{question.id}"
+            prev_text = str(user_answers.get(question.id, ""))
+            typed = st.text_input(
+                label=f"Đáp án câu {global_num}",
+                value=prev_text,
+                placeholder="Nhập từ/cụm từ chính xác từ bài đọc...",
+                key=text_key,
+                disabled=is_submitted,
+                label_visibility="collapsed",
+            )
+            if not is_submitted:
+                user_answers[question.id] = str(typed or "").strip()
 
     @staticmethod
     def _render_question_feedback_card(detail: ReadingQuestionResult) -> None:
@@ -433,7 +808,7 @@ class ReadingView:
             <div style="background: {bg_color}; border-left: 4px solid {border_color}; border-radius: 6px; padding: 10px 14px; margin: 6px 0 8px 0; color: {text_color}; font-size: 0.88rem;">
                 <div style="font-weight: 700; margin-bottom: 4px;">{status_line}</div>
                 <div style="color: #334155; line-height: 1.55;">
-                    <strong>💡 Dẫn chứng bài đọc:</strong> {safe_explanation}
+                    <strong>💡 Dẫn chứng chuẩn:</strong> {safe_explanation}
                 </div>
             </div>
             """,
@@ -441,15 +816,19 @@ class ReadingView:
         )
 
     def _render_ai_explanation_card(self, expl: ReadingExplanationResult) -> None:
-        """Render Box AI Phân tích Lỗi sai & Mở rộng Kiến thức theo Design System."""
-        body_html = self._format_safe_markdown(expl.full_explanation)
-        if not body_html:
-            parts = [
-                expl.error_analysis,
-                expl.evidence_quote,
-                expl.knowledge_points,
-            ]
-            body_html = "<br/><br/>".join(self._format_safe_markdown(p) for p in parts if p)
+        """Render Box AI Phân tích Lỗi sai, Trích dẫn & Kiến thức mở rộng."""
+        sections: List[Tuple[str, str]] = [
+            ("🔍 Phân tích bẫy & Lời giải", expl.error_analysis),
+            ("📌 Trích dẫn dẫn chứng từ bài đọc", expl.evidence_quote),
+            ("💡 Từ vựng & Kiến thức mở rộng", expl.extended_knowledge),
+        ]
+        blocks_html = "".join(
+            f"<div style='margin-bottom: 8px;'><strong>{html.escape(heading)}:</strong><br/>{self._format_safe_markdown(body)}</div>"
+            for heading, body in sections
+            if str(body or "").strip()
+        )
+        if not blocks_html:
+            blocks_html = "<div>Chưa có nội dung phân tích chi tiết.</div>"
 
         st.markdown(
             f"""
@@ -458,7 +837,7 @@ class ReadingView:
                     ✨ Gia sư AI Phân tích Bẫy, Dẫn chứng &amp; Kiến thức
                 </div>
                 <div style="font-size: 0.88rem; color: #334155; line-height: 1.65;">
-                    {body_html}
+                    {blocks_html}
                 </div>
             </div>
             """,
@@ -467,64 +846,104 @@ class ReadingView:
 
     def _render_action_buttons(
         self,
-        passage: ReadingPassage,
+        active_test: ReadingTest,
+        selected_passages: List[ReadingPassage],
+        q_offsets: Dict[str, int],
         user_answers: Dict[str, str],
         is_submitted: bool,
     ) -> None:
-        """Hiển thị nút Nộp bài hoặc Làm lại bài này."""
+        """Hiển thị nút Nộp bài, xác nhận nộp sớm kèm chi tiết câu thiếu, hoặc Làm lại / Chọn lại."""
         if not is_submitted:
-            if st.button(
+            total_missing, missing_summary = self._format_missing_questions_summary(
+                selected_passages, user_answers, q_offsets
+            )
+            submit_clicked = st.button(
                 "📤 Nộp bài & Chấm điểm",
-                key=f"btn_submit_reading_{passage.id}",
+                key=f"btn_submit_reading_{active_test.id}",
                 type="primary",
                 use_container_width=True,
-            ):
-                missing_count = sum(1 for q in passage.questions if q.options and not user_answers.get(q.id))
-                if missing_count > 0:
-                    st.warning(f"Bạn còn {missing_count} câu chưa chọn đáp án!")
+            )
+            if submit_clicked:
+                if total_missing > 0:
+                    st.session_state["reading_confirm_early_submit"] = True
+                else:
+                    self._perform_submit(active_test, selected_passages, user_answers)
                     return
 
-                start_ts = st.session_state.get("reading_start_time")
-                time_taken = max(0, int(time.time() - start_ts)) if start_ts is not None else None
+            if total_missing == 0 and st.session_state.get("reading_confirm_early_submit"):
+                st.session_state["reading_confirm_early_submit"] = False
 
-                grade_resp = self._controller.grade_submission(
-                    passage=passage,
-                    user_answers=user_answers,
-                    time_taken_seconds=time_taken,
-                )
-                if not grade_resp.success or not grade_resp.data:
-                    st.error(grade_resp.message or "Có lỗi khi chấm điểm bài đọc.")
-                    return
-
-                st.session_state["reading_result"] = grade_resp.data
-                st.rerun()
+            if st.session_state.get("reading_confirm_early_submit") and total_missing > 0:
+                st.warning(f"Bạn còn {total_missing} câu chưa chọn đáp án: {missing_summary}!")
+                if st.button(
+                    "⚠️ Vẫn nộp bài ngay",
+                    key=f"btn_force_submit_reading_{active_test.id}",
+                    use_container_width=True,
+                ):
+                    self._perform_submit(active_test, selected_passages, user_answers)
         else:
-            if st.button(
-                "🔄 Làm lại bài này",
-                key=f"btn_retry_reading_{passage.id}",
-                use_container_width=True,
-            ):
-                self._clear_radio_widget_keys(passage)
-                SessionStateManager.reset_reading_session_state(clear_passage=False)
-                st.session_state["reading_start_time"] = time.time()
-                st.rerun()
+            col_retry, col_reselect = st.columns(2)
+            with col_retry:
+                if st.button(
+                    "🔄 Làm lại bài này",
+                    key=f"btn_retry_reading_{active_test.id}",
+                    use_container_width=True,
+                ):
+                    self._clear_passage_widget_keys(active_test.passages)
+                    SessionStateManager.reset_reading_session_state(clear_passage=False)
+                    st.session_state["reading_start_time"] = time.time()
+                    trigger_full_rerun()
+            with col_reselect:
+                if st.button(
+                    "📋 Chọn lại Passage khác",
+                    key=f"btn_choose_other_reading_{active_test.id}",
+                    use_container_width=True,
+                ):
+                    SessionStateManager.reset_reading_session_state(clear_passage=True)
+                    trigger_full_rerun()
+
+    def _perform_submit(
+        self,
+        active_test: ReadingTest,
+        selected_passages: List[ReadingPassage],
+        user_answers: Dict[str, str],
+    ) -> None:
+        """Tính thời gian làm bài và gọi Controller chấm điểm toàn bộ phần đã chọn."""
+        start_ts = st.session_state.get("reading_start_time")
+        time_taken = max(0, int(time.time() - start_ts)) if start_ts is not None else 0
+        stored = _grade_and_store_reading_test(
+            controller=self._controller,
+            active_test=active_test,
+            selected_passages=selected_passages,
+            user_answers=user_answers,
+            time_taken_seconds=time_taken,
+            auto_submitted=False,
+        )
+        if stored is None:
+            st.error("Có lỗi khi chấm điểm bài đọc. Vui lòng thử lại.")
+            return
+        trigger_full_rerun()
 
     def _render_passage_qa_expander(self, passage: ReadingPassage, user_id: Union[str, int]) -> None:
-        """Khung Hỏi đáp nhanh 1-1 với Gia sư AI về bài đọc hiện tại."""
+        """Khung Hỏi đáp nhanh 1-1 với Gia sư AI về Passage đang xem."""
         qa_history: List[Dict[str, str]] = st.session_state.setdefault("reading_qa_history", [])
+        passage_label = f"Passage {passage.passage_number}"
         with st.expander(
-            "💬 Đặt câu hỏi thắc mắc cho Gia sư AI về bài đọc này",
+            f"💬 Hỏi đáp 1-1 với Gia sư AI về {passage_label}: {passage.title}",
             expanded=bool(qa_history),
         ):
             for msg in qa_history:
                 role = msg.get("role", "assistant")
                 avatar = "👤" if role == "user" else "🤖"
+                p_tag = msg.get("passage_label")
                 with st.chat_message(role, avatar=avatar):
+                    if p_tag and role == "user":
+                        st.caption(f"Ngữ cảnh: {p_tag}")
                     st.markdown(msg.get("content", ""))
 
             with st.form(key=f"reading_qa_form_{passage.id}", clear_on_submit=True):
                 user_query = st.text_input(
-                    "Nhập câu hỏi về từ vựng, ngữ pháp hoặc ý nghĩa đoạn văn...",
+                    f"Nhập câu hỏi về từ vựng, ngữ pháp hoặc ý nghĩa {passage_label}...",
                     placeholder="Ví dụ: Dịch giúp em đoạn C sang tiếng Việt hoặc giải thích từ 'olfaction'...",
                     key=f"reading_qa_input_{passage.id}",
                 )
@@ -548,9 +967,9 @@ class ReadingView:
                     )
 
                 if qa_resp.success and qa_resp.data:
-                    qa_history.append({"role": "user", "content": clean_q})
-                    qa_history.append({"role": "assistant", "content": qa_resp.data})
+                    qa_history.append({"role": "user", "content": clean_q, "passage_label": passage_label})
+                    qa_history.append({"role": "assistant", "content": qa_resp.data, "passage_label": passage_label})
                     st.session_state["reading_qa_history"] = qa_history
-                    st.rerun()
+                    trigger_full_rerun()
                 else:
                     st.warning(qa_resp.message or "Gia sư AI hiện chưa thể phản hồi, vui lòng thử lại.")

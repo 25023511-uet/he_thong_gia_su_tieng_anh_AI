@@ -11,6 +11,7 @@ Chứa bộ 5 Controllers điều phối luồng người dùng theo mô hình M
 from controllers.auth_controller import AuthController
 from controllers.base import BaseController
 from controllers.dashboard_controller import DashboardController
+from controllers.listening_controller import ListeningController
 from controllers.navigation_controller import NavigationController
 from controllers.quiz_controller import QuizController
 from controllers.reading_controller import ReadingController
@@ -23,5 +24,6 @@ __all__ = [
     "DashboardController",
     "QuizController",
     "ReadingController",
+    "ListeningController",
     "TutorController",
 ]

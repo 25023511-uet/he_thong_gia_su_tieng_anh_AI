@@ -13,6 +13,8 @@ from models.reading_models import (
     ReadingExplanationResult,
     ReadingGradingResult,
     ReadingPassage,
+    ReadingTest,
+    ReadingTestGradingResult,
 )
 from services.reading_service import ReadingService
 from utils.exceptions import ValidationError
@@ -25,13 +27,26 @@ class ReadingController(BaseController):
         super().__init__(logger_name="PrepAI.ReadingController")
         self._reading_service = reading_service or ReadingService()
 
-    @staticmethod
-    def _normalize_user_id(user_id: Union[str, int]) -> str:
-        """Chuẩn hóa user_id thành chuỗi định danh an toàn cho LLM/Dify."""
-        if isinstance(user_id, int):
-            return f"student_{user_id}"
-        clean = str(user_id or "").strip()
-        return clean or "student_01"
+    def get_all_tests(self) -> ServiceResponse[List[ReadingTest]]:
+        """Lấy danh sách các đề thi IELTS Reading Full Test (3 Passages - 40 câu)."""
+        return self._safe_execute(
+            "get_all_tests",
+            lambda: self._reading_service.get_all_tests(),
+        )
+
+    def get_test_by_id(self, test_id: str) -> ServiceResponse[Optional[ReadingTest]]:
+        """Lấy chi tiết đề thi Reading Full Test theo ID."""
+
+        def _action() -> Optional[ReadingTest]:
+            clean_id = (test_id or "").strip()
+            if not clean_id:
+                raise ValidationError("Mã đề thi không được để trống.", field_name="test_id")
+            test = self._reading_service.get_test_by_id(clean_id)
+            if not test:
+                raise ValidationError(f"Không tìm thấy đề thi: {clean_id}", field_name="test_id")
+            return test
+
+        return self._safe_execute("get_test_by_id", _action)
 
     def get_all_passages(self) -> ServiceResponse[List[ReadingPassage]]:
         """Lấy danh sách tất cả các bài đọc có sẵn trong hệ thống."""
@@ -122,6 +137,33 @@ class ReadingController(BaseController):
             )
 
         return self._safe_execute("grade_submission", _action)
+
+    def grade_full_test(
+        self,
+        test: ReadingTest,
+        user_answers: Dict[str, str],
+        selected_passage_numbers: Optional[List[int]] = None,
+        time_taken_seconds: Optional[int] = None,
+    ) -> ServiceResponse[ReadingTestGradingResult]:
+        """Chấm điểm Full Test 40 câu hoặc tập hợp các Passage được học sinh tích chọn."""
+
+        def _action() -> ReadingTestGradingResult:
+            if not test:
+                raise ValidationError("Đề thi Reading không hợp lệ.", field_name="test")
+            clean_time: Optional[int] = None
+            if time_taken_seconds is not None:
+                clean_time = max(0, int(time_taken_seconds))
+            clean_passages: Optional[List[int]] = None
+            if selected_passage_numbers:
+                clean_passages = [int(n) for n in selected_passage_numbers]
+            return self._reading_service.grade_full_test(
+                test=test,
+                user_answers=user_answers,
+                selected_passage_numbers=clean_passages,
+                time_taken_seconds=clean_time,
+            )
+
+        return self._safe_execute("grade_full_test", _action)
 
     def explain_question(
         self,
