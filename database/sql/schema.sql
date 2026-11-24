@@ -249,6 +249,75 @@ CREATE TABLE IF NOT EXISTS reading_questions (
     CONSTRAINT chk_reading_correct_option CHECK (correct_option IN ('A', 'B', 'C', 'D'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 13. Bảng listening_exams: Lưu trữ thông tin đề thi nghe IELTS
+CREATE TABLE IF NOT EXISTS listening_exams (
+    id VARCHAR(64) NOT NULL COMMENT 'Mã định danh đề thi nghe: listening_ielts_01',
+    title VARCHAR(255) NOT NULL COMMENT 'Tiêu đề đề thi',
+    category VARCHAR(100) NOT NULL DEFAULT 'IELTS Academic / General' COMMENT 'Phân loại đề thi',
+    time_limit_minutes INT NOT NULL DEFAULT 30 COMMENT 'Thời gian làm bài quy định (phút)',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 14. Bảng listening_sections: Lưu trữ từng phần nghe (Recordings 1-4)
+CREATE TABLE IF NOT EXISTS listening_sections (
+    section_id VARCHAR(64) NOT NULL COMMENT 'Mã phần nghe: lis_01_rec_01',
+    exam_id VARCHAR(64) NOT NULL COMMENT 'Khóa ngoại tham chiếu đến listening_exams',
+    section_order INT NOT NULL COMMENT 'Thứ tự phần nghe: 1, 2, 3, hoặc 4',
+    title VARCHAR(255) NOT NULL COMMENT 'Tiêu đề phần nghe',
+    audio_url VARCHAR(500) NOT NULL COMMENT 'Đường dẫn file audio nghe (.mp3)',
+    audioscript_text LONGTEXT NOT NULL COMMENT 'Toàn văn lời thoại kèm mốc thời gian [mm:ss]',
+    question_count INT NOT NULL DEFAULT 10 COMMENT 'Số lượng câu hỏi trong recording (chuẩn 10 câu)',
+    tags JSON NULL COMMENT 'Mảng JSON các tags dạng bài: ["#[Listening] Note/Form Completion"]',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (section_id),
+    INDEX idx_exam_section_order (exam_id, section_order),
+    CONSTRAINT fk_listening_section_exam FOREIGN KEY (exam_id)
+        REFERENCES listening_exams (id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 15. Bảng listening_questions: Lưu trữ các câu hỏi đi kèm từng recording
+CREATE TABLE IF NOT EXISTS listening_questions (
+    id VARCHAR(64) NOT NULL COMMENT 'Mã câu hỏi: lis_01_q01',
+    section_id VARCHAR(64) NOT NULL COMMENT 'Khóa ngoại tham chiếu đến listening_sections',
+    section_order INT NOT NULL DEFAULT 1 COMMENT 'Thứ tự section (1-4)',
+    question_order INT NOT NULL DEFAULT 1 COMMENT 'Thứ tự câu hỏi trong recording hoặc đề thi',
+    type VARCHAR(50) NOT NULL COMMENT 'FORM_COMPLETION, NOTE_COMPLETION, TABLE_COMPLETION, MULTIPLE_CHOICE, MATCHING, MAP_PLAN_DIAGRAM_LABELLING, SHORT_ANSWER',
+    stem TEXT NOT NULL COMMENT 'Nội dung câu hỏi / gợi ý điền từ',
+    options JSON NULL COMMENT 'Mảng JSON hoặc Dict các phương án trắc nghiệm',
+    correct_answers JSON NOT NULL COMMENT 'Mảng JSON chứa các biến thể đáp án đúng: ["15", "15th", "fifteenth"]',
+    explanation TEXT NULL COMMENT 'Lời giải thích và dẫn chứng trích xuất từ audioscript',
+    timestamp VARCHAR(20) NULL COMMENT 'Mốc thời gian phát âm trong audio [mm:ss]',
+    word_limit INT NULL DEFAULT 1 COMMENT 'Giới hạn số lượng từ cho phép',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    INDEX idx_listening_section_order (section_id, question_order),
+    CONSTRAINT fk_listening_question_section FOREIGN KEY (section_id)
+        REFERENCES listening_sections (section_id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 16. Bảng listening_attempts: Lưu trữ kết quả lượt làm bài thi nghe của học viên
+CREATE TABLE IF NOT EXISTS listening_attempts (
+    id VARCHAR(64) NOT NULL COMMENT 'Mã lượt làm bài: UUID hoặc attempt_xxx',
+    user_id INT NOT NULL COMMENT 'Khóa ngoại tham chiếu người dùng',
+    exam_id VARCHAR(64) NOT NULL COMMENT 'Khóa ngoại tham chiếu đề thi',
+    total_questions INT NOT NULL COMMENT 'Tổng số câu chấm điểm (10 nếu làm lẻ, 40 nếu làm full)',
+    correct_count INT NOT NULL COMMENT 'Số câu trả lời đúng',
+    score_10 DECIMAL(3, 1) NOT NULL COMMENT 'Điểm quy đổi thang 10',
+    band_score DECIMAL(2, 1) NOT NULL COMMENT 'Điểm IELTS Band (0.0 - 9.0)',
+    time_taken_seconds INT NULL COMMENT 'Thời gian hoàn thành bài thi (giây)',
+    user_answers JSON NOT NULL COMMENT 'Chi tiết bài làm nộp của học viên (JSON)',
+    completed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Thời gian nộp bài',
+    PRIMARY KEY (id),
+    INDEX idx_listening_attempt_user (user_id),
+    INDEX idx_listening_attempt_exam (exam_id),
+    CONSTRAINT fk_listening_attempt_user FOREIGN KEY (user_id)
+        REFERENCES users (user_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_listening_attempt_exam FOREIGN KEY (exam_id)
+        REFERENCES listening_exams (id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================================================
 -- SEED DATA: 8 NÚT KIẾN THỨC TIẾNG ANH & QUAN HỆ TIÊN QUYẾT
 -- ============================================================================

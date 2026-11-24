@@ -240,10 +240,15 @@ class ListeningService:
         provider: Optional[ListeningBankProvider] = None,
         llm_adapter: Optional[LLMApiAdapter] = None,
         bank_file_path: Optional[str] = None,
+        repository: Optional[Any] = None,
     ):
         self._adapter: LLMApiAdapter = llm_adapter or get_llm_adapter()
         if provider is not None:
             self._provider = provider
+        elif repository is not None:
+            from services.listening_provider import DatabaseListeningProvider
+            fallback = JsonFileListeningProvider(file_path=bank_file_path)
+            self._provider = DatabaseListeningProvider(repository=repository, fallback_provider=fallback)
         else:
             self._provider = JsonFileListeningProvider(file_path=bank_file_path)
 

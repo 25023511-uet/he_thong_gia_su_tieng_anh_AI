@@ -15,9 +15,11 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from database.initializer import DatabaseInitializer
+from models.listening_models import ListeningExam, ListeningQuestion, ListeningSection
 from models.reading_models import ReadingPassage, ReadingQuestion
 from repositories.ai_log_repository import AILogRepository
 from repositories.knowledge_node_repository import KnowledgeGraphRepository, KnowledgeNodeRepository
+from repositories.listening_repository import ListeningRepository
 from repositories.prerequisite_repository import PrerequisiteRepository
 from repositories.quiz_session_repository import QuizSessionRepository
 from repositories.reading_repository import ReadingRepository
@@ -368,6 +370,178 @@ class TestRepositories(unittest.TestCase):
             self.mock_conn.commit.assert_called_once()
             # 1 lần ghi passage + 1 lần ghi question = 2 lần execute_write
             self.assertEqual(mock_write.call_count, 2)
+
+    # =========================================================================
+    # 7. LISTENING REPOSITORY (IELTS LISTENING)
+    # =========================================================================
+    def test_listening_repository_get_all_exams(self):
+        """Kiểm tra ListeningRepository.get_all_exams nạp đầy đủ danh sách đề thi kèm sections và câu hỏi"""
+        repo = ListeningRepository(db_manager=self.mock_db)
+
+        dummy_exams = [
+            {
+                "id": "listening_ielts_01",
+                "title": "Practice Test 1",
+                "category": "IELTS Academic",
+                "time_limit_minutes": 30,
+            }
+        ]
+        dummy_sections = [
+            {
+                "section_id": "lis_01_rec_01",
+                "exam_id": "listening_ielts_01",
+                "section_order": 1,
+                "title": "Recording 1",
+                "audio_url": "data/audio/rec1.mp3",
+                "audioscript_text": "Audioscript text...",
+                "question_count": 10,
+                "tags": '["#[Listening] Note/Form Completion"]',
+            }
+        ]
+        dummy_questions = [
+            {
+                "id": "lis_01_q01",
+                "section_id": "lis_01_rec_01",
+                "section_order": 1,
+                "question_order": 1,
+                "type": "FORM_COMPLETION",
+                "stem": "First name: ...",
+                "options": "{}",
+                "correct_answers": '["Jenny", "jenny"]',
+                "explanation": "At 00:18, she spells Jenny.",
+                "timestamp": "00:18",
+                "word_limit": 1,
+            }
+        ]
+
+        with patch.object(repo, "execute_query", side_effect=[dummy_exams, dummy_sections, dummy_questions]):
+            exams = repo.get_all_exams()
+            self.assertEqual(len(exams), 1)
+            e = exams[0]
+            self.assertEqual(e.id, "listening_ielts_01")
+            self.assertEqual(e.title, "Practice Test 1")
+            self.assertEqual(len(e.sections), 1)
+            sec = e.sections[0]
+            self.assertEqual(sec.section_id, "lis_01_rec_01")
+            self.assertEqual(sec.tags, ["#[Listening] Note/Form Completion"])
+            self.assertEqual(len(sec.questions), 1)
+            q = sec.questions[0]
+            self.assertEqual(q.id, "lis_01_q01")
+            self.assertEqual(q.correct_answers, ["Jenny", "jenny"])
+            self.assertEqual(q.timestamp, "00:18")
+
+    def test_listening_repository_get_exam_by_id(self):
+        """Kiểm tra ListeningRepository.get_exam_by_id truy vấn đúng đề thi chi tiết"""
+        repo = ListeningRepository(db_manager=self.mock_db)
+
+        dummy_exam_rows = [
+            {
+                "id": "listening_ielts_01",
+                "title": "Practice Test 1",
+                "category": "IELTS Academic",
+                "time_limit_minutes": 30,
+            }
+        ]
+        dummy_section_rows = [
+            {
+                "section_id": "lis_01_rec_01",
+                "exam_id": "listening_ielts_01",
+                "section_order": 1,
+                "title": "Recording 1",
+                "audio_url": "data/audio/rec1.mp3",
+                "audioscript_text": "Audioscript text...",
+                "question_count": 10,
+                "tags": '["#[Listening] Table Completion"]',
+            }
+        ]
+        dummy_question_rows = [
+            {
+                "id": "lis_01_q02",
+                "section_id": "lis_01_rec_01",
+                "section_order": 1,
+                "question_order": 2,
+                "type": "FORM_COMPLETION",
+                "stem": "Date: ...",
+                "options": "{}",
+                "correct_answers": '["15th", "15"]',
+                "explanation": "Self correction at 00:30.",
+                "timestamp": "00:30",
+                "word_limit": 1,
+            }
+        ]
+
+        with patch.object(repo, "execute_query", side_effect=[dummy_exam_rows, dummy_section_rows, dummy_question_rows]):
+            exam = repo.get_exam_by_id("listening_ielts_01")
+            self.assertIsNotNone(exam)
+            self.assertEqual(exam.id, "listening_ielts_01")
+            self.assertEqual(len(exam.sections), 1)
+            self.assertEqual(exam.sections[0].questions[0].id, "lis_01_q02")
+            self.assertIn("15th", exam.sections[0].questions[0].correct_answers)
+
+    def test_listening_repository_add_exam_transaction(self):
+        """Kiểm tra thêm mới hoặc cập nhật đề thi, sections và câu hỏi trong một Transaction"""
+        repo = ListeningRepository(db_manager=self.mock_db)
+
+        q1 = ListeningQuestion(
+            id="test_q1",
+            section_order=1,
+            type="FORM_COMPLETION",
+            stem="Test Question Stem",
+            options={},
+            correct_answers=["answer1"],
+            explanation="Explanation",
+            timestamp="00:10",
+            word_limit=1,
+        )
+        sec1 = ListeningSection(
+            section_id="test_sec1",
+            section_order=1,
+            title="Test Section 1",
+            audio_url="test.mp3",
+            audioscript_text="Speaker...",
+            question_count=1,
+            tags=["#[Listening] Note/Form Completion"],
+            questions=[q1],
+        )
+        exam = ListeningExam(
+            id="test_exam1",
+            title="Test Exam",
+            category="IELTS Academic",
+            time_limit_minutes=30,
+            sections=[sec1],
+        )
+
+        with patch.object(repo, "execute_write", return_value=1) as mock_write:
+            result = repo.add_exam(exam)
+            self.assertTrue(result)
+            self.mock_conn.commit.assert_called_once()
+            # 1 lần ghi exam + 1 lần ghi section + 1 lần ghi question = 3 lần execute_write
+            self.assertEqual(mock_write.call_count, 3)
+
+    def test_listening_repository_save_attempt(self):
+        """Kiểm tra lưu kết quả thi nghe listening_attempts"""
+        repo = ListeningRepository(db_manager=self.mock_db)
+        attempt_data = {
+            "id": "attempt_001",
+            "user_id": 10,
+            "exam_id": "listening_ielts_01",
+            "total_questions": 40,
+            "correct_count": 32,
+            "score_10": 8.0,
+            "band_score": 7.5,
+            "time_taken_seconds": 1650,
+            "user_answers": {"lis_01_q01": "Jenny"},
+        }
+
+        with patch.object(repo, "execute_write", return_value=1) as mock_write:
+            res = repo.save_attempt(attempt_data)
+            self.assertTrue(res)
+            mock_write.assert_called_once()
+            args, _ = mock_write.call_args
+            self.assertIn("INSERT INTO listening_attempts", args[0])
+            self.assertEqual(args[1][0], "attempt_001")
+            self.assertEqual(args[1][1], 10)
+            self.assertEqual(args[1][6], 7.5)
 
 
 if __name__ == "__main__":

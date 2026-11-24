@@ -148,12 +148,12 @@ class JsonFileListeningProvider(ListeningBankProvider):
 
 class DatabaseListeningProvider(ListeningBankProvider):
     """
-    Lớp kết nối cơ sở dữ liệu (Database Provider Stub).
-    Được thiết kế sẵn các cổng kết nối để kỹ sư Database tích hợp
-    MySQL / PostgreSQL / SQLite / SQLAlchemy Repository mà không cần thay đổi logic nghiệp vụ.
+    Lớp kết nối cơ sở dữ liệu (Database Provider).
+    Tích hợp trực tiếp với ListeningRepository để truy xuất đề thi nghe IELTS từ MySQL.
+    Hỗ trợ cơ chế Graceful Fallback (tự động chuyển về JsonFileListeningProvider nếu database rỗng hoặc chưa sẵn sàng).
 
     Cách sử dụng khi có Database:
-        db_provider = DatabaseListeningProvider(db_connection=my_mysql_connection)
+        db_provider = DatabaseListeningProvider(repository=my_listening_repo)
         listening_service = ListeningService(provider=db_provider)
     """
 
@@ -162,10 +162,12 @@ class DatabaseListeningProvider(ListeningBankProvider):
         db_connection: Any = None,
         db_session: Any = None,
         repository: Any = None,
+        fallback_provider: Optional[ListeningBankProvider] = None,
     ):
         self.db_connection = db_connection
         self.db_session = db_session
         self.repository = repository
+        self.fallback_provider = fallback_provider
         self._is_ready = bool(db_connection or db_session or repository)
 
     def is_connected(self) -> bool:
@@ -173,39 +175,88 @@ class DatabaseListeningProvider(ListeningBankProvider):
 
     def get_all_exams(self) -> List[ListeningExam]:
         if not self._is_ready:
+            if self.fallback_provider:
+                return self.fallback_provider.get_all_exams()
             raise NotImplementedError(
                 "DatabaseListeningProvider: Cơ sở dữ liệu đề thi chưa được kết nối! "
                 "Vui lòng cung cấp `db_connection` hoặc sử dụng `JsonFileListeningProvider`."
             )
-        # Khi tích hợp DB, kỹ sư database gọi repository hoặc query SQL tại đây:
-        # return self.repository.find_all_listening_exams()
-        return []
+        try:
+            if hasattr(self.repository, "get_all_exams"):
+                exams = self.repository.get_all_exams()
+            elif hasattr(self.repository, "find_all_listening_exams"):
+                exams = self.repository.find_all_listening_exams()
+            else:
+                exams = []
+
+            if not exams and self.fallback_provider:
+                logger.warning("Database chưa có đề thi Listening, tự động fallback sang JSON.")
+                return self.fallback_provider.get_all_exams()
+            return exams
+        except Exception as e:
+            logger.error(f"Lỗi khi truy vấn get_all_exams từ Database: {e}")
+            if self.fallback_provider:
+                return self.fallback_provider.get_all_exams()
+            raise
 
     def get_exam_by_id(self, exam_id: str) -> Optional[ListeningExam]:
         if not self._is_ready:
+            if self.fallback_provider:
+                return self.fallback_provider.get_exam_by_id(exam_id)
             raise NotImplementedError(
                 f"DatabaseListeningProvider: Chưa thể truy vấn đề '{exam_id}' do database chưa sẵn sàng."
             )
-        # return self.repository.find_exam_by_id(exam_id)
-        return None
+        try:
+            if hasattr(self.repository, "get_exam_by_id"):
+                exam = self.repository.get_exam_by_id(exam_id)
+            elif hasattr(self.repository, "find_exam_by_id"):
+                exam = self.repository.find_exam_by_id(exam_id)
+            else:
+                exam = None
+
+            if not exam and self.fallback_provider:
+                return self.fallback_provider.get_exam_by_id(exam_id)
+            return exam
+        except Exception as e:
+            logger.error(f"Lỗi khi truy vấn get_exam_by_id '{exam_id}' từ Database: {e}")
+            if self.fallback_provider:
+                return self.fallback_provider.get_exam_by_id(exam_id)
+            raise
 
     def save_exam(self, exam: ListeningExam) -> bool:
         if not self._is_ready:
+            if self.fallback_provider:
+                return self.fallback_provider.save_exam(exam)
             raise NotImplementedError("DatabaseListeningProvider: Chưa cấu hình kết nối database để lưu đề thi.")
-        # return self.repository.save_exam(exam)
+        if hasattr(self.repository, "add_exam"):
+            return self.repository.add_exam(exam)
+        elif hasattr(self.repository, "save_exam"):
+            return self.repository.save_exam(exam)
         return False
 
     def delete_exam(self, exam_id: str) -> bool:
         if not self._is_ready:
+            if self.fallback_provider:
+                return self.fallback_provider.delete_exam(exam_id)
             raise NotImplementedError("DatabaseListeningProvider: Chưa cấu hình kết nối database để xóa đề thi.")
-        # return self.repository.delete_exam(exam_id)
+        if hasattr(self.repository, "delete_exam"):
+            return self.repository.delete_exam(exam_id)
         return False
 
     def search_exams(self, keyword: str) -> List[ListeningExam]:
         if not self._is_ready:
+            if self.fallback_provider:
+                return self.fallback_provider.search_exams(keyword)
             raise NotImplementedError("DatabaseListeningProvider: Chưa cấu hình kết nối database để tìm kiếm.")
-        # return self.repository.search_exams(keyword)
-        return []
+        try:
+            if hasattr(self.repository, "search_exams"):
+                return self.repository.search_exams(keyword)
+            return []
+        except Exception as e:
+            logger.error(f"Lỗi khi tìm kiếm đề thi từ Database: {e}")
+            if self.fallback_provider:
+                return self.fallback_provider.search_exams(keyword)
+            raise
 
 
 class InMemoryListeningProvider(ListeningBankProvider):
@@ -252,6 +303,7 @@ def create_listening_provider(
     db_connection: Any = None,
     db_session: Any = None,
     repository: Any = None,
+    fallback_provider: Optional[ListeningBankProvider] = None,
 ) -> ListeningBankProvider:
     """
     Factory helper khởi tạo ListeningBankProvider phù hợp theo cấu hình.
@@ -265,6 +317,7 @@ def create_listening_provider(
             db_connection=db_connection,
             db_session=db_session,
             repository=repository,
+            fallback_provider=fallback_provider,
         )
     elif p_type in ("memory", "in_memory"):
         return InMemoryListeningProvider()
