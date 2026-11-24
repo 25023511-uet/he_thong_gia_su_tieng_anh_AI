@@ -214,11 +214,12 @@ CREATE TABLE IF NOT EXISTS ai_interaction_logs (
 
 -- 11. Bảng reading_passages: Lưu trữ danh mục bài đọc IELTS
 CREATE TABLE IF NOT EXISTS reading_passages (
-    passage_id VARCHAR(50) NOT NULL COMMENT 'Mã định danh bài đọc, ví dụ: reading_01, reading_02',
+    passage_id VARCHAR(50) NOT NULL COMMENT 'Mã định danh bài đọc, ví dụ: reading_01, reading_02, reading_03',
     title VARCHAR(255) NOT NULL COMMENT 'Tiêu đề bài đọc',
-    topic VARCHAR(150) NOT NULL COMMENT 'Chủ đề học thuật (ví dụ: Psychology & Sensory Science)',
-    level VARCHAR(50) NOT NULL DEFAULT 'IELTS 6.5' COMMENT 'Trình độ mục tiêu (ví dụ: IELTS 6.5 - 7.5 (B2/C1))',
+    topic VARCHAR(150) NOT NULL COMMENT 'Chủ đề học thuật',
+    level VARCHAR(50) NOT NULL DEFAULT 'IELTS 6.5 - 7.5' COMMENT 'Trình độ mục tiêu',
     passage_text LONGTEXT NOT NULL COMMENT 'Toàn văn nội dung bài đọc, giữ nguyên ngắt đoạn Paragraph A, B, C...',
+    tags JSON NULL COMMENT 'Mảng JSON các tags dạng bài: ["#[Reading] Multiple Choice", "#[Reading] Matching Features"]',
     supported_types JSON NULL COMMENT 'Mảng JSON các dạng câu hỏi có trong bài: ["MATCHING_HEADINGS", "MULTIPLE_CHOICE"]',
     is_active TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1: Hoạt động, 0: Tạm ẩn',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -229,15 +230,15 @@ CREATE TABLE IF NOT EXISTS reading_passages (
 
 -- 12. Bảng reading_questions: Lưu trữ các câu hỏi đi kèm từng bài đọc
 CREATE TABLE IF NOT EXISTS reading_questions (
-    question_id VARCHAR(50) NOT NULL COMMENT 'Mã câu hỏi, ví dụ: r1_q1, r1_q2, r2_q1...',
+    question_id VARCHAR(50) NOT NULL COMMENT 'Mã câu hỏi, ví dụ: r1_q01, r1_q02...',
     passage_id VARCHAR(50) NOT NULL COMMENT 'Khóa ngoại tham chiếu đến reading_passages',
     question_order INT NOT NULL DEFAULT 1 COMMENT 'Thứ tự hiển thị câu hỏi trong bài đọc',
-    question_type VARCHAR(50) NOT NULL COMMENT 'MATCHING_HEADINGS, TRUE_FALSE_NOT_GIVEN, MULTIPLE_CHOICE, MATCHING_INFORMATION, MATCHING_FEATURES',
-    stem TEXT NOT NULL COMMENT 'Nội dung câu hỏi (Ví dụ: Choose the correct heading for Paragraph A:)',
+    question_type VARCHAR(50) NOT NULL COMMENT 'MULTIPLE_CHOICE, MATCHING_FEATURES, SHORT_ANSWER, SUMMARY_COMPLETION, MATCHING_HEADINGS, TRUE_FALSE_NOT_GIVEN, YES_NO_NOT_GIVEN',
+    stem TEXT NOT NULL COMMENT 'Nội dung câu hỏi',
     option_a TEXT NOT NULL COMMENT 'Nội dung phương án A',
     option_b TEXT NOT NULL COMMENT 'Nội dung phương án B',
     option_c TEXT NOT NULL COMMENT 'Nội dung phương án C',
-    option_d TEXT NULL COMMENT 'Nội dung phương án D (có thể NULL với dạng TRUE/FALSE/NOT GIVEN)',
+    option_d TEXT NULL COMMENT 'Nội dung phương án D (có thể NULL)',
     correct_option CHAR(1) NOT NULL COMMENT 'Đáp án đúng: A, B, C, hoặc D',
     explanation TEXT NOT NULL COMMENT 'Dẫn chứng trích dẫn và lời giải thích tiếng Việt chuẩn có sẵn trong đề bài',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

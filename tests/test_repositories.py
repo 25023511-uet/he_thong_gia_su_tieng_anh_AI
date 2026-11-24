@@ -262,8 +262,9 @@ class TestRepositories(unittest.TestCase):
                 "passage_id": "reading_01",
                 "title": "Follow your nose",
                 "topic": "Psychology",
-                "level": "IELTS 6.5",
+                "level": "IELTS 6.5 - 7.5",
                 "passage_text": "Sample text for reading 01",
+                "tags": '["#[Reading] Multiple Choice"]',
                 "supported_types": '["MATCHING_HEADINGS", "MULTIPLE_CHOICE"]',
                 "is_active": 1,
             }
@@ -290,6 +291,7 @@ class TestRepositories(unittest.TestCase):
             p = passages[0]
             self.assertEqual(p.id, "reading_01")
             self.assertEqual(p.title, "Follow your nose")
+            self.assertEqual(p.tags, ["#[Reading] Multiple Choice"])
             self.assertEqual(len(p.questions), 1)
             q = p.questions[0]
             self.assertEqual(q.id, "r1_q1")
@@ -307,6 +309,7 @@ class TestRepositories(unittest.TestCase):
                 "topic": "Environment",
                 "level": "IELTS 7.0",
                 "passage_text": "Reed bed system details...",
+                "tags": '["#[Reading] True/False"]',
                 "supported_types": '["TRUE_FALSE_NOT_GIVEN"]',
                 "is_active": 1,
             }
@@ -331,6 +334,7 @@ class TestRepositories(unittest.TestCase):
             passage = repo.get_passage_by_id("reading_02")
             self.assertIsNotNone(passage)
             self.assertEqual(passage.id, "reading_02")
+            self.assertEqual(passage.tags, ["#[Reading] True/False"])
             self.assertEqual(len(passage.questions), 1)
             self.assertEqual(passage.questions[0].correct_option, "B")
             self.assertNotIn("D", passage.questions[0].options)
@@ -353,6 +357,7 @@ class TestRepositories(unittest.TestCase):
             topic="General Science",
             level="IELTS 6.5",
             passage="Test passage body paragraph...",
+            tags=["#[Reading] Multiple Choice"],
             questions=[q1],
             supported_types=["MULTIPLE_CHOICE"],
         )

@@ -1,8 +1,9 @@
 """
 Script Seed Dữ liệu Bài đọc IELTS từ data/reading_bank.json vào MySQL
+Hỗ trợ cả định dạng mới (Dict có keys 'passages', 'tests') và định dạng cũ (List).
 Tự động nạp:
-1. Danh mục bài đọc vào bảng `reading_passages`
-2. Danh sách câu hỏi kèm đáp án và lời giải vào bảng `reading_questions`
+1. Danh mục 3 bài đọc kèm thẻ tags vào bảng `reading_passages`
+2. Danh sách 40 câu hỏi kèm đáp án và dẫn chứng vào bảng `reading_questions`
 """
 
 import json
@@ -22,16 +23,30 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 logger = logging.getLogger("SeedReadingBank")
 
 
-def generate_seed_reading_sql(bank_path: Path, output_sql_path: Path) -> None:
-    """Sinh file SQL seed_reading.sql phục vụ DatabaseInitializer và quản lý DDL."""
+def load_passages_from_bank(bank_path: Path) -> list:
+    """Đọc dữ liệu bài đọc từ JSON hỗ trợ cả định dạng dict và list."""
     if not bank_path.is_file():
         logger.error(f"Không tìm thấy file nguồn JSON tại: {bank_path}")
-        return
+        return []
 
     data = json.loads(bank_path.read_text(encoding="utf-8"))
+    if isinstance(data, dict):
+        return data.get("passages", [])
+    elif isinstance(data, list):
+        return data
+    return []
+
+
+def generate_seed_reading_sql(bank_path: Path, output_sql_path: Path) -> None:
+    """Sinh file SQL seed_reading.sql phục vụ DatabaseInitializer và quản lý DDL."""
+    passages = load_passages_from_bank(bank_path)
+    if not passages:
+        logger.warning(f"Không có dữ liệu bài đọc từ {bank_path}")
+        return
+
     lines = [
         "-- ============================================================================",
-        "-- SEED DATA: 3 BÀI ĐỌC HIỂU IELTS ACADEMIC KÈM CÂU HỎI VÀ ĐÁP ÁN CÓ SẴN",
+        "-- SEED DATA: 3 BÀI ĐỌC HIỂU IELTS ACADEMIC KÈM FULL 40 CÂU HỎI VÀ TAGS",
         "-- ============================================================================",
         "USE english_tutor_ai;",
         "",
@@ -43,22 +58,24 @@ def generate_seed_reading_sql(bank_path: Path, output_sql_path: Path) -> None:
         cleaned = str(val).replace("\\", "\\\\").replace("'", "\\'")
         return f"'{cleaned}'"
 
-    for p in data:
+    total_questions = 0
+    for p in passages:
         pid = p["id"]
         title = p["title"]
-        topic = p["topic"]
-        level = p.get("level", "IELTS 6.5")
-        text = p["passage"]
+        topic = p.get("topic", "")
+        level = p.get("level", "IELTS 6.5 - 7.5")
+        text = p.get("passage", "")
+        tags_json = json.dumps(p.get("tags", []), ensure_ascii=False)
         supported_types = json.dumps(p.get("supported_types", []), ensure_ascii=False)
 
         lines.append(
-            "INSERT INTO reading_passages (passage_id, title, topic, level, passage_text, supported_types, is_active) VALUES"
+            "INSERT INTO reading_passages (passage_id, title, topic, level, passage_text, tags, supported_types, is_active) VALUES"
         )
         lines.append(
-            f"({esc(pid)}, {esc(title)}, {esc(topic)}, {esc(level)}, {esc(text)}, {esc(supported_types)}, 1)"
+            f"({esc(pid)}, {esc(title)}, {esc(topic)}, {esc(level)}, {esc(text)}, {esc(tags_json)}, {esc(supported_types)}, 1)"
         )
         lines.append(
-            "ON DUPLICATE KEY UPDATE title = VALUES(title), topic = VALUES(topic), level = VALUES(level), passage_text = VALUES(passage_text), supported_types = VALUES(supported_types);"
+            "ON DUPLICATE KEY UPDATE title = VALUES(title), topic = VALUES(topic), level = VALUES(level), passage_text = VALUES(passage_text), tags = VALUES(tags), supported_types = VALUES(supported_types);"
         )
         lines.append("")
 
@@ -78,6 +95,7 @@ def generate_seed_reading_sql(bank_path: Path, output_sql_path: Path) -> None:
             q_rows.append(
                 f"({esc(qid)}, {esc(pid)}, {idx}, {esc(qtype)}, {esc(stem)}, {esc(opt_a)}, {esc(opt_b)}, {esc(opt_c)}, {esc(opt_d)}, {esc(corr)}, {esc(exp)})"
             )
+            total_questions += 1
 
         if q_rows:
             lines.append(
@@ -91,25 +109,27 @@ def generate_seed_reading_sql(bank_path: Path, output_sql_path: Path) -> None:
 
     output_sql_path.parent.mkdir(parents=True, exist_ok=True)
     output_sql_path.write_text("\n".join(lines), encoding="utf-8")
-    logger.info(f"Đã sinh file SQL seed thành công tại: {output_sql_path} ({len(data)} bài đọc)")
+    logger.info(
+        f"Đã sinh file SQL seed thành công tại: {output_sql_path} "
+        f"({len(passages)} bài đọc, tổng cộng {total_questions} câu hỏi)"
+    )
 
 
 def seed_to_database(bank_path: Path) -> bool:
     """Nạp trực tiếp dữ liệu từ reading_bank.json vào MySQL thông qua Connection Pool."""
-    if not bank_path.is_file():
-        logger.error(f"Không tìm thấy file nguồn JSON tại: {bank_path}")
+    passages = load_passages_from_bank(bank_path)
+    if not passages:
         return False
 
-    data = json.loads(bank_path.read_text(encoding="utf-8"))
-
     sql_passage = """
-        INSERT INTO reading_passages (passage_id, title, topic, level, passage_text, supported_types, is_active)
-        VALUES (%s, %s, %s, %s, %s, %s, 1)
+        INSERT INTO reading_passages (passage_id, title, topic, level, passage_text, tags, supported_types, is_active)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, 1)
         ON DUPLICATE KEY UPDATE
             title = VALUES(title),
             topic = VALUES(topic),
             level = VALUES(level),
             passage_text = VALUES(passage_text),
+            tags = VALUES(tags),
             supported_types = VALUES(supported_types)
     """
 
@@ -133,15 +153,16 @@ def seed_to_database(bank_path: Path) -> bool:
         with manager.transaction() as cur:
             passage_count = 0
             question_count = 0
-            for p in data:
+            for p in passages:
                 pid = p["id"]
                 title = p["title"]
-                topic = p["topic"]
-                level = p.get("level", "IELTS 6.5")
-                text = p["passage"]
+                topic = p.get("topic", "")
+                level = p.get("level", "IELTS 6.5 - 7.5")
+                text = p.get("passage", "")
+                tags_json = json.dumps(p.get("tags", []), ensure_ascii=False)
                 types_json = json.dumps(p.get("supported_types", []), ensure_ascii=False)
 
-                cur.execute(sql_passage, (pid, title, topic, level, text, types_json))
+                cur.execute(sql_passage, (pid, title, topic, level, text, tags_json, types_json))
                 passage_count += 1
 
                 for idx, q in enumerate(p.get("questions", []), start=1):

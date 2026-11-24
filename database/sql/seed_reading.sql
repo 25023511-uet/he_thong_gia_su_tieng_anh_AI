@@ -1,10 +1,10 @@
 -- ============================================================================
--- SEED DATA: 3 BÀI ĐỌC HIỂU IELTS ACADEMIC KÈM CÂU HỎI VÀ ĐÁP ÁN CÓ SẴN
+-- SEED DATA: 3 BÀI ĐỌC HIỂU IELTS ACADEMIC KÈM FULL 40 CÂU HỎI VÀ TAGS
 -- ============================================================================
 USE english_tutor_ai;
 
-INSERT INTO reading_passages (passage_id, title, topic, level, passage_text, supported_types, is_active) VALUES
-('reading_01', 'Follow your nose: Olfaction, Memory and Emotion', 'Psychology & Sensory Science (IELTS Academic)', 'IELTS 6.5 - 7.5 (B2/C1)', 'Follow your nose
+INSERT INTO reading_passages (passage_id, title, topic, level, passage_text, tags, supported_types, is_active) VALUES
+('reading_01', 'Passage 1: Follow Your Nose - Olfaction, Memory and Emotion', 'Sensory Science & Psychology', 'IELTS Academic (Band 6.5 - 8.0)', 'Follow your nose
 A. Aromatherapy is the most widely used complementary therapy in the National
 Health Service, and doctors use it most often for treating dementia. For elderly
 patients who have difficulty interacting verbally, and to whom conventional
@@ -76,108 +76,27 @@ scanning their brains in a fMRI machine. People named the smells faster when the
 picture showed something semantically related to them, and when that happened, a
 structure called the hippocampus was strongly activated. The researchers\'
 interpretation was that the hippocampus plays a role in integrating information from
-the senses— information that the brain then uses to decide what it is perceiving.', '["MATCHING_HEADINGS", "MULTIPLE_CHOICE"]', 1)
-ON DUPLICATE KEY UPDATE title = VALUES(title), topic = VALUES(topic), level = VALUES(level), passage_text = VALUES(passage_text), supported_types = VALUES(supported_types);
+the senses— information that the brain then uses to decide what it is perceiving.', '["#[Reading] Summary Completion", "#[Reading] Matching Headings", "#[Reading] Matching Features"]', '["MATCHING_HEADINGS", "MATCHING_FEATURES", "SUMMARY_COMPLETION", "MULTIPLE_CHOICE"]', 1)
+ON DUPLICATE KEY UPDATE title = VALUES(title), topic = VALUES(topic), level = VALUES(level), passage_text = VALUES(passage_text), tags = VALUES(tags), supported_types = VALUES(supported_types);
 
 INSERT INTO reading_questions (question_id, passage_id, question_order, question_type, stem, option_a, option_b, option_c, option_d, correct_option, explanation) VALUES
-('r1_q1', 'reading_01', 1, 'MATCHING_HEADINGS', 'Choose the correct heading for Paragraph A:', 'i - Remembering the past more clearly', 'ii - Bringing back painful memories', 'iii - Originally an alarm signal', 'ix - Conflicting views', 'D', 'Đoạn A nêu bật hai luồng quan điểm trái ngược nhau (Conflicting views): một bên tin rằng liệu pháp mùi hương (aromatherapy) hỗ trợ điều trị sa sút trí tuệ, trong khi các đánh giá y khoa cho thấy hầu như không có bằng chứng lâm sàng chứng minh hiệu quả thực sự ngoài hiệu ứng giả dược.'),
-('r1_q2', 'reading_01', 2, 'MATCHING_HEADINGS', 'Choose the correct heading for Paragraph C:', 'iii - Originally an alarm signal', 'iv - The physical effects of scent versus image', 'vii - Protection against unperceived risks', 'viii - The overriding power of sight and sound', 'A', 'Đoạn C giải thích nguồn gốc tiến hóa của khứu giác: mùi hương ban đầu đóng vai trò như một kỹ năng sinh tồn thiết yếu, là tín hiệu cảnh báo để động vật tiếp cận hoặc tránh xa nguy hiểm (\'because smell was initially a survival skill: a signal to approach or to avoid\').'),
-('r1_q3', 'reading_01', 3, 'MATCHING_HEADINGS', 'Choose the correct heading for Paragraph D:', 'i - Remembering the past more clearly', 'ii - Bringing back painful memories', 'v - Checking unreliable evidence', 'vi - Reinforcing one sense with another', 'B', 'Đoạn D phân tích chi tiết khả năng của mùi hương trong việc vô tình khơi gợi lại những ký ức chấn thương, đau đớn trong quá khứ của bệnh nhân tâm lý (\'smells to act as traumatic reminders\').'),
-('r1_q4', 'reading_01', 4, 'MATCHING_HEADINGS', 'Choose the correct heading for Paragraph G:', 'iv - The physical effects of scent versus image', 'v - Checking unreliable evidence', 'vi - Reinforcing one sense with another', 'ix - Conflicting views', 'C', 'Đoạn G kết luận rằng việc kết hợp đồng thời kích thích khứu giác và thị giác giúp não bộ phản hồi nhanh và chính xác hơn, minh chứng cho sự củng cố qua lại giữa các giác quan (\'Reinforcing one sense with another\').'),
-('r1_q5', 'reading_01', 5, 'MULTIPLE_CHOICE', 'According to the passage, what is the finding regarding the effectiveness of aromatherapy for dementia?', 'It has been unequivocally proven to cure memory loss in all trials.', 'It only works when administered in high-pressure medical environments.', 'Evidence suggests it largely works if the patient believes it will work.', 'Doctors strictly advise against using aromatherapy due to toxic chemicals.', 'C', 'Đoạn A trích dẫn: \'systematic review of health care databases found almost no evidence... Other findings suggest that aromatherapy works only if you believe it will.\''),
-('r1_q6', 'reading_01', 6, 'MULTIPLE_CHOICE', 'What is researcher Rachel Herz\'s key conclusion regarding human emotion and olfaction?', 'Smell operates completely independently of all neurological emotions.', 'The part of the brain that controls emotion literally grew out of the part controlling smell.', 'Visual imagery is far more emotionally potent than olfactory triggers.', 'Human olfactory capabilities have declined by 90% since early civilization.', 'B', 'Đoạn C ghi rõ phát biểu của Rachel Herz: \'The part of the brain that controls emotion literally grew out of the part of the brain that controls smell.\'')
+('t1_p2_q14', 'reading_01', 1, 'MATCHING_HEADINGS', 'Choose the correct heading for Paragraph A:', 'i - Remembering the past', 'ii - Painful memories', 'iii - Alarm signal', 'ix - Conflicting views', 'D', 'Đoạn A nêu hai luồng quan điểm mâu thuẫn về hiệu quả của aromatherapy: niềm tin lâm sàng đối lập với bằng chứng khoa học (Conflicting views).'),
+('t1_p2_q15', 'reading_01', 2, 'MATCHING_HEADINGS', 'Choose the correct heading for Paragraph C:', 'iii - Originally an alarm signal', 'iv - Scent versus image', 'vii - Protection against risks', 'viii - Power of sight', 'A', 'Đoạn C giải thích nguồn gốc tiến hóa: khứu giác vốn là phản xạ sinh tồn cảnh báo nguy hiểm (Originally an alarm signal).'),
+('t1_p2_q16', 'reading_01', 3, 'MATCHING_HEADINGS', 'Choose the correct heading for Paragraph D:', 'i - Remembering the past', 'ii - Bringing back painful memories', 'v - Checking evidence', 'vi - Reinforcing senses', 'B', 'Đoạn D phân tích việc mùi hương có thể gợi lại các ký ức chấn thương đau đớn (traumatic reminders - painful memories).'),
+('t1_p2_q17', 'reading_01', 4, 'MATCHING_HEADINGS', 'Choose the correct heading for Paragraph E:', 'iv - Physical effects of scent', 'v - Checking unreliable evidence', 'vii - Protection against unperceived risks', 'ix - Conflicting views', 'C', 'Đoạn E nêu vai trò của khứu giác như giác quan bảo vệ khỏi các rủi ro vô hình (Protection against unperceived risks).'),
+('t1_p2_q18', 'reading_01', 5, 'MATCHING_HEADINGS', 'Choose the correct heading for Paragraph G:', 'v - Checking evidence', 'vi - Reinforcing one sense with another', 'viii - Sight and sound', 'ix - Conflicting views', 'B', 'Đoạn G kết luận rằng sự phối hợp giác quan giúp não bộ nhận diện nhanh hơn (Reinforcing one sense with another).'),
+('t1_p2_q19', 'reading_01', 6, 'MATCHING_FEATURES', 'Who discovered that pleasant smells counteract unpleasant recollections?', 'Rachel Herz', 'Eric Vermetten', 'Gil Morrot', 'Jay Gottfried', 'B', 'Bác sĩ tâm thần Eric Vermetten (Đoạn D) nghiên cứu tác động của mùi hương lên ký ức chấn thương.'),
+('t1_p2_q20', 'reading_01', 7, 'MATCHING_FEATURES', 'Who proved that emotion and olfaction evolved from the same brain area?', 'Rachel Herz', 'Eric Vermetten', 'Gil Morrot', 'Ray Dolan', 'A', 'Rachel Herz (Đoạn C) khẳng định cảm xúc và khứu giác về bản chất có cùng nguồn gốc não bộ.'),
+('t1_p2_q21', 'reading_01', 8, 'MATCHING_FEATURES', 'When people are given an odour and a picture to learn, the stimulus is stronger when senses combine.', 'Rachel Herz', 'Eric Vermetten', 'Gil Morrot', 'Jay Gottfried and Ray Dolan', 'D', 'Nghiên cứu của Jay Gottfried và Ray Dolan (Đoạn G) chứng minh hiệu ứng cộng hưởng giác quan.'),
+('t1_p2_q22', 'reading_01', 9, 'MATCHING_FEATURES', 'It is impossible to completely isolate smell from visual cues in human perception.', 'Rachel Herz', 'Gil Morrot', 'Eric Vermetten', 'Atsushi Senju', 'B', 'Thí nghiệm nhuộm rượu vang của Gil Morrot (Đoạn F) cho thấy thị giác chi phối khứu giác.'),
+('t1_p2_q23', 'reading_01', 10, 'SUMMARY_COMPLETION', 'In 2001, Gil Morrot tricked 54 students by secretly colouring white wine with an odourless [23] dye.', 'blue', 'yellow', 'red', 'green', 'C', 'Đoạn F: \'colouring a white wine with an odourless red dye\' -> Đáp án là \'red\' (C).'),
+('t1_p2_q24', 'reading_01', 11, 'SUMMARY_COMPLETION', 'The students described the wine using terms alluding to its redness—qualities that are [24] rather than olfactory.', 'visual', 'auditory', 'tactile', 'emotional', 'A', 'Đoạn F: \'visual rather than olfactory qualities\' -> Đáp án là \'visual\' (A).'),
+('t1_p2_q25', 'reading_01', 12, 'MULTIPLE_CHOICE', 'What is the mainstream scientific opinion regarding conventional aromatherapy for dementia?', 'Proven 100% effective in all clinical hospital trials.', 'It only works if strong synthetic chemicals are added.', 'People who feel it is effective largely believe it will work (placebo).', 'Doctors universally reject any form of sensory therapy.', 'C', 'Đoạn A: \'systematic review... found almost no evidence... works only if you believe it will.\''),
+('t1_p2_q26', 'reading_01', 13, 'MULTIPLE_CHOICE', 'What was the landmark finding about the evolution of the emotional center in the brain?', 'Visual cortex appeared billions of years before olfaction.', 'The emotional center literally grew out of the smell center.', 'Emotions are entirely independent of smell receptors.', 'Humans have lost all emotional response to scents.', 'B', 'Đoạn C: \'The part of the brain that controls emotion literally grew out of the part of the brain that controls smell.\'')
 ON DUPLICATE KEY UPDATE question_order = VALUES(question_order), question_type = VALUES(question_type), stem = VALUES(stem), option_a = VALUES(option_a), option_b = VALUES(option_b), option_c = VALUES(option_c), option_d = VALUES(option_d), correct_option = VALUES(correct_option), explanation = VALUES(explanation);
 
-INSERT INTO reading_passages (passage_id, title, topic, level, passage_text, supported_types, is_active) VALUES
-('reading_02', 'Water Treatment: The Reed Bed System', 'Environmental Science & Ecology (IELTS Academic)', 'IELTS 6.0 - 7.0 (B2)', 'Water Treatment 2 : Reed Bed
-In recent years, it has been shown that plants, more accurately roots, play a crucial
-part in purifying dirty water before it enters seas and rivers. In 15th-century Britain,
-dirty water was purified by passing through the wetlands. People began to realize
-that the “natural” way of water purification was effective. Nowadays subsurface flow
-wetlands (SSFW) are a common alternative in Europe for the treatment of
-wastewater in rural areas, Mainly in the last 10 to 12 years there has been a
-significant growth in the number and size of the systems in use. The conventional
-mechanism of water purification used in big cities where there are large volumes of
-water to be purified is inappropriate in rural areas.
-The common reed has the ability to transfer oxygen from its leaves, down through
-its stem and rhizomes, and out via its root system. As a result of this action, a very
-high population of microorganisms occurs in the root system, in zones of aerobic,
-anoxic, and anaerobic conditions. As the waste water moves very slowly through the
-mass of reed roots, this liquid can be successfully treated. The reason why they are
-so effective is often because within the bed’s root sector, natural biological, physical
-and chemical processes interact with one another to degrade or remove a good
-range of pollutants.
-Dirty water from households, farms and factories consume a lot of oxygen in the
-water, which will lead to the death of aquatic creatures. Several aquatic plants are
-important in purifying water. They not only absorb carbon dioxide and release
-oxygen into the water, improving the environment for fish, but absorb nutrients
-from the welter as well. Britain and the G.S. differ in their preference of plants to
-purify water. Bulrushes (Scirpus spp.) and rushes (Juncus spp.) are excellent water
-purifiers. They remove excess nutrients from the water as well as oil and bacteria
-such as Escherichia coli and Salmonella. However, algae grow freely in summer and
-die off in winter. Their remains foul the bottom of the pool.
-Artificial reed beds purify water in both horizontal and downflow ways. The reeds
-succeed best when a dense layer of root hairs has formed. It takes three years for
-the roots to fully develop. Which type of wetland a certain country applies varies
-widely depending on the country in Europe and its main lines of development.
-Besides the development of horizontal or vertical flow wetlands for wastewater
-treatment, the use of wetlands for sludge treatment has been very successful in
-Europe. Some special design lines offer the retention of microbiological organisms in
-constructed wetlands, the treatment of agricultural wastewater, treatment of some
-kinds of industrial waste- water, and the control of diffuse pollution.
-If the water is slightly polluted, a horizontal system is used. Horizontal-flow wetlands
-may be of two types: free-water surface-flow (FWF) or sub-surface water-flow (SSF).
-In the former the effluent flows freely above the sand/gravel bed in which the reeds
-etc. are planted; in the latter effluent passes through the sand/gravel bed. In
-FWF-type wetlands, effluent is treated by plant stems, leaves and rhizomes. Such
-FWF wetlands are densely planted and typically have water-depths of less than 0.4m.
-However, dense planting can limit the diffusion of oxygen into the water. These
-systems work particularly well for low strength effluents or effluents that have
-undergone some forms of pretreatment and play an invaluable role in tertiary
-treatment and the polishing of effluents. The horizontal reed flow system uses a long
-reed bed, where the liquid slowly flows horizontally through. The length of the reed
-bed is about 100 meters. The downside of horizontal reed beds is that they use up
-lots of land space and they do take quite a long time to produce clean water.
-A vertical flow (downflow) reed bed is a sealed, gravel filled trench with reeds
-growing in it. The reeds in a downflow system are planted in a bed 60cm deep. In
-vertical flow reed beds, the wastewater is applied to the top of the reed bed, flows
-down through a rhizome zone with sludge as a substrate, then through a root zone
-with sand as a substrate, followed by a layer of gravel for drainage, and is collected
-in an under drainage system of large stones. The effluent flows onto the surface of
-the bed and percolates slowly through the different layers into an outlet pipe, which
-leads to a horizontal flow bed where it is cleaned by millions of bacteria, algae, fungi,
-and microorganisms that digest the waste, including sewage. There is no standing
-water so there should be no unpleasant smells.
-Vertical flow reed bed systems are much more effective than horizontal flow reed-
-beds not only in reducing biochemical oxygen demanded (BOD) and suspended
-solids (SS) levels but also in reducing ammonia levels and eliminating smells. Usually
-considerably smaller than horizontal flow beds, they are capable of handling much
-stronger effluents which contain heavily polluted matters and have a longer lifetime
-value. A vertical reed bed system works more efficiently than a horizontal reed bed
-system, but it requires more management, and its reed beds are often operated for
-a few days then rested, so several beds and a distribution system are needed.
-The natural way of water purification has many advantages over the conventional
-mechanism. The natural way requires less expenditure for installation, operation and
-maintenance. Besides, it looks attractive and can improve the surrounding landscape.
-Reed beds are natural habitats found in floodplains, waterlogged depressions and
-estuaries. The natural bed systems are a biologically proved, an environmentally
-friendly and visually unobtrusive way of treating wastewater, and have the extra
-virtue of frequently being better than mechanical wastewater treatment systems.
-Over the medium to long term reed bed systems are, in most cases, more cost
-effective to install than any other wastewater treatment. They are naturally
-environmentally sound protecting groundwater, dams, creeks, rivers and estuaries.', '["TRUE_FALSE_NOT_GIVEN", "MULTIPLE_CHOICE"]', 1)
-ON DUPLICATE KEY UPDATE title = VALUES(title), topic = VALUES(topic), level = VALUES(level), passage_text = VALUES(passage_text), supported_types = VALUES(supported_types);
-
-INSERT INTO reading_questions (question_id, passage_id, question_order, question_type, stem, option_a, option_b, option_c, option_d, correct_option, explanation) VALUES
-('r2_q1', 'reading_02', 1, 'TRUE_FALSE_NOT_GIVEN', 'The reed bed system is a conventional method for water treatment in urban areas.', 'TRUE', 'FALSE', 'NOT GIVEN', NULL, 'B', 'Bài đọc nêu rõ: \'The conventional mechanism of water purification used in big cities... is inappropriate in rural areas\' và hệ thống bãi sậy (reed bed) là giải pháp thay thế dành cho khu vực nông thôn (rural), không phải phương pháp truyền thống ở đô thị (urban).'),
-('r2_q2', 'reading_02', 2, 'TRUE_FALSE_NOT_GIVEN', 'In the reed roots, there is a series of natural processes that help break down pollutants.', 'TRUE', 'FALSE', 'NOT GIVEN', NULL, 'A', 'Đoạn 2 khẳng định: \'natural biological, physical and chemical processes interact with one another to degrade or remove a good range of pollutants.\''),
-('r2_q3', 'reading_02', 3, 'TRUE_FALSE_NOT_GIVEN', 'Escherichia coli is the most difficult bacteria to eliminate in natural wastewater systems.', 'TRUE', 'FALSE', 'NOT GIVEN', NULL, 'C', 'Bài viết có đề cập đến việc loại bỏ các loại vi khuẩn có hại, nhưng không có thông tin nào so sánh hay khẳng định E. coli là vi khuẩn \'khó tiêu diệt nhất\' (most difficult).'),
-('r2_q4', 'reading_02', 4, 'MULTIPLE_CHOICE', 'What is one of the primary advantages of the natural reed bed water purification system?', 'It completely prevents regional flash flooding.', 'It operates with low running costs compared to complex industrial plants.', 'It can function even when completely frozen in polar climates.', 'It produces drinking water within five seconds of entry.', 'B', 'Hệ thống bãi lau sậy tự nhiên tận dụng cơ chế sinh thái học nên chi phí vận hành và bảo trì thấp hơn rất nhiều so với các nhà máy lọc hóa chất công nghiệp đắt đỏ.'),
-('r2_q5', 'reading_02', 5, 'MULTIPLE_CHOICE', 'How do common reeds enable micro-organisms to purify wastewater effectively?', 'By transferring oxygen from leaves down through stems and rhizomes into the root system.', 'By absorbing all liquid moisture directly into their foliage.', 'By releasing natural chemical antibiotics into surrounding soil.', 'By altering local atmospheric weather conditions.', 'A', 'Đoạn 2 nêu rõ: \'The common reed has the ability to transfer oxygen from its leaves, down through its stem and rhizomes, and out via its root system... a very high population of microorganisms occurs.\'')
-ON DUPLICATE KEY UPDATE question_order = VALUES(question_order), question_type = VALUES(question_type), stem = VALUES(stem), option_a = VALUES(option_a), option_b = VALUES(option_b), option_c = VALUES(option_c), option_d = VALUES(option_d), correct_option = VALUES(correct_option), explanation = VALUES(explanation);
-
-INSERT INTO reading_passages (passage_id, title, topic, level, passage_text, supported_types, is_active) VALUES
-('reading_03', 'The Nature of Yawning: Biology and Social Psychology', 'Evolutionary Biology & Cognitive Psychology (IELTS Academic)', 'IELTS 6.0 - 7.5 (B2/C1)', 'The nature of Yawning
+INSERT INTO reading_passages (passage_id, title, topic, level, passage_text, tags, supported_types, is_active) VALUES
+('reading_02', 'Passage 2: The Nature of Yawning', 'Evolutionary Biology & Cognitive Psychology', 'IELTS Academic (Band 6.0 - 7.5)', 'The nature of Yawning
 A. While fatigue, drowsiness or boredom easily bring on yawns, scientists are
 discovering there is more to yawning than most people think. Not much is known
 about why we yawn or if it serves any useful function. People have already learned
@@ -246,13 +165,115 @@ yawning is practically saying, “Hey, I need some rest, you stay awake”. Ther
 contagious yawn could be an instinctual reaction to a signal from one member of the
 herd reminding the others to stay alert when danger comes. So the theory suggests
 evidence that yawning comes from the evolution of early humans to be ready to
-physically exert themselves at any given moment.', '["MATCHING_INFORMATION", "MATCHING_FEATURES", "MULTIPLE_CHOICE"]', 1)
-ON DUPLICATE KEY UPDATE title = VALUES(title), topic = VALUES(topic), level = VALUES(level), passage_text = VALUES(passage_text), supported_types = VALUES(supported_types);
+physically exert themselves at any given moment.', '["#[Reading] Multiple Choice", "#[Reading] Matching Features", "#[Reading] Short Answer"]', '["MATCHING_INFORMATION", "MATCHING_FEATURES", "SHORT_ANSWER"]', 1)
+ON DUPLICATE KEY UPDATE title = VALUES(title), topic = VALUES(topic), level = VALUES(level), passage_text = VALUES(passage_text), tags = VALUES(tags), supported_types = VALUES(supported_types);
 
 INSERT INTO reading_questions (question_id, passage_id, question_order, question_type, stem, option_a, option_b, option_c, option_d, correct_option, explanation) VALUES
-('r3_q1', 'reading_03', 1, 'MATCHING_INFORMATION', 'Which paragraph explains that humans\' mere thoughts or imagination can trigger yawning?', 'Paragraph A', 'Paragraph B', 'Paragraph C', 'Paragraph D', 'C', 'Đoạn C phân tích hiện tượng lây truyền ngáp ở con người mang tính tâm lý sâu sắc: thậm chí việc đọc, nghĩ về hoặc tưởng tượng tiếng ngáp cũng có thể khiến người khác ngáp theo.'),
-('r3_q2', 'reading_03', 2, 'MATCHING_INFORMATION', 'Which paragraph mentions the theory that yawning regulates brain temperature?', 'Paragraph A', 'Paragraph B', 'Paragraph C', 'Paragraph E', 'B', 'Đoạn B trình bày cơ chế tản nhiệt não bộ: việc hít thở sâu và kéo dãn cơ hàm khi ngáp giúp đưa dòng máu mát hơn lên não nhằm duy trì hiệu suất hoạt động trí não tối ưu.'),
-('r3_q3', 'reading_03', 3, 'MATCHING_INFORMATION', 'Which paragraph discusses evidence disproving earlier traditional beliefs about yawning?', 'Paragraph A', 'Paragraph B', 'Paragraph D', 'Paragraph F', 'B', 'Đoạn B đề cập đến các thí nghiệm bác bỏ giả thuyết cũ cho rằng ngáp là phản xạ để bù đắp sự thiếu hụt oxy trong phổi/máu.'),
-('r3_q4', 'reading_03', 4, 'MATCHING_FEATURES', 'Which university conducted research demonstrating that autistic children are significantly less susceptible to contagious yawning?', 'University of Albany', 'University of Leeds', 'University of London', 'University of Cambridge', 'C', 'Đoạn E chỉ rõ: \'Another study, led by Atsushi Senju, a cognitive researcher at the University of London... Since autistics have difficulty feeling empathy, then they shouldn\'t be susceptible to contagious yawning.\''),
-('r3_q5', 'reading_03', 5, 'MATCHING_FEATURES', 'Which university\'s study discovered that there is no gender difference in contagious yawning, but it correlates with empathy?', 'University of Albany', 'University of Leeds', 'University of London', 'Harvard University', 'B', 'Nghiên cứu của University of Leeds (Đoạn D) theo dõi phản xạ ngáp tự nhiên và xác nhận không có sự khác biệt giữa nam và nữ, nhưng tỉ lệ ngáp lây truyền cao hơn ở người có chỉ số đồng cảm cao.')
+('t1_p1_q1', 'reading_02', 1, 'MATCHING_INFORMATION', 'Which paragraph mentions that humans\' imagination can trigger yawning?', 'Paragraph A', 'Paragraph B', 'Paragraph C', 'Paragraph D', 'C', 'Đoạn C giải thích hiện tượng lây truyền ngáp tâm lý ở người: chỉ cần đọc hoặc tưởng tượng về ngáp cũng khiến người ta ngáp theo.'),
+('t1_p1_q2', 'reading_02', 2, 'MATCHING_INFORMATION', 'Which paragraph shows that yawning is closely related to social interactions/occupations?', 'Paragraph A', 'Paragraph B', 'Paragraph C', 'Paragraph D', 'D', 'Đoạn D phân tích sự gắn kết xã hội và mối quan hệ giữa tiếng ngáp với các tương tác đồng cảm.'),
+('t1_p1_q3', 'reading_02', 3, 'MATCHING_INFORMATION', 'Which paragraph provides an overview of the latest research in yawning?', 'Paragraph A', 'Paragraph B', 'Paragraph C', 'Paragraph D', 'A', 'Đoạn A mở đầu tổng quan các khám phá khoa học mới nhất về tiếng ngáp vượt ngoài sự mệt mỏi hay buồn ngủ đơn thuần.'),
+('t1_p1_q4', 'reading_02', 4, 'MATCHING_INFORMATION', 'Which paragraph states that yawning is used to regulate brain temperature?', 'Paragraph A', 'Paragraph B', 'Paragraph C', 'Paragraph D', 'B', 'Đoạn B trình bày giả thuyết của ĐH Albany: dòng máu mát được đưa lên não khi ngáp để duy trì hiệu suất tâm thần tối ưu.'),
+('t1_p1_q5', 'reading_02', 5, 'MATCHING_INFORMATION', 'Which paragraph mentions scientists discovering evidence disproving the early understanding of yawning?', 'Paragraph A', 'Paragraph B', 'Paragraph C', 'Paragraph D', 'B', 'Đoạn B bác bỏ lý thuyết cổ điển cho rằng ngáp để bù đắp nồng độ oxy thấp trong máu.'),
+('t1_p1_q6', 'reading_02', 6, 'MATCHING_FEATURES', 'There is no gender difference in the cause of yawning.', 'University of Albany', 'University of Leeds', 'University of London', 'Harvard University', 'B', 'Nghiên cứu của University of Leeds (Đoạn D) xác nhận tỷ lệ lây ngáp không có sự khác biệt giữa hai giới tính.'),
+('t1_p1_q7', 'reading_02', 7, 'MATCHING_FEATURES', 'People with certain disorders (e.g., autism) are less likely to be affected by other people yawning.', 'University of Albany', 'University of Leeds', 'University of London', 'Oxford University', 'C', 'Nghiên cứu của Atsushi Senju tại University of London (Đoạn E) trên trẻ tự kỷ cho thấy sự giảm sút rõ rệt của phản xạ ngáp lây.'),
+('t1_p1_q8', 'reading_02', 8, 'MATCHING_FEATURES', 'Yawning is associated with the way people breathe and regulate brain cooling.', 'University of Albany', 'University of Leeds', 'University of London', 'Cambridge University', 'A', 'Đoạn B trích dẫn nghiên cứu của University of Albany về cơ chế làm mát não.'),
+('t1_p1_q9', 'reading_02', 9, 'MATCHING_FEATURES', 'People who are trained or have higher capacity to feel empathy for others are more likely to yawn.', 'University of Albany', 'University of Leeds', 'University of London', 'Yale University', 'B', 'Các nhà nghiên cứu tại University of Leeds kết luận khả năng lây ngáp tỉ lệ thuận với chỉ số đồng cảm tâm lý.'),
+('t1_p1_q10', 'reading_02', 10, 'SHORT_ANSWER', 'Another theory shows that yawning is used for [10] individuals into a tighter social unit.', 'bonding', 'protecting', 'separating', 'training', 'A', 'Đoạn F trích: \'bonding members of a group into a more unit one\' -> Từ cần điền là \'bonding\'.'),
+('t1_p1_q11', 'reading_02', 11, 'SHORT_ANSWER', 'Alternatively, yawning can help increase alertness of group members in case [11] is close.', 'food', 'danger', 'weather', 'predator', 'B', 'Đoạn F: \'reminding the others to stay alert when danger comes\' -> Từ cần điền là \'danger\'.'),
+('t1_p1_q12', 'reading_02', 12, 'SHORT_ANSWER', 'Yawning signals that a member of the group needs some [12] and requires others to stay aware.', 'food', 'water', 'rest', 'help', 'C', 'Đoạn F: \'Hey, I need some rest, you stay awake\' -> Từ cần điền là \'rest\'.'),
+('t1_p1_q13', 'reading_02', 13, 'SHORT_ANSWER', 'This theory proves that yawning comes from the [13] of early humans to be physically ready.', 'instinct', 'evolution', 'reaction', 'habit', 'B', 'Đoạn F: \'yawning comes from the evolution of early humans\' -> Từ cần điền là \'evolution\'.')
+ON DUPLICATE KEY UPDATE question_order = VALUES(question_order), question_type = VALUES(question_type), stem = VALUES(stem), option_a = VALUES(option_a), option_b = VALUES(option_b), option_c = VALUES(option_c), option_d = VALUES(option_d), correct_option = VALUES(correct_option), explanation = VALUES(explanation);
+
+INSERT INTO reading_passages (passage_id, title, topic, level, passage_text, tags, supported_types, is_active) VALUES
+('reading_03', 'Passage 3: History of Telegraph in Communication', 'History of Technology & Engineering', 'IELTS Academic (Band 7.0 - 8.5)', 'READING PASSAGE 3
+History of telegraph in communication
+Jean-Antoine Nollet was a French clergyman and physicist. In 1746 he gathered
+about two hundred monks into a circle about a mile (1.6 km) in circumference, with
+pieces iron wire connecting them. He then discharged a battery of Leyden jars
+through the human chain and observed that each man reacted at substantially the
+same time to the electric shock, showing that the speed of electricity\'s propagation
+was very high. Given a more humane detection system, this could be a way of
+signaling over long distances. In 1 748, Nollet invented one of the first electrometers,
+the electroscope, which detected the presence of an electric charge by using
+electrostatic attraction and repulsion.
+After the introduction of the European semaphore lines in 1792, the world\'s desire
+to further its ability to communicate from a distance only grew. People wanted a
+way to send and receive news from remote locations so that they could better
+understand what was happening in the world around them—not just what was going
+on in their immediate town or city. This type of communication not only appealed to
+the media industry, but also to private individuals and companies who wished to stay
+in touch with contacts. In 1840 Charles Wheatstone from Britain, with William Cooke,
+obtained a new patent for a telegraphic arrangement. The new apparatus required
+only a single pair of wires, but the telegraph was still too costly for general purposes.
+In 1 845, however, Cooke and Wheatstone succeeded in producing the single needle
+apparatus, which they patented,and from that time the electric telegraph became a
+practical instrument, soon adopted on all the railway lines of the country.
+It was the European optical telegraph, or semaphore, that was the predecessor of
+the electrical recording telegraph that changed the history of communication forever.
+Building on the success of the optical telegraph, Samuel F. B. Morse completed a
+working version of the electrical recording telegraph, which only required a single
+wire to send code of dots and dashes. At first, it was imagined that only a few highly
+skilled encoders would be able to use it but it soon became clear that many people
+could become proficient in Morse code. A system of lines strung on telegraph poles
+began to spread in Europe and America.
+In the 1840s and 1850s several individuals proposed or advocated construction of a
+telegraph cable across the Atlantic Ocean, including Edward Thornton and Alonzo
+Jackman. At that time there was no material available for cable insulation and the
+first breakthrough came with the discovery of a rubber-like latex called gutta percha.
+Introduced to Britain in 1843, gutta percha is the gum of a tree native to the Malay
+Peninsula and Malaysia. After the failure of their first cable in 1850, the British
+brothers John and Jacob Brett laid a successful submarine cable from Dover to Calais
+in 1851. This used two layers of gutta percha insulation and an armoured outer layer.
+With thin wire and thick insulation, it floated and had to be weighed down with lead
+pipe.
+In the case of first submarine-cable telegraphy, there was the limitation of
+knowledge of how its electrical properties were affected by water. The voltage which
+may be impressed on the cable was limited to a definite value. Moreover, for certain
+reasons, the cable had an impedance associated with it at the sending end which
+could make the voltage on the cable differ from the voltage applied to the
+sending-end apparatus. In fact, the cable was too big for a single boat, so two had to
+start in the middle of the Atlantic, join their cables and sail in opposite directions.
+Amazingly, the first official telegram to pass between two continents was a letter of
+congratulation from Queen Victoria of the United Kingdom to the President of the
+United States, James Buchanan, on August 16, 1 858. However, signal quality
+declined rapidly, slowing transmission to an almost unusable speed and the cable
+was destroyed the following month.
+To complete the link between England and Australia, John Pender formed the
+British- Australian Telegraph Company. The first stage was to lay a 557nm cable from
+Singapore to Batavia on the island of Java in 1870. It seemed likely that it would
+come ashore qt the northern port of Darwin from where it might connect around the
+coast to Queensland and New South Wales. It was an undertaking more ambitious
+than spanning ocean. Flocks of sheep had to be driven with the 400 workers to
+provide food. They needed horses and bullock carts and, for the parched interior,
+camels. In the north, tropical rains left the teams flooded. In the centre, it seemed
+that they would die of thirst. One critical section in the red heart of Australia
+involved finding a route through the McDonnell mountain range and then finding
+water on the other side. The water was not only essential for the construction teams.
+There had to be telegraph repeater stations every few hundred miles to boost the
+signal and the staff obviously had to have a supply of water.
+On August 22, 1872, the Northern and Southern sections of the Overland Telegraph
+Line were connected, uniting the Australian continent and within a few months,
+Australia was at last in direct contact with England via the submarine cable, too. This
+allowed the Australian Government to receive news from around the world almost
+instantaneously for the first time. It could cost several pounds to send a message
+and it might take several hours for it to reach its destination on the other side of the
+globe, but the world would never be the same again. The telegraph was the first
+form of communication over a great distance and was a landmark in human history.', '["#[Reading] Yes/No/Not Given", "#[Reading] Multiple Choice", "#[Reading] Matching Information to Paragraphs"]', '["YES_NO_NOT_GIVEN", "SHORT_ANSWER", "MULTIPLE_CHOICE"]', 1)
+ON DUPLICATE KEY UPDATE title = VALUES(title), topic = VALUES(topic), level = VALUES(level), passage_text = VALUES(passage_text), tags = VALUES(tags), supported_types = VALUES(supported_types);
+
+INSERT INTO reading_questions (question_id, passage_id, question_order, question_type, stem, option_a, option_b, option_c, option_d, correct_option, explanation) VALUES
+('t1_p3_q27', 'reading_03', 1, 'YES_NO_NOT_GIVEN', 'Nollet\'s electric shock experiment demonstrated that electricity propagates over long distances at high speed.', 'YES', 'NO', 'NOT GIVEN', NULL, 'A', 'Đoạn đầu bài đọc chỉ rõ thí nghiệm của Jean-Antoine Nollet truyền điện qua chuỗi người cùng phản ứng một lúc (YES/TRUE).'),
+('t1_p3_q28', 'reading_03', 2, 'YES_NO_NOT_GIVEN', 'Submarine telegraph cables required effective insulation materials to function in water.', 'YES', 'NO', 'NOT GIVEN', NULL, 'A', 'Bài đọc khẳng định việc đặt cáp ngầm dưới biển đòi hỏi chất cách điện đột phá như gutta percha (YES/TRUE).'),
+('t1_p3_q29', 'reading_03', 3, 'YES_NO_NOT_GIVEN', 'The British brothers John and Jacob Brett succeeded on their first cable attempt in 1850.', 'YES', 'NO', 'NOT GIVEN', NULL, 'B', 'Bài đọc nêu rõ: \'After the failure of their first cable in 1850...\' -> Lần đầu thất bại, không phải thành công (NO/FALSE).'),
+('t1_p3_q30', 'reading_03', 4, 'YES_NO_NOT_GIVEN', 'All European governments funded telegraph lines equally in the 19th century.', 'YES', 'NO', 'NOT GIVEN', NULL, 'C', 'Bài viết không so sánh sự đóng góp tài chính đồng đều của các chính phủ châu Âu (NOT GIVEN).'),
+('t1_p3_q31', 'reading_03', 5, 'YES_NO_NOT_GIVEN', 'Telegraph repeater stations needed water supplies for their operating staff.', 'YES', 'NO', 'NOT GIVEN', NULL, 'A', 'Bài đọc ghi: \'the staff obviously had to have a supply of water\' cho các trạm lặp (YES/TRUE).'),
+('t1_p3_q32', 'reading_03', 6, 'YES_NO_NOT_GIVEN', 'The Overland Telegraph Line was completely destroyed during tropical storms in 1880.', 'YES', 'NO', 'NOT GIVEN', NULL, 'C', 'Không có thông tin nào khẳng định đường dây bị phá hủy hoàn toàn vào năm 1880 (NOT GIVEN).'),
+('t1_p3_q33', 'reading_03', 7, 'SHORT_ANSWER', 'Why did early telegraph systems fail to come into common use initially? (Because they were too [33]).', 'costly', 'slow', 'dangerous', 'complex', 'A', 'Đáp án chính thức: \'costly\' (quá tốn kém).'),
+('t1_p3_q34', 'reading_03', 8, 'SHORT_ANSWER', 'What rubber-like latex material was discovered for insulating undersea cable?', 'gutta percha', 'plastic', 'silicone', 'vulcanite', 'A', 'Đáp án: \'gutta percha\' (nhựa mủ cây gutta percha của vùng Malaysia).'),
+('t1_p3_q35', 'reading_03', 9, 'SHORT_ANSWER', 'What heavy material pipe was used by British pioneers to increase the cable\'s weight in the sea?', 'lead pipe', 'iron pipe', 'copper pipe', 'steel pipe', 'A', 'Đáp án: \'lead pipe\' (ống chì).'),
+('t1_p3_q36', 'reading_03', 10, 'SHORT_ANSWER', 'What electrical property/resistance had to be minimized for signals across long cables?', 'voltage', 'impedance', 'current', 'wattage', 'B', 'Đáp án: \'impedance\' (trở kháng).'),
+('t1_p3_q37', 'reading_03', 11, 'MULTIPLE_CHOICE', 'Which US President sent the first transatlantic telegraph message to Queen Victoria in 1858?', 'Abraham Lincoln', 'James Buchanan', 'George Washington', 'Andrew Jackson', 'B', 'Đáp án chính thức: Tổng thống James Buchanan.'),
+('t1_p3_q38', 'reading_03', 12, 'MULTIPLE_CHOICE', 'What pack animal was crucially imported to transport telegraph poles and gear across the Australian desert?', 'Horses', 'Camels', 'Oxen', 'Elephants', 'B', 'Đáp án chính thức: \'camels\' (lạc đà).'),
+('t1_p3_q39', 'reading_03', 13, 'MULTIPLE_CHOICE', 'What extreme weather condition caused major construction halts in the tropical sections of the line?', 'Sandstorms', 'Tropical rains', 'Severe frost', 'Hailstorms', 'B', 'Đáp án chính thức: \'tropical rains\' (mưa nhiệt đới lớn).'),
+('t1_p3_q40', 'reading_03', 14, 'MULTIPLE_CHOICE', 'How long did it take for messages between London and Adelaide once the line was completed?', 'Several hours', 'Three weeks', 'Two months', 'Four days', 'A', 'Đáp án chính thức: \'several hours\' (chỉ mất vài giờ so với nhiều tháng đường biển trước đó).')
 ON DUPLICATE KEY UPDATE question_order = VALUES(question_order), question_type = VALUES(question_type), stem = VALUES(stem), option_a = VALUES(option_a), option_b = VALUES(option_b), option_c = VALUES(option_c), option_d = VALUES(option_d), correct_option = VALUES(correct_option), explanation = VALUES(explanation);

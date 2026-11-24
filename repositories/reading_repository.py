@@ -53,12 +53,24 @@ class ReadingRepository(BaseRepository):
         else:
             supported_types = []
 
+        raw_tags = r.get("tags")
+        if isinstance(raw_tags, str):
+            try:
+                tags = json.loads(raw_tags)
+            except Exception:
+                tags = []
+        elif isinstance(raw_tags, list):
+            tags = raw_tags
+        else:
+            tags = []
+
         return ReadingPassage(
             id=r.get("passage_id", ""),
             title=r.get("title", ""),
             topic=r.get("topic", ""),
-            level=r.get("level", "IELTS 6.5"),
+            level=r.get("level", "IELTS 6.5 - 7.5"),
             passage=r.get("passage_text", ""),
+            tags=tags,
             questions=questions or [],
             supported_types=supported_types,
             is_ai_generated=False,
@@ -122,19 +134,21 @@ class ReadingRepository(BaseRepository):
         """
         def _execute(cur) -> bool:
             sql_p = """
-                INSERT INTO reading_passages (passage_id, title, topic, level, passage_text, supported_types, is_active)
-                VALUES (%s, %s, %s, %s, %s, %s, 1)
+                INSERT INTO reading_passages (passage_id, title, topic, level, passage_text, tags, supported_types, is_active)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, 1)
                 ON DUPLICATE KEY UPDATE
                     title = VALUES(title),
                     topic = VALUES(topic),
                     level = VALUES(level),
                     passage_text = VALUES(passage_text),
+                    tags = VALUES(tags),
                     supported_types = VALUES(supported_types)
             """
+            tags_json = json.dumps(passage.tags, ensure_ascii=False)
             types_json = json.dumps(passage.supported_types, ensure_ascii=False)
             self.execute_write(
                 sql_p,
-                (passage.id, passage.title, passage.topic, passage.level, passage.passage, types_json),
+                (passage.id, passage.title, passage.topic, passage.level, passage.passage, tags_json, types_json),
                 cursor=cur,
             )
 
