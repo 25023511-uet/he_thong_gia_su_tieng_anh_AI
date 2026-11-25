@@ -5,7 +5,7 @@ Listening Controller Module (Application Layer)
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 
 from controllers.base import BaseController
 from models.dto import ServiceResponse
@@ -63,6 +63,7 @@ class ListeningController(BaseController):
         user_answers: Dict[str, str],
         time_taken_seconds: Optional[int] = None,
         selected_section_orders: Optional[List[int]] = None,
+        user_id: Optional[Union[str, int]] = None,
     ) -> ServiceResponse[ListeningGradingResult]:
         """Chấm điểm bài thi nghe IELTS (toàn bộ 40 câu hoặc các Recording được tích chọn)."""
 
@@ -75,14 +76,39 @@ class ListeningController(BaseController):
             clean_orders: Optional[List[int]] = None
             if selected_section_orders:
                 clean_orders = [int(o) for o in selected_section_orders]
+            parsed_uid: Optional[int] = None
+            if user_id is not None and not isinstance(user_id, bool):
+                try:
+                    candidate_uid = int(user_id)
+                    if candidate_uid > 0:
+                        parsed_uid = candidate_uid
+                except (TypeError, ValueError):
+                    parsed_uid = None
             return self._listening_service.grade_listening(
                 exam=exam,
                 user_answers=user_answers,
                 time_taken_seconds=clean_time,
                 selected_section_orders=clean_orders,
+                user_id=parsed_uid,
             )
 
         return self._safe_execute("grade_submission", _action)
+
+    def get_user_attempts(self, user_id: Union[str, int]) -> ServiceResponse[List[Dict[str, Any]]]:
+        """Lấy lịch sử lượt thi nghe của học viên."""
+
+        def _action() -> List[Dict[str, Any]]:
+            if isinstance(user_id, bool):
+                raise ValidationError("user_id phải là số nguyên dương.", field_name="user_id")
+            try:
+                parsed_uid = int(user_id)
+            except (TypeError, ValueError):
+                raise ValidationError("user_id phải là số nguyên dương.", field_name="user_id")
+            if parsed_uid <= 0:
+                raise ValidationError("user_id phải là số nguyên dương.", field_name="user_id")
+            return self._listening_service.get_user_attempts(user_id=parsed_uid)
+
+        return self._safe_execute("get_user_attempts", _action)
 
     def explain_question(
         self,

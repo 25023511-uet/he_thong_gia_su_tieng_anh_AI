@@ -15,6 +15,7 @@ from controllers.listening_controller import ListeningController
 from controllers.navigation_controller import NavigationController
 from controllers.quiz_controller import QuizController
 from controllers.reading_controller import ReadingController
+from controllers.speaking_controller import SpeakingController
 from controllers.tutor_controller import TutorController
 
 __all__ = [
@@ -25,5 +26,6 @@ __all__ = [
     "QuizController",
     "ReadingController",
     "ListeningController",
+    "SpeakingController",
     "TutorController",
 ]

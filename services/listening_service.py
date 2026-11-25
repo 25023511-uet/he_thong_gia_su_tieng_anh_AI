@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 import re
+import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
 from ai.adapters import LLMApiAdapter, get_llm_adapter
@@ -243,14 +244,21 @@ class ListeningService:
         repository: Optional[Any] = None,
     ):
         self._adapter: LLMApiAdapter = llm_adapter or get_llm_adapter()
+        self._repository: Optional[Any] = repository
         if provider is not None:
             self._provider = provider
+            if self._repository is None:
+                self._repository = getattr(provider, "repository", None)
         elif repository is not None:
             from services.listening_provider import DatabaseListeningProvider
             fallback = JsonFileListeningProvider(file_path=bank_file_path)
             self._provider = DatabaseListeningProvider(repository=repository, fallback_provider=fallback)
         else:
             self._provider = JsonFileListeningProvider(file_path=bank_file_path)
+
+    def _get_repository(self) -> Optional[Any]:
+        """Truy xuất repository DB nếu được tiêm trực tiếp hoặc thông qua DatabaseListeningProvider."""
+        return self._repository or getattr(self._provider, "repository", None)
 
     @property
     def provider(self) -> ListeningBankProvider:
@@ -303,6 +311,7 @@ class ListeningService:
         user_answers: Dict[str, str],
         time_taken_seconds: Optional[int] = None,
         selected_section_orders: Optional[List[int]] = None,
+        user_id: Optional[int] = None,
     ) -> ListeningGradingResult:
         """
         Chấm điểm bài thi nghe IELTS (hỗ trợ chấm toàn bài 40 câu hoặc chấm theo các Recording được tích chọn):
@@ -391,7 +400,7 @@ class ListeningService:
 
         summary_msg = self._build_listening_summary(correct_count, total, score_10, band_score, time_taken_seconds)
 
-        return ListeningGradingResult(
+        result = ListeningGradingResult(
             exam_id=exam.id,
             exam_title=exam.title,
             total_questions=total,
@@ -404,6 +413,42 @@ class ListeningService:
             summary_feedback=summary_msg,
             time_taken_seconds=time_taken_seconds,
         )
+
+        # Lưu lượt thi vào MySQL (nếu có Repository & user_id dương hợp lệ) theo cơ chế an toàn không chặn chấm điểm
+        if user_id is not None and int(user_id) > 0:
+            repo = self._get_repository()
+            if repo is not None and hasattr(repo, "save_attempt"):
+                try:
+                    repo.save_attempt(
+                        {
+                            "id": f"attempt_{uuid.uuid4().hex[:12]}",
+                            "user_id": int(user_id),
+                            "exam_id": exam.id,
+                            "total_questions": total,
+                            "correct_count": correct_count,
+                            "score_10": score_10,
+                            "band_score": band_score,
+                            "time_taken_seconds": time_taken_seconds,
+                            "user_answers": dict(user_answers or {}),
+                        }
+                    )
+                except Exception as exc:
+                    logger.warning(f"Không thể lưu kết quả thi Listening vào DB (chạy tiếp offline): {exc}")
+
+        return result
+
+    def get_user_attempts(self, user_id: int) -> List[Dict[str, Any]]:
+        """Lấy lịch sử các lượt làm bài thi nghe của học viên từ MySQL (nếu khả dụng)."""
+        if int(user_id) <= 0:
+            return []
+        repo = self._get_repository()
+        if repo is None or not hasattr(repo, "get_user_attempts"):
+            return []
+        try:
+            return repo.get_user_attempts(int(user_id)) or []
+        except Exception as exc:
+            logger.warning(f"Không thể truy vấn lịch sử Listening từ DB: {exc}")
+            return []
 
     @staticmethod
     def _build_listening_summary(

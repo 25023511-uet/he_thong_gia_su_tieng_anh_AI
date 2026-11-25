@@ -6,6 +6,7 @@ kết hợp trực quan hóa Đồ thị tri thức (Knowledge Graph DAG) bằng
 
 from __future__ import annotations
 
+import html
 from typing import Any, Dict, List, Optional
 
 import streamlit as st
@@ -15,8 +16,6 @@ from models.graph_models import KnowledgeGraph
 from models.learning_path import LearningPath, LearningPathResult
 from models.progress import UserProgress
 from models.user import User
-from services.navigation_service import NavigationService
-from services.progress_service import ProgressService
 from ui.graph_visualizer import GraphVisualizer
 from ui.state_manager import SessionStateManager
 
@@ -65,27 +64,24 @@ class DashboardView:
             except Exception:
                 pass
 
-        # 2. Fallback sử dụng trực tiếp Module 1 Services
-        graph: KnowledgeGraph = st.session_state.get("cached_knowledge_graph")
-        if not graph:
-            graph = KnowledgeGraph.create_default_8_node_graph()
-            st.session_state["cached_knowledge_graph"] = graph
+        # 2. Fallback thông qua DashboardController mặc định (không gọi trực tiếp Service từ View)
+        try:
+            from controllers.dashboard_controller import DashboardController
 
-        progress_service = ProgressService(graph=graph)
-        progress_map = progress_service.get_user_progress_map(user_id)
+            fallback_ctrl = DashboardController()
+            res = fallback_ctrl.get_dashboard_data(user_id)
+            if res and res.success and res.data:
+                vm = res.data
+                graph = vm.knowledge_graph or KnowledgeGraph.create_default_8_node_graph()
+                st.session_state["cached_knowledge_graph"] = graph
+                if vm.learning_path is not None:
+                    st.session_state["current_learning_path"] = vm.learning_path
+                return graph, vm.progress_map, vm.learning_path
+        except Exception:
+            pass
 
-        target_node_id = st.session_state.get("selected_target_node_id", "N8")
-        learning_path = st.session_state.get("current_learning_path")
-
-        if learning_path is None:
-            try:
-                nav_service = NavigationService(graph=graph, progress_service=progress_service)
-                learning_path = nav_service.route_decision(user_id, target_node_id)
-                st.session_state["current_learning_path"] = learning_path
-            except Exception:
-                learning_path = None
-
-        return graph, progress_map, learning_path
+        graph = st.session_state.get("cached_knowledge_graph") or KnowledgeGraph.create_default_8_node_graph()
+        return graph, {}, st.session_state.get("current_learning_path")
 
     def render(self, user_id: int) -> None:
         """Render toàn bộ màn hình Dashboard học tập"""
@@ -344,18 +340,63 @@ class DashboardView:
 
     @staticmethod
     def _render_ielts_quick_launch_section() -> None:
-        """Khu vực lối tắt nhanh sang 3 phân hệ luyện kỹ năng Speaking, Reading & Listening."""
+        """Khu vực tổng quan & lối tắt nhanh sang 3 phân hệ luyện kỹ năng Speaking, Reading & Listening."""
         st.markdown(
             "<div style='font-size: 1.05rem; font-weight: 700; color: #0F172A; margin-bottom: 10px;'>"
-            "Luyện Kỹ năng IELTS &amp; Giao tiếp cùng AI</div>",
+            "Tổng quan Luyện 3 Kỹ năng IELTS (Speaking • Reading • Listening)</div>",
             unsafe_allow_html=True,
         )
+
+        # Tổng hợp trạng thái phiên học gần nhất cho từng kỹ năng IELTS
+        speaking_summary = st.session_state.get("speaking_latest_summary") or {}
+        last_ra = st.session_state.get("last_read_aloud_result")
+        last_topic = st.session_state.get("last_topic_result")
+        if speaking_summary and speaking_summary.get("total_sessions", 0) > 0:
+            sp_badge = (
+                f"✅ {speaking_summary.get('total_sessions', 0)} buổi • "
+                f"TB Phát âm {speaking_summary.get('average_pronunciation_score', 0.0)}/100"
+            )
+            sp_color = "#15803D"
+        elif last_ra is not None:
+            sp_badge = f"✅ Read-Aloud: {getattr(last_ra, 'overall_score', 0)}/100"
+            sp_color = "#15803D"
+        elif last_topic is not None:
+            sp_badge = f"✅ Topic Speech: {getattr(last_topic, 'overall_score', 0)}/100"
+            sp_color = "#15803D"
+        else:
+            sp_badge = "⏳ Chưa luyện tập trong phiên"
+            sp_color = "#64748B"
+
+        reading_res = st.session_state.get("reading_test_result") or st.session_state.get("reading_result")
+        if reading_res is not None:
+            rd_badge = (
+                f"✅ Band {getattr(reading_res, 'band_score', 0.0)} "
+                f"({getattr(reading_res, 'correct_count', 0)}/{getattr(reading_res, 'total_questions', 0)} câu)"
+            )
+            rd_color = "#15803D"
+        else:
+            rd_badge = "⏳ Chưa làm bài đọc trong phiên"
+            rd_color = "#64748B"
+
+        listening_res = st.session_state.get("listening_result")
+        if listening_res is not None:
+            ls_badge = (
+                f"✅ Band {getattr(listening_res, 'band_score', 0.0)} "
+                f"({getattr(listening_res, 'correct_count', 0)}/{getattr(listening_res, 'total_questions', 0)} câu)"
+            )
+            ls_color = "#15803D"
+        else:
+            ls_badge = "⏳ Chưa làm bài nghe trong phiên"
+            ls_color = "#64748B"
+
         col_sp, col_rd, col_ls = st.columns(3)
         cards = [
             (
                 col_sp,
                 "🎙️ Luyện Nói AI",
                 "Đọc câu mẫu chấm IPA hoặc luyện nói tự do sửa lỗi Vinglish.",
+                sp_badge,
+                sp_color,
                 "Mở Speaking Coach",
                 "SPEAKING",
                 "btn_dash_goto_speaking",
@@ -364,6 +405,8 @@ class DashboardView:
                 col_rd,
                 "📖 Đọc hiểu IELTS (40 câu)",
                 "Làm Full Test 3 Passages hoặc chọn từng Passage + AI giải thích dẫn chứng.",
+                rd_badge,
+                rd_color,
                 "Mở IELTS Reading",
                 "READING",
                 "btn_dash_goto_reading",
@@ -372,16 +415,20 @@ class DashboardView:
                 col_ls,
                 "🎧 Nghe hiểu IELTS (40 câu)",
                 "4 Recordings chuẩn Cambridge + Quy đổi Band Score & AI soi bẫy nghe.",
+                ls_badge,
+                ls_color,
                 "Mở IELTS Listening",
                 "LISTENING",
                 "btn_dash_goto_listening",
             ),
         ]
-        for col, title, desc, btn_label, page_key, btn_key in cards:
+        for col, title, desc, badge_text, badge_color, btn_label, page_key, btn_key in cards:
             with col:
                 with st.container(border=True):
+                    safe_badge = html.escape(str(badge_text))
                     st.markdown(
                         f"<div style='font-size: 1rem; font-weight: 800; color: #1D4ED8; margin-bottom: 4px;'>{title}</div>"
+                        f"<div style='font-size: 0.78rem; font-weight: 700; color: {badge_color}; margin-bottom: 6px;'>{safe_badge}</div>"
                         f"<div style='font-size: 0.84rem; color: #475569; min-height: 40px; margin-bottom: 10px;'>{desc}</div>",
                         unsafe_allow_html=True,
                     )
@@ -574,15 +621,15 @@ class DashboardView:
             except Exception as e:
                 st.error(f"Lỗi cập nhật lộ trình: {e}")
 
-        # 2. Fallback trực tiếp gọi NavigationService tính toán lộ trình A*
+        # 2. Fallback qua NavigationController mặc định (không gọi trực tiếp Service từ View)
         try:
-            graph = st.session_state.get("cached_knowledge_graph") or KnowledgeGraph.create_default_8_node_graph()
-            progress_service = ProgressService(graph=graph)
-            nav_service = NavigationService(graph=graph, progress_service=progress_service)
-            new_path = nav_service.route_decision(user_id, target_node_id)
-            st.session_state["current_learning_path"] = new_path
-            if user:
-                user.focus_node_id = new_path.focus_node_id
+            from controllers.navigation_controller import NavigationController
+
+            res_fb = NavigationController().select_target_topic(user_id=user_id, target_node_id=target_node_id)
+            if res_fb.success and res_fb.data:
+                st.session_state["current_learning_path"] = res_fb.data
+                if user:
+                    user.focus_node_id = res_fb.data.focus_node_id
         except Exception:
             pass
 

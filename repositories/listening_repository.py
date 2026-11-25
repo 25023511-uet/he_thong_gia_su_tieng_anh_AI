@@ -325,7 +325,7 @@ class ListeningRepository(BaseRepository):
                 id, user_id, exam_id, total_questions, correct_count,
                 score_10, band_score, time_taken_seconds, user_answers
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON DUPLICATE KEY UPDATE
                 correct_count = VALUES(correct_count),
                 score_10 = VALUES(score_10),

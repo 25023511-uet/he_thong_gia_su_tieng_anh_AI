@@ -105,6 +105,8 @@ class FloatingChatbotWidget:
                     reply_text = res.data.answer
                     if res.data.conversation_id:
                         st.session_state["chatbot_conversation_id"] = res.data.conversation_id
+                    else:
+                        st.session_state["chatbot_conversation_id"] = ""
                 else:
                     reply_text = res.message or "Gia sư AI hiện đang bận, bạn vui lòng thử lại sau giây lát nhé."
         else:

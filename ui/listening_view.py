@@ -61,14 +61,17 @@ def _grade_and_store_listening_result(
     user_answers: Dict[str, str],
     time_taken_seconds: int,
     auto_submitted: bool = False,
+    user_id: Optional[Union[str, int]] = None,
 ) -> Optional[ListeningGradingResult]:
     """Chấm điểm bài thi nghe và lưu kết quả vào session_state."""
     selected_orders = [s.section_order for s in selected_sections] if selected_sections else None
+    resolved_uid = user_id if user_id is not None else st.session_state.get("_listening_active_user_id")
     grade_resp = controller.grade_submission(
         exam=exam,
         user_answers=user_answers,
         time_taken_seconds=time_taken_seconds,
         selected_section_orders=selected_orders,
+        user_id=resolved_uid,
     )
     if not grade_resp.success or not grade_resp.data:
         return None
@@ -301,6 +304,7 @@ class ListeningView:
     def render(self, user_id: Union[str, int] = 1) -> None:
         """Render toàn bộ luồng IELTS Listening (Chọn đề -> Làm bài -> Kết quả & AI Coach -> Chat 1-1)."""
         st.session_state["_listening_active_controller"] = self._controller
+        st.session_state["_listening_active_user_id"] = user_id
         self._render_header()
 
         if not st.session_state.get("listening_in_progress", False):

@@ -37,6 +37,11 @@ class DatabaseInitializer:
         return Path(__file__).resolve().parent / "sql" / "seed_reading.sql"
 
     @classmethod
+    def get_default_listening_seed_path(cls) -> Path:
+        """Đường dẫn tới file seed_listening.sql chuẩn trong thư mục database/sql/"""
+        return Path(__file__).resolve().parent / "sql" / "seed_listening.sql"
+
+    @classmethod
     def is_database_initialized(
         cls, db_manager: Optional[DatabaseConnectionManager] = None
     ) -> bool:
@@ -103,6 +108,31 @@ class DatabaseInitializer:
             conn = manager.get_connection()
             cursor = conn.cursor(dictionary=True)
             cursor.execute("SELECT COUNT(*) AS total FROM reading_passages")
+            row = cursor.fetchone()
+            total = row["total"] if row else 0
+            return total > 0
+        except Exception:
+            return False
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if conn is not None:
+                conn.close()
+
+    @classmethod
+    def has_listening_data(
+        cls, db_manager: Optional[DatabaseConnectionManager] = None
+    ) -> bool:
+        """
+        Kiểm tra bảng listening_exams đã có dữ liệu đề thi nghe IELTS hay chưa.
+        """
+        manager = db_manager or DatabaseConnectionManager.get_instance()
+        conn = None
+        cursor = None
+        try:
+            conn = manager.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("SELECT COUNT(*) AS total FROM listening_exams")
             row = cursor.fetchone()
             total = row["total"] if row else 0
             return total > 0
@@ -202,6 +232,13 @@ class DatabaseInitializer:
                 if reading_file.is_file():
                     logger.info("Phát hiện bảng reading_passages chưa có bài đọc. Bắt đầu nạp seed_reading.sql...")
                     cls.run_schema_script(schema_path=reading_file, db_manager=db_manager)
+
+            # 4. Khởi tạo ngân hàng đề thi nghe IELTS nếu bảng listening_exams còn trống
+            if not cls.has_listening_data(db_manager):
+                listening_file = cls.get_default_listening_seed_path()
+                if listening_file.is_file():
+                    logger.info("Phát hiện bảng listening_exams chưa có đề thi nghe. Bắt đầu nạp seed_listening.sql...")
+                    cls.run_schema_script(schema_path=listening_file, db_manager=db_manager)
 
             return True
         except DatabaseConnectionError as conn_err:

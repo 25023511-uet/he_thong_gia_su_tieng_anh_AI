@@ -128,7 +128,7 @@ class TutorController(BaseController):
 
                 return ChatResponseDTO(
                     answer=fallback_reply,
-                    conversation_id=conversation_id or "smart-fallback-session",
+                    conversation_id="",
                     latency_ms=10,
                     success=True,
                 )

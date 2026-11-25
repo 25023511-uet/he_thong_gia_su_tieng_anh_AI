@@ -32,6 +32,7 @@ class AppContainer:
         quiz_controller: Optional[Any] = None,
         reading_controller: Optional[Any] = None,
         listening_controller: Optional[Any] = None,
+        speaking_controller: Optional[Any] = None,
         tutor_controller: Optional[Any] = None,
         # Core Services
         user_service: Optional[Any] = None,
@@ -50,6 +51,8 @@ class AppContainer:
         progress_repo: Optional[Any] = None,
         path_repo: Optional[Any] = None,
         reading_repo: Optional[Any] = None,
+        listening_repo: Optional[Any] = None,
+        ai_log_repo: Optional[Any] = None,
     ) -> None:
         self.config: AppConfig = config or AppConfig.from_env()
         # Controllers
@@ -59,6 +62,7 @@ class AppContainer:
         self.quiz_controller: Any = quiz_controller
         self.reading_controller: Any = reading_controller
         self.listening_controller: Any = listening_controller
+        self.speaking_controller: Any = speaking_controller
         self.tutor_controller: Any = tutor_controller
         # Services
         self.user_service: Any = user_service
@@ -77,6 +81,8 @@ class AppContainer:
         self.progress_repo: Any = progress_repo
         self.path_repo: Any = path_repo
         self.reading_repo: Any = reading_repo
+        self.listening_repo: Any = listening_repo
+        self.ai_log_repo: Any = ai_log_repo
 
 
 def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
@@ -114,6 +120,7 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
     path_repo = None
     ai_log_repo = None
     reading_repo = None
+    listening_repo = None
 
     try:
         from repositories.user_repository import UserRepository
@@ -124,6 +131,7 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         from repositories.learning_path_repository import LearningPathRepository
         from repositories.ai_log_repository import AILogRepository
         from repositories.reading_repository import ReadingRepository
+        from repositories.listening_repository import ListeningRepository
 
         user_repo = UserRepository()
         question_repo = QuestionRepository()
@@ -133,7 +141,8 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         path_repo = LearningPathRepository()
         ai_log_repo = AILogRepository()
         reading_repo = ReadingRepository()
-        logger.info("Đã kết nối và khởi tạo thành công 8 Repositories CSDL MySQL.")
+        listening_repo = ListeningRepository()
+        logger.info("Đã kết nối và khởi tạo thành công 9 Repositories CSDL MySQL.")
     except Exception as exc:
         logger.warning(f"Không thể khởi tạo Repositories MySQL, chuyển sang chế độ in-memory: {exc}")
 
@@ -242,13 +251,16 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
     except Exception as exc:
         logger.debug(f"TutorController chưa sẵn sàng: {exc}")
 
-    # 6. Khởi tạo SpeakingService (Speaking Coaching Module) & ReadingService / ReadingController
+    # 6. Khởi tạo SpeakingService / SpeakingController & Reading / Listening Modules
     speaking_srv = None
+    speaking_ctrl = None
     try:
         from services.speaking_service import SpeakingService
-        speaking_srv = SpeakingService()
+        from controllers.speaking_controller import SpeakingController
+        speaking_srv = SpeakingService(ai_log_repo=ai_log_repo)
+        speaking_ctrl = SpeakingController(speaking_service=speaking_srv)
     except Exception as exc:
-        logger.warning(f"Lỗi khởi tạo SpeakingService: {exc}", exc_info=True)
+        logger.warning(f"Lỗi khởi tạo SpeakingService / SpeakingController: {exc}", exc_info=True)
 
     reading_srv = None
     reading_ctrl = None
@@ -265,7 +277,7 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
     try:
         from services.listening_service import ListeningService
         from controllers.listening_controller import ListeningController
-        listening_srv = ListeningService()
+        listening_srv = ListeningService(repository=listening_repo)
         listening_ctrl = ListeningController(listening_service=listening_srv)
     except Exception as exc:
         logger.warning(f"Lỗi khởi tạo ListeningService / ListeningController: {exc}", exc_info=True)
@@ -279,6 +291,7 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         quiz_controller=quiz_ctrl,
         reading_controller=reading_ctrl,
         listening_controller=listening_ctrl,
+        speaking_controller=speaking_ctrl,
         tutor_controller=tutor_ctrl,
         user_service=user_service,
         progress_service=progress_service,
@@ -295,6 +308,8 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         progress_repo=progress_repo,
         path_repo=path_repo,
         reading_repo=reading_repo,
+        listening_repo=listening_repo,
+        ai_log_repo=ai_log_repo,
     )
     return container
 

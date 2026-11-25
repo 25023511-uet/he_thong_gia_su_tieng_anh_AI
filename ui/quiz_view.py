@@ -875,18 +875,18 @@ Luôn gạch chân chủ ngữ và trạng từ chỉ thời gian trước khi �
 
     @staticmethod
     def _initialize_sample_quiz_session(user_id: int, node_id: str = "N2") -> QuizSession:
-        """Tạo phiên câu hỏi mẫu chuẩn kiến trúc phục vụ luyện tập theo đúng chuyên đề"""
+        """Tạo phiên câu hỏi mẫu chuẩn kiến trúc thông qua QuizController phục vụ luyện tập theo chuyên đề"""
         target_node = node_id or "N2"
-        questions: List[Question] = []
         try:
-            from ai.adapters import MockLLMAdapter
-            from services.ai_tutor_service import AITutorService
-            service = AITutorService(llm_adapter=MockLLMAdapter())
-            questions = service._get_fallback_questions(target_node, 5)
-            for idx, q in enumerate(questions, start=1):
-                q.question_id = idx
+            from controllers.quiz_controller import QuizController
+
+            res = QuizController().create_sample_quiz_session(user_id=user_id, node_id=target_node)
+            if res.success and res.data and getattr(res.data, "questions", None):
+                return res.data
         except Exception:
-            questions = []
+            pass
+
+        questions: List[Question] = []
 
         if not questions:
             q1 = Question(

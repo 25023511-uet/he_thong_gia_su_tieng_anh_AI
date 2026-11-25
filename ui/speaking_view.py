@@ -14,6 +14,7 @@ import html
 from typing import Any, Dict, List, Optional
 import streamlit as st
 
+from controllers.speaking_controller import SpeakingController
 from models.enums import SpeakingPracticeMode, WordPronunciationStatus
 from ui.ielts_shared import render_tts_button
 
@@ -21,8 +22,20 @@ from ui.ielts_shared import render_tts_button
 class SpeakingView:
     """Giao diện Trợ lý Luyện Nói AI tích hợp Streamlit"""
 
-    def __init__(self, speaking_service: Optional[Any] = None) -> None:
-        self.speaking_service = speaking_service
+    def __init__(
+        self,
+        speaking_controller: Optional[Any] = None,
+        speaking_service: Optional[Any] = None,
+    ) -> None:
+        if speaking_controller is not None:
+            self.speaking_controller = speaking_controller
+            self.speaking_service = speaking_service or getattr(speaking_controller, "_speaking_service", None)
+        elif speaking_service is not None:
+            self.speaking_controller = SpeakingController(speaking_service=speaking_service)
+            self.speaking_service = speaking_service
+        else:
+            self.speaking_controller = None
+            self.speaking_service = None
 
     def render(self, user_id: int = 1) -> None:
         """Render giao diện chính của Voice Speaking Coach"""
@@ -45,8 +58,8 @@ class SpeakingView:
             unsafe_allow_html=True,
         )
 
-        if not self.speaking_service:
-            st.warning("⚠️ SpeakingService chưa được kết nối. Vui lòng kiểm tra Dependency Injection Container.")
+        if not self.speaking_controller:
+            st.warning("⚠️ SpeakingController chưa được kết nối. Vui lòng kiểm tra Dependency Injection Container.")
             return
 
         tab_read, tab_topic, tab_history = st.tabs([
@@ -66,7 +79,8 @@ class SpeakingView:
 
     def _render_read_aloud_tab(self, user_id: int) -> None:
         """Tab 1: Luyện đọc câu mẫu theo chuẩn ngữ âm"""
-        prompts = self.speaking_service.get_sample_prompts(SpeakingPracticeMode.READ_ALOUD)
+        prompts_resp = self.speaking_controller.get_sample_prompts(SpeakingPracticeMode.READ_ALOUD)
+        prompts = prompts_resp.data if (prompts_resp and prompts_resp.success and prompts_resp.data) else []
         if not prompts:
             prompts = [
                 {
@@ -189,26 +203,26 @@ class SpeakingView:
                 st.warning("Vui lòng thu âm hoặc tải file âm thanh trước khi chấm điểm.")
                 return
 
-            if hasattr(self.speaking_service, "_speech_adapter"):
-                adapter = getattr(self.speaking_service, "_speech_adapter")
-                if is_demo_mode:
-                    if hasattr(adapter, "set_mock_transcript"):
-                        adapter.set_mock_transcript(demo_transcript)
-                else:
-                    if hasattr(adapter, "set_mock_transcript"):
-                        adapter.set_mock_transcript("")
-                    if hasattr(adapter, "mock_override_transcript"):
-                        adapter.mock_override_transcript = None
+            self.speaking_controller.configure_demo_mode(
+                is_demo_mode=is_demo_mode,
+                demo_transcript=demo_transcript,
+            )
 
             with st.spinner("🤖 Gia sư AI đang nghe và phân tích ngữ âm..."):
-                res = self.speaking_service.evaluate_read_aloud(
+                eval_resp = self.speaking_controller.evaluate_read_aloud(
                     user_id=user_id,
                     prompt_id=selected_prompt.get("id", "RA-01"),
                     sample_text=selected_prompt.get("sample_text", ""),
                     audio_bytes=audio_bytes,
                     filename=filename,
                 )
-                st.session_state["last_read_aloud_result"] = res
+                if eval_resp.success and eval_resp.data:
+                    st.session_state["last_read_aloud_result"] = eval_resp.data
+                    sum_resp = self.speaking_controller.get_progress_summary(user_id=user_id)
+                    if sum_resp.success and sum_resp.data:
+                        st.session_state["speaking_latest_summary"] = sum_resp.data
+                else:
+                    st.error(eval_resp.message or "Không thể chấm điểm phát âm lúc này.")
 
         res = st.session_state.get("last_read_aloud_result")
         if res:
@@ -289,7 +303,8 @@ class SpeakingView:
 
     def _render_topic_speech_tab(self, user_id: int) -> None:
         """Tab 2: Luyện nói tự do theo chủ đề và sửa lỗi Vinglish"""
-        prompts = self.speaking_service.get_sample_prompts(SpeakingPracticeMode.TOPIC_SPEECH)
+        prompts_resp = self.speaking_controller.get_sample_prompts(SpeakingPracticeMode.TOPIC_SPEECH)
+        prompts = prompts_resp.data if (prompts_resp and prompts_resp.success and prompts_resp.data) else []
         if not prompts:
             prompts = [
                 {
@@ -367,19 +382,13 @@ class SpeakingView:
                 st.warning("Vui lòng ghi âm bài nói của bạn trước khi phân tích.")
                 return
 
-            if hasattr(self.speaking_service, "_speech_adapter"):
-                adapter = getattr(self.speaking_service, "_speech_adapter")
-                if is_demo_mode:
-                    if hasattr(adapter, "set_mock_transcript"):
-                        adapter.set_mock_transcript(demo_transcript)
-                else:
-                    if hasattr(adapter, "set_mock_transcript"):
-                        adapter.set_mock_transcript("")
-                    if hasattr(adapter, "mock_override_transcript"):
-                        adapter.mock_override_transcript = None
+            self.speaking_controller.configure_demo_mode(
+                is_demo_mode=is_demo_mode,
+                demo_transcript=demo_transcript,
+            )
 
             with st.spinner("🤖 Gia sư AI đang chấm điểm độ trôi chảy và sửa lỗi diễn đạt..."):
-                res = self.speaking_service.evaluate_topic_speech(
+                eval_resp = self.speaking_controller.evaluate_topic_speech(
                     user_id=user_id,
                     prompt_id=selected_prompt.get("id", "TOPIC-01"),
                     topic_title=selected_prompt.get("title", ""),
@@ -387,7 +396,13 @@ class SpeakingView:
                     audio_bytes=audio_bytes,
                     filename=filename,
                 )
-                st.session_state["last_topic_result"] = res
+                if eval_resp.success and eval_resp.data:
+                    st.session_state["last_topic_result"] = eval_resp.data
+                    sum_resp = self.speaking_controller.get_progress_summary(user_id=user_id)
+                    if sum_resp.success and sum_resp.data:
+                        st.session_state["speaking_latest_summary"] = sum_resp.data
+                else:
+                    st.error(eval_resp.message or "Không thể phân tích bài nói lúc này.")
 
         res = st.session_state.get("last_topic_result")
         if res:
@@ -433,7 +448,10 @@ class SpeakingView:
 
     def _render_progress_tab(self, user_id: int) -> None:
         """Tab 3: Báo cáo tiến độ luyện nói và thống kê lỗi phát âm"""
-        summary = self.speaking_service.get_speaking_progress_summary(user_id=user_id)
+        sum_resp = self.speaking_controller.get_progress_summary(user_id=user_id)
+        summary = sum_resp.data if (sum_resp and sum_resp.success and sum_resp.data) else {}
+        if summary:
+            st.session_state["speaking_latest_summary"] = summary
         st.markdown("### 📊 Thống Kê Tiến Bộ Luyện Nói")
 
         m1, m2, m3 = st.columns(3)

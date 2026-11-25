@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional
 
 from controllers.base import BaseController
 from models.dto import DiagnosticSummary, QuizGradingResult, ServiceResponse
-from models.enums import QuizType
+from models.enums import QuizType, SessionStatus
 from models.quiz_models import Question, QuizSession
 from services.ai_tutor_service import AITutorService
 from services.diagnostic_service import DiagnosticService
@@ -262,3 +262,34 @@ class QuizController(BaseController):
             return grading_result
 
         return self._safe_execute("submit_quiz", _action)
+
+    def create_sample_quiz_session(
+        self,
+        user_id: int,
+        node_id: str = "N2",
+    ) -> ServiceResponse[QuizSession]:
+        """Khởi tạo phiên luyện tập dự phòng an toàn hoàn toàn ở tầng Controller khi DB/Service chưa sẵn sàng."""
+
+        def _action() -> QuizSession:
+            clean_uid = int(user_id) if int(user_id) > 0 else 1
+            target_node = (node_id or "N2").strip().upper() or "N2"
+            from ai.adapters import MockLLMAdapter
+
+            fallback_tutor = AITutorService(llm_adapter=MockLLMAdapter(latency_ms=0))
+            questions = fallback_tutor._get_fallback_questions(target_node, 5)
+            for idx, q in enumerate(questions, start=1):
+                if q.question_id is None:
+                    q.question_id = idx
+
+            session = QuizSession(
+                user_id=clean_uid,
+                quiz_type=QuizType.REMEDIAL_AI,
+                target_node_id=target_node,
+                session_id=201,
+                status=SessionStatus.IN_PROGRESS,
+                total_questions=len(questions),
+            )
+            session.questions = questions  # type: ignore[attr-defined]
+            return session
+
+        return self._safe_execute("create_sample_quiz_session", _action)

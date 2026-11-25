@@ -6,6 +6,7 @@ Quản lý truy xuất và lưu trữ bài đọc hiểu IELTS, câu hỏi, phư
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Dict, List, Optional
 
 from models.reading_models import ReadingPassage, ReadingQuestion
@@ -64,14 +65,34 @@ class ReadingRepository(BaseRepository):
         else:
             tags = []
 
+        qs = questions or []
+        q_count = int(r.get("question_count") or len(qs) or 13)
+        passage_id = str(r.get("passage_id", "") or "")
+        title = str(r.get("title", "") or "")
+
+        raw_p_num = r.get("passage_number")
+        if raw_p_num is not None and str(raw_p_num).strip() != "":
+            passage_num = int(raw_p_num)
+        else:
+            title_match = re.search(r"Passage\s*(\d+)", title, re.IGNORECASE)
+            id_match = re.search(r"(?:_p|_)0?(\d+)$", passage_id, re.IGNORECASE)
+            if title_match:
+                passage_num = int(title_match.group(1))
+            elif id_match:
+                passage_num = int(id_match.group(1))
+            else:
+                passage_num = 1
+
         return ReadingPassage(
-            id=r.get("passage_id", ""),
-            title=r.get("title", ""),
+            id=passage_id,
+            title=title,
+            passage_number=passage_num,
             topic=r.get("topic", ""),
             level=r.get("level", "IELTS 6.5 - 7.5"),
+            question_count=q_count,
             passage=r.get("passage_text", ""),
             tags=tags,
-            questions=questions or [],
+            questions=qs,
             supported_types=supported_types,
             is_ai_generated=False,
         )

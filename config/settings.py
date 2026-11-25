@@ -49,20 +49,46 @@ class DBConfig:
 
 @dataclass(frozen=True)
 class AIConfig:
-    """Cấu hình tích hợp LLM API - Gemini / OpenAI / Mock (Module 2)"""
-    provider: str = "gemini"               # "gemini" | "openai" | "mock"
+    """Cấu hình tích hợp LLM API - Mock / Gemini / OpenAI / Dify (Module 2)"""
+    provider: str = "mock"                 # "mock" | "gemini" | "openai" | "dify"
     gemini_api_key: str = ""
     openai_api_key: str = ""
     model_name: str = "gemini-3.8-flash"   # Hoặc "gpt-4o-mini"
-    timeout_sec: int = 20
+    timeout_sec: int = 60
     max_retries: int = 2
     temperature: float = 0.4
+    dify_api_key: str = ""
+
+    @staticmethod
+    def _has_valid_key(raw_key: str) -> bool:
+        cleaned = (raw_key or "").strip()
+        return bool(cleaned) and not cleaned.lower().startswith("your_")
 
     @classmethod
     def from_env(cls) -> AIConfig:
-        provider = (os.getenv("AI_PROVIDER") or os.getenv("LLM_PROVIDER") or "dify").lower().strip()
+        explicit_provider = (os.getenv("AI_PROVIDER") or os.getenv("LLM_PROVIDER") or "").lower().strip()
         gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
         openai_key = os.getenv("OPENAI_API_KEY", "").strip()
+        dify_key = (
+            os.getenv("DIFY_API_KEY")
+            or os.getenv("DIFY_CHATBOT_API_KEY")
+            or os.getenv("DIFY_CHAT_API_KEY")
+            or os.getenv("DIFY_EXPLAIN_ERROR_API_KEY")
+            or os.getenv("DIFY_GEN_TEST_API_KEY")
+            or ""
+        ).strip()
+
+        if explicit_provider:
+            provider = explicit_provider
+        elif cls._has_valid_key(gemini_key):
+            provider = "gemini"
+        elif cls._has_valid_key(openai_key):
+            provider = "openai"
+        elif cls._has_valid_key(dify_key):
+            provider = "dify"
+        else:
+            provider = "mock"
+
         if provider == "openai":
             model_name = (os.getenv("OPENAI_MODEL") or os.getenv("LLM_MODEL_NAME") or "gpt-4o-mini").strip()
             if "gemini" in model_name.lower():
@@ -71,7 +97,7 @@ class AIConfig:
             model_name = (os.getenv("GEMINI_MODEL") or os.getenv("LLM_MODEL_NAME") or "gemini-3.8-flash").strip()
         else:
             model_name = (os.getenv("LLM_MODEL_NAME") or os.getenv("OPENAI_MODEL") or os.getenv("GEMINI_MODEL") or "gpt-4o-mini").strip()
-        timeout_sec = int(os.getenv("LLM_TIMEOUT_SEC", "20"))
+        timeout_sec = int(os.getenv("LLM_TIMEOUT_SEC", "60"))
         max_retries = int(os.getenv("LLM_MAX_RETRIES", "2"))
         temperature = float(os.getenv("LLM_TEMPERATURE", "0.4"))
 
@@ -83,12 +109,21 @@ class AIConfig:
             timeout_sec=timeout_sec,
             max_retries=max_retries,
             temperature=temperature,
+            dify_api_key=dify_key,
         )
 
     @property
     def is_mock(self) -> bool:
-        """Kiểm tra nếu hệ thống đang chạy chế độ Mock LLM (offline demo)"""
-        return self.provider == "mock" or (self.provider == "gemini" and not self.gemini_api_key)
+        """Kiểm tra nếu hệ thống đang chạy chế độ Mock LLM hoặc thiếu API key hợp lệ."""
+        if self.provider == "mock":
+            return True
+        if self.provider == "gemini":
+            return not self._has_valid_key(self.gemini_api_key)
+        if self.provider == "openai":
+            return not self._has_valid_key(self.openai_api_key)
+        if self.provider == "dify":
+            return not self._has_valid_key(self.dify_api_key)
+        return False
 
 
 @dataclass(frozen=True)

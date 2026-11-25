@@ -105,6 +105,44 @@ class ReadingService:
         self._tests: List[ReadingTest] = []
         self._fallback_passages: List[ReadingPassage] = []
         self._load_fallback_bank()
+        self._sync_from_repository()
+
+    def _sync_from_repository(self) -> None:
+        """Ưu tiên nạp dữ liệu bài đọc từ ReadingRepository (MySQL) và ghép thành các ReadingTest."""
+        if self._reading_repo is None or not hasattr(self._reading_repo, "get_all_passages"):
+            return
+
+        try:
+            db_passages = self._reading_repo.get_all_passages() or []
+            if not db_passages:
+                return
+
+            sorted_passages = sorted(
+                db_passages,
+                key=lambda p: (getattr(p, "passage_number", 1), str(getattr(p, "id", ""))),
+            )
+            self._fallback_passages = sorted_passages
+
+            built_tests: List[ReadingTest] = []
+            for chunk_idx in range(0, len(sorted_passages), 3):
+                chunk = sorted_passages[chunk_idx : chunk_idx + 3]
+                test_num = (chunk_idx // 3) + 1
+                built_tests.append(
+                    ReadingTest(
+                        id=f"ielts_actual_test_{test_num:02d}",
+                        title=f"IELTS Academic Reading Actual Test {test_num:02d}",
+                        duration_minutes=60,
+                        total_questions=sum(len(p.questions) for p in chunk),
+                        passages=chunk,
+                    )
+                )
+            if built_tests:
+                self._tests = built_tests
+            logger.info(
+                f"Đã đồng bộ {len(self._tests)} đề thi Full Test ({len(self._fallback_passages)} passages) từ ReadingRepository."
+            )
+        except Exception as exc:
+            logger.warning(f"Không thể nạp bài đọc từ ReadingRepository (giữ fallback JSON): {exc}")
 
     def _load_fallback_bank(self) -> None:
         """Nạp dữ liệu đề thi và bài đọc mẫu từ file JSON dự phòng."""
@@ -150,10 +188,13 @@ class ReadingService:
 
     def get_test_by_id(self, test_id: str) -> Optional[ReadingTest]:
         """Lấy chi tiết 1 Đề thi hoàn chỉnh theo ID."""
+        clean_id = (test_id or "").strip()
+        if not clean_id:
+            return None
         for t in self._tests:
-            if t.id == test_id:
+            if t.id == clean_id:
                 return t
-        return self._tests[0] if self._tests else None
+        return None
 
     def get_all_fallback_passages(self) -> List[ReadingPassage]:
         """Lấy danh sách tất cả các bài đọc mẫu có sẵn trong ngân hàng."""
@@ -182,6 +223,17 @@ class ReadingService:
             for p in t.passages:
                 if p.id == passage_id or p.id == target_id:
                     return p
+
+        if self._reading_repo is not None and hasattr(self._reading_repo, "get_passage_by_id"):
+            try:
+                found = self._reading_repo.get_passage_by_id(passage_id)
+                if found is None and target_id != passage_id:
+                    found = self._reading_repo.get_passage_by_id(target_id)
+                if found is not None:
+                    return found
+            except Exception as exc:
+                logger.warning(f"Lỗi truy vấn get_passage_by_id từ ReadingRepository: {exc}")
+
         return None
 
     def get_passage(self, test_id: str, passage_number: int) -> Optional[ReadingPassage]:

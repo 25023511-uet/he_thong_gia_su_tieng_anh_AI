@@ -286,7 +286,10 @@ def main() -> None:
         )
         quiz_view.render(user_id=user_id)
     elif active_page == "SPEAKING":
-        speaking_view = SpeakingView(speaking_service=container.speaking_service)
+        speaking_view = SpeakingView(
+            speaking_controller=container.speaking_controller,
+            speaking_service=container.speaking_service,
+        )
         speaking_view.render(user_id=user_id)
     elif active_page == "READING":
         reading_view = ReadingView(reading_controller=container.reading_controller)

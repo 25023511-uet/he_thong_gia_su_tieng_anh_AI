@@ -399,3 +399,187 @@ def test_listening_diagram_helper_context_aware_and_speaking_state_reset(monkeyp
     assert fake_state["last_read_aloud_result"] is None
     assert "value" not in captured_ti_kwargs
     assert captured_ti_kwargs.get("key") == "mock_transcript_read_aloud_RA-02"
+
+
+def test_reading_service_uses_reading_repo_and_rejects_unknown_test_id():
+    from models.reading_models import ReadingPassage, ReadingQuestion
+
+    mock_repo = MagicMock()
+    db_passages = [
+        ReadingPassage(
+            id=f"db_p{idx}",
+            title=f"Passage {idx}: Sample DB Topic",
+            passage_number=idx,
+            passage=f"Paragraph content {idx}",
+            questions=[
+                ReadingQuestion(
+                    id=f"db_q{idx}",
+                    type="MULTIPLE_CHOICE",
+                    stem="Question?",
+                    options={"A": "1", "B": "2", "C": "3", "D": "4"},
+                    correct_option="A",
+                    explanation="Because A.",
+                )
+            ],
+        )
+        for idx in (3, 1, 2)
+    ]
+    mock_repo.get_all_passages.return_value = db_passages
+
+    svc = ReadingService(reading_repo=mock_repo, llm_adapter=MockLLMAdapter(latency_ms=0))
+    mock_repo.get_all_passages.assert_called_once()
+    tests = svc.get_all_tests()
+    assert len(tests) == 1
+    assert [p.passage_number for p in tests[0].passages] == [1, 2, 3]
+    assert svc.get_test_by_id("unknown_test_id") is None
+
+    ctrl = ReadingController(reading_service=svc)
+    missing_res = ctrl.get_test_by_id("unknown_test_id")
+    assert missing_res.success is False
+
+    # Fallback sang JSON khi repo trả về rỗng
+    empty_repo = MagicMock()
+    empty_repo.get_all_passages.return_value = []
+    svc_fallback = ReadingService(reading_repo=empty_repo, llm_adapter=MockLLMAdapter(latency_ms=0))
+    assert len(svc_fallback.get_all_tests()) >= 1
+    assert svc_fallback.get_all_tests()[0].total_questions == 40
+
+
+def test_listening_controller_persists_attempt_and_reads_history():
+    from services.listening_provider import InMemoryListeningProvider
+    from models.listening_models import ListeningExam, ListeningQuestion, ListeningSection
+
+    exam = ListeningExam(
+        id="exam_db_test",
+        title="Exam DB Save Attempt",
+        sections=[
+            ListeningSection(
+                section_id="sec_1",
+                section_order=1,
+                title="Sec 1",
+                audio_url="a.mp3",
+                audioscript_text="[00:01] Hello",
+                questions=[
+                    ListeningQuestion(
+                        id="q_1",
+                        section_order=1,
+                        type="FORM_COMPLETION",
+                        stem="Name: ...",
+                        correct_answers=["Alice"],
+                        explanation="Alice",
+                    )
+                ],
+            )
+        ],
+    )
+    mock_repo = MagicMock()
+    mock_repo.get_all_exams.return_value = [exam]
+    mock_repo.save_attempt.return_value = True
+    mock_repo.get_user_attempts.return_value = [{"id": "att_1", "exam_id": "exam_db_test", "band_score": 9.0}]
+
+    svc = ListeningService(
+        provider=InMemoryListeningProvider([exam]),
+        llm_adapter=MockLLMAdapter(latency_ms=0),
+        repository=mock_repo,
+    )
+    ctrl = ListeningController(listening_service=svc)
+
+    grade_res = ctrl.grade_submission(exam=exam, user_answers={"q_1": "Alice"}, time_taken_seconds=120, user_id=7)
+    assert grade_res.success is True
+    mock_repo.save_attempt.assert_called_once()
+    saved_payload = mock_repo.save_attempt.call_args[0][0]
+    assert saved_payload["user_id"] == 7
+    assert saved_payload["exam_id"] == "exam_db_test"
+
+    hist_res = ctrl.get_user_attempts(7)
+    assert hist_res.success is True
+    assert len(hist_res.data) == 1
+    assert ctrl.get_user_attempts(0).success is False
+
+
+def test_speaking_controller_bootstrap_and_service_response():
+    from controllers.speaking_controller import SpeakingController
+
+    container = bootstrap_application()
+    assert container.speaking_controller is not None
+    assert isinstance(container.speaking_controller, SpeakingController)
+
+    ctrl = container.speaking_controller
+    prompts_res = ctrl.get_sample_prompts()
+    assert prompts_res.success is True
+    assert len(prompts_res.data) >= 2
+
+    invalid_res = ctrl.evaluate_read_aloud(user_id=0, prompt_id="RA-01", sample_text="Hello", audio_bytes=b"12345678901")
+    assert invalid_res.success is False
+
+    assert ctrl.configure_demo_mode(True, "I usually wake up at six").success is True
+    eval_res = ctrl.evaluate_read_aloud(
+        user_id=1,
+        prompt_id="RA-01",
+        sample_text="I usually wake up at six",
+        audio_bytes=b"RIFF____WAVEfmt " + b"\x00" * 32,
+        filename="demo.wav",
+    )
+    assert eval_res.success is True
+    assert eval_res.data is not None
+
+    sum_res = ctrl.get_progress_summary(user_id=1)
+    assert sum_res.success is True
+    assert sum_res.data["total_sessions"] >= 1
+
+
+def test_dify_adapter_auto_recovery_and_retry(monkeypatch):
+    import time as time_mod
+    from ai.adapters import DifyAdapter
+
+    monkeypatch.setattr(time_mod, "sleep", lambda _s: None)
+    adapter = DifyAdapter()
+    adapter.max_retries = 2
+
+    class _Resp:
+        def __init__(self, status_code, text="", json_data=None):
+            self.status_code = status_code
+            self.text = text
+            self._json = json_data or {}
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise RuntimeError(f"HTTP {self.status_code}")
+
+        def json(self):
+            return self._json
+
+    # Lần 1: 404 conversation not found -> reset conversation_id & gọi lại (503 transient) -> retry -> 200
+    calls = []
+    responses = [
+        _Resp(404, "conversation not found"),
+        _Resp(503, "Model spikes in demand, try again later"),
+        _Resp(200, '{"answer":"OK"}', {"answer": "OK"}),
+    ]
+
+    def _fake_post(url, json=None, headers=None, timeout=None):
+        calls.append(dict(json or {}))
+        return responses.pop(0)
+
+    import ai.adapters as adapters_mod
+    monkeypatch.setattr(adapters_mod.requests, "post", _fake_post)
+
+    payload = {"conversation_id": "stale-uuid", "query": "hello"}
+    res = adapter._execute_dify_request("https://api.dify.ai/v1/chat-messages", payload, {}, is_chat=True)
+    assert res.status_code == 200
+    assert len(calls) == 3
+    assert calls[0]["conversation_id"] == "stale-uuid"
+    assert calls[1]["conversation_id"] == ""
+
+
+def test_ui_layer_no_direct_service_or_ai_imports():
+    import re
+
+    ui_dir = Path(__file__).resolve().parent.parent / "ui"
+    pattern = re.compile(r"^\s*(?:from|import)\s+(?:services|ai|repositories|database)\b", re.MULTILINE)
+    violations = []
+    for py_file in sorted(ui_dir.glob("*.py")):
+        content = py_file.read_text(encoding="utf-8")
+        if pattern.search(content):
+            violations.append(py_file.name)
+    assert violations == [], f"Phát hiện UI import trực tiếp tầng dưới: {violations}"

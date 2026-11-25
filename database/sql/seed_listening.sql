@@ -137,7 +137,7 @@ INSERT INTO listening_exams (id, title, category, time_limit_minutes) VALUES
 ON DUPLICATE KEY UPDATE title = VALUES(title), category = VALUES(category), time_limit_minutes = VALUES(time_limit_minutes);
 
 INSERT INTO listening_sections (section_id, exam_id, section_order, title, audio_url, audioscript_text, question_count, tags) VALUES
-('sec_02_rec_01', 'listening_ielts_02', 1, 'Recording 1: Student Accommodation Inquiry', 'data/audio/listening_test2_sec1.mp3', '[00:00] Officer: Student housing office, how can I assist you?', 5, '["#[Listening] Note/Form Completion"]')
+('sec_02_rec_01', 'listening_ielts_02', 1, 'Recording 1: Student Accommodation Inquiry', 'data/audio/listening_test2_sec1.mp3', '[00:00] Officer: Student housing office, how can I assist you?', 1, '["#[Listening] Note/Form Completion"]')
 ON DUPLICATE KEY UPDATE section_order = VALUES(section_order), title = VALUES(title), audio_url = VALUES(audio_url), audioscript_text = VALUES(audioscript_text), question_count = VALUES(question_count), tags = VALUES(tags);
 
 INSERT INTO listening_questions (id, section_id, section_order, question_order, type, stem, options, correct_answers, explanation, timestamp, word_limit) VALUES

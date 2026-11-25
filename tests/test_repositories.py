@@ -538,10 +538,43 @@ class TestRepositories(unittest.TestCase):
             self.assertTrue(res)
             mock_write.assert_called_once()
             args, _ = mock_write.call_args
-            self.assertIn("INSERT INTO listening_attempts", args[0])
-            self.assertEqual(args[1][0], "attempt_001")
-            self.assertEqual(args[1][1], 10)
-            self.assertEqual(args[1][6], 7.5)
+            sql, params = args[0], args[1]
+            self.assertIn("INSERT INTO listening_attempts", sql)
+            self.assertEqual(sql.count("%s"), len(params))
+            self.assertEqual(len(params), 9)
+            self.assertEqual(params[0], "attempt_001")
+            self.assertEqual(params[1], 10)
+            self.assertEqual(params[6], 7.5)
+
+    def test_database_initializer_listening_seed(self):
+        """Kiểm tra DatabaseInitializer nhận diện seed_listening.sql và tự seed khi bảng listening_exams rỗng"""
+        listening_seed = DatabaseInitializer.get_default_listening_seed_path()
+        self.assertTrue(listening_seed.is_file(), f"Không tìm thấy seed_listening.sql tại {listening_seed}")
+
+        with (
+            patch.object(DatabaseInitializer, "is_database_initialized", return_value=True),
+            patch.object(DatabaseInitializer, "has_questions_data", return_value=True),
+            patch.object(DatabaseInitializer, "has_reading_data", return_value=True),
+            patch.object(DatabaseInitializer, "has_listening_data", return_value=False),
+            patch.object(DatabaseInitializer, "run_schema_script", return_value=True) as mock_run_script,
+        ):
+            ok = DatabaseInitializer.ensure_schema_and_seed(db_manager=self.mock_db)
+            self.assertTrue(ok)
+            mock_run_script.assert_called_once()
+            _, kwargs = mock_run_script.call_args
+            self.assertEqual(kwargs.get("schema_path"), listening_seed)
+
+    def test_reading_repository_infers_passage_number(self):
+        """Kiểm tra ReadingRepository suy luận đúng passage_number từ tiêu đề hoặc passage_id"""
+        repo = ReadingRepository(db_manager=self.mock_db)
+        p1 = repo._map_to_passage_entity(
+            {"passage_id": "r_custom_1", "title": "Passage 2: The Nature of Yawning", "passage_text": "Body"}
+        )
+        p3 = repo._map_to_passage_entity(
+            {"passage_id": "reading_03", "title": "History of Telegraph", "passage_text": "Body"}
+        )
+        self.assertEqual(p1.passage_number, 2)
+        self.assertEqual(p3.passage_number, 3)
 
 
 if __name__ == "__main__":
