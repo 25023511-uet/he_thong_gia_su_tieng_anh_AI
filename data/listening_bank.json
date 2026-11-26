@@ -736,5 +736,682 @@
         ]
       }
     ]
+  },
+  {
+    "id": "cam21_listening_test_01",
+    "title": "Cambridge IELTS 21 - Practice Listening Test 1",
+    "category": "IELTS Academic / General Training",
+    "time_limit_minutes": 30,
+    "sections": [
+      {
+        "section_id": "cam21_lis_01_rec_01",
+        "section_order": 1,
+        "title": "Recording 1: Community Sports Club Membership Inquiry",
+        "audio_url": "data/audio/cam21/cam21_t1_sec1.mp3",
+        "question_count": 10,
+        "tags": [
+          "#[Listening] Note/Form Completion",
+          "#[Listening] Table Completion"
+        ],
+        "audioscript_text": "[00:05] Officer: Good afternoon, Lakeside Community Sports Complex, how may I direct your call?\n[00:10] Marcus: Hello, I'd like to inquire about joining the club and getting a membership for the coming year.\n[00:17] Officer: Splendid! May I take your full name first, please?\n[00:21] Marcus: Yes, it's Marcus Thornton. That's T-H-O-R-N-T-O-N.\n[00:28] Officer: Thank you, Marcus. And what is your primary contact telephone number?\n[00:33] Marcus: It's 07842 991045.\n[00:40] Officer: 07842 991045. And which membership tier are you looking into? We offer Gold, Silver, and Weekend.\n[00:48] Marcus: I work shifts, so the Silver membership seems best suited to my schedule.\n[00:55] Officer: Excellent. When would you like the membership to commence?\n[01:00] Marcus: I initially thought the first of the month, but let's begin on the 18th of September after my holiday.\n[01:10] Officer: Noted, 18th of September. Now regarding facility access and classes in our schedule table:\n[01:18] Officer: The heated indoor swimming pool is open every morning starting at 6:30 am.\n[01:27] Marcus: That's convenient before work. What equipment is provided in the fitness gym?\n[01:34] Officer: All members receive a complimentary orientation session and personal locker access.\n[01:42] Marcus: Are squash courts included in the Silver tier, or is there an extra fee?\n[01:48] Officer: Squash courts require a nominal booking fee of 4 pounds per hour.\n[01:56] Marcus: What about parking on site?\n[02:02] Officer: We have a secure basement car park; members validate tickets at reception for free parking.\n[02:12] Marcus: Marvelous. How should I settle the monthly subscription?\n[02:18] Officer: Most members opt for direct debit, which gives a five percent discount, or you can pay by credit card.\n[02:28] Marcus: Direct debit sounds ideal. Thank you so much for the thorough information!",
+        "questions": [
+          {
+            "id": "cam21_lis_01_q01",
+            "section_order": 1,
+            "type": "FORM_COMPLETION",
+            "stem": "Applicant's surname: ...",
+            "options": {},
+            "correct_answers": [
+              "Thornton",
+              "thornton"
+            ],
+            "explanation": "Tại [00:21], Marcus đánh vần họ của mình: 'Marcus Thornton. That's T-H-O-R-N-T-O-N.'",
+            "timestamp": "00:21",
+            "word_limit": 1
+          },
+          {
+            "id": "cam21_lis_01_q02",
+            "section_order": 1,
+            "type": "FORM_COMPLETION",
+            "stem": "Contact phone number: ...",
+            "options": {},
+            "correct_answers": [
+              "07842991045",
+              "07842 991045",
+              "07842-991045"
+            ],
+            "explanation": "Tại [00:33], Marcus đọc số điện thoại: '07842 991045'.",
+            "timestamp": "00:33",
+            "word_limit": 2
+          },
+          {
+            "id": "cam21_lis_01_q03",
+            "section_order": 1,
+            "type": "FORM_COMPLETION",
+            "stem": "Selected membership tier: ...",
+            "options": {},
+            "correct_answers": [
+              "Silver",
+              "silver"
+            ],
+            "explanation": "Tại [00:48], anh ấy chọn gói: 'so the Silver membership seems best suited'.",
+            "timestamp": "00:48",
+            "word_limit": 1
+          },
+          {
+            "id": "cam21_lis_01_q04",
+            "section_order": 1,
+            "type": "FORM_COMPLETION",
+            "stem": "Membership start date: ... of September",
+            "options": {},
+            "correct_answers": [
+              "18th",
+              "18",
+              "eighteenth"
+            ],
+            "explanation": "Bẫy tự sửa lời tại [01:00]: 'I initially thought the first... but let's begin on the 18th of September'.",
+            "timestamp": "01:00",
+            "word_limit": 1
+          },
+          {
+            "id": "cam21_lis_01_q05",
+            "section_order": 1,
+            "type": "TABLE_COMPLETION",
+            "stem": "Swimming pool opening time: ... am",
+            "options": {},
+            "correct_answers": [
+              "6:30",
+              "6.30",
+              "6:30 am",
+              "half past six"
+            ],
+            "explanation": "Tại [01:18], nhân viên thông báo: 'indoor swimming pool is open every morning starting at 6:30 am.'",
+            "timestamp": "01:18",
+            "word_limit": 2
+          },
+          {
+            "id": "cam21_lis_01_q06",
+            "section_order": 1,
+            "type": "TABLE_COMPLETION",
+            "stem": "Fitness gym inclusion: complimentary ... session",
+            "options": {},
+            "correct_answers": [
+              "orientation",
+              "orientation session"
+            ],
+            "explanation": "Tại [01:34], nhân viên cho biết: 'receive a complimentary orientation session'.",
+            "timestamp": "01:34",
+            "word_limit": 1
+          },
+          {
+            "id": "cam21_lis_01_q07",
+            "section_order": 1,
+            "type": "TABLE_COMPLETION",
+            "stem": "Gym amenity provided: personal ... access",
+            "options": {},
+            "correct_answers": [
+              "locker",
+              "locker access"
+            ],
+            "explanation": "Tại [01:34], nhân viên nhắc đến: 'and personal locker access'.",
+            "timestamp": "01:34",
+            "word_limit": 1
+          },
+          {
+            "id": "cam21_lis_01_q08",
+            "section_order": 1,
+            "type": "TABLE_COMPLETION",
+            "stem": "Hourly booking charge for squash courts: £...",
+            "options": {},
+            "correct_answers": [
+              "4",
+              "four",
+              "4 pounds"
+            ],
+            "explanation": "Tại [01:48], chi phí đặt sân: 'nominal booking fee of 4 pounds per hour.'",
+            "timestamp": "01:48",
+            "word_limit": 1
+          },
+          {
+            "id": "cam21_lis_01_q09",
+            "section_order": 1,
+            "type": "TABLE_COMPLETION",
+            "stem": "Parking facility: secure ... car park",
+            "options": {},
+            "correct_answers": [
+              "basement",
+              "basement car park"
+            ],
+            "explanation": "Tại [02:02], nhân viên nói: 'We have a secure basement car park'.",
+            "timestamp": "02:02",
+            "word_limit": 1
+          },
+          {
+            "id": "cam21_lis_01_q10",
+            "section_order": 1,
+            "type": "FORM_COMPLETION",
+            "stem": "Preferred payment method: ...",
+            "options": {},
+            "correct_answers": [
+              "direct debit",
+              "Direct debit"
+            ],
+            "explanation": "Tại [02:28], Marcus xác nhận: 'Direct debit sounds ideal.'",
+            "timestamp": "02:28",
+            "word_limit": 2
+          }
+        ]
+      },
+      {
+        "section_id": "cam21_lis_01_rec_02",
+        "section_order": 2,
+        "title": "Recording 2: Guide to the Hillcrest Nature Reserve",
+        "audio_url": "data/audio/cam21/cam21_t1_sec2.mp3",
+        "question_count": 10,
+        "tags": [
+          "#[Listening] Multiple Choice",
+          "#[Listening] Matching"
+        ],
+        "audioscript_text": "[00:05] Guide: Welcome everyone to Hillcrest Nature Reserve. Before we start our walking tour, let me give you a brief orientation.\n[00:15] Guide: The reserve was established in 1982 by a coalition of local farmers who wanted to protect wetland biodiversity.\n[00:25] Guide: Today, our sanctuary covers over 400 hectares of pristine marshland, woodland, and ancient meadows.\n[00:35] Guide: Unlike modern amusement parks, we deliberately refrain from paved walkways to protect natural soil compaction.\n[00:46] Guide: If you wish to visit the bird observation hides, the most active feeding hours are early morning before 9 am.\n[00:58] Guide: Now let me describe our four main walking trails and their recommended fitness levels.\n[01:10] Guide: The River Walk is completely flat and paved, making it ideal for families with pushchairs and wheelchairs.\n[01:22] Guide: The Ridge Path climbs up the limestone escarpment; it offers spectacular views but requires sturdy hiking boots.\n[01:35] Guide: The Wetland Boardwalk takes you into the heart of the reed beds. Waterproof footwear is strictly mandatory here.\n[01:48] Guide: Lastly, the Forest Loop winds through dense oak canopy. It is famous for rare mushroom species and woodland birds.\n[02:05] Guide: Please remember our golden rule: take all litter home and keep dogs on short leads at all times. Enjoy your visit!",
+        "questions": [
+          {
+            "id": "cam21_lis_01_q11",
+            "section_order": 2,
+            "type": "MULTIPLE_CHOICE",
+            "stem": "When was Hillcrest Nature Reserve originally established?",
+            "options": {
+              "A": "1972",
+              "B": "1982",
+              "C": "1992"
+            },
+            "correct_answers": [
+              "B"
+            ],
+            "explanation": "Tại [00:15], người hướng dẫn nói: 'The reserve was established in 1982'.",
+            "timestamp": "00:15"
+          },
+          {
+            "id": "cam21_lis_01_q12",
+            "section_order": 2,
+            "type": "MULTIPLE_CHOICE",
+            "stem": "What is the total land area protected by the nature sanctuary?",
+            "options": {
+              "A": "200 hectares",
+              "B": "350 hectares",
+              "C": "Over 400 hectares"
+            },
+            "correct_answers": [
+              "C"
+            ],
+            "explanation": "Tại [00:25], hướng dẫn viên nêu: 'covers over 400 hectares'.",
+            "timestamp": "00:25"
+          },
+          {
+            "id": "cam21_lis_01_q13",
+            "section_order": 2,
+            "type": "MULTIPLE_CHOICE",
+            "stem": "Why does the reserve avoid paving most of its walking paths?",
+            "options": {
+              "A": "To reduce infrastructure construction costs",
+              "B": "To prevent harm to soil compaction and roots",
+              "C": "To preserve a historical aesthetic"
+            },
+            "correct_answers": [
+              "B"
+            ],
+            "explanation": "Tại [00:35]: 'deliberately refrain from paved walkways to protect natural soil compaction.'",
+            "timestamp": "00:35"
+          },
+          {
+            "id": "cam21_lis_01_q14",
+            "section_order": 2,
+            "type": "MULTIPLE_CHOICE",
+            "stem": "What time is prime for watching birds feed from the observation hides?",
+            "options": {
+              "A": "Early morning before 9 am",
+              "B": "At midday around 1 pm",
+              "C": "Just after sunset"
+            },
+            "correct_answers": [
+              "A"
+            ],
+            "explanation": "Tại [00:46]: 'most active feeding hours are early morning before 9 am.'",
+            "timestamp": "00:46"
+          },
+          {
+            "id": "cam21_lis_01_q15",
+            "section_order": 2,
+            "type": "MATCHING",
+            "stem": "What feature applies to 'The River Walk' trail?",
+            "options": {
+              "A": "Requires sturdy hiking boots due to steep climb",
+              "B": "Completely flat and wheelchair-accessible",
+              "C": "Mandatory waterproof footwear required",
+              "D": "Known for rare fungi and dense tree canopy"
+            },
+            "correct_answers": [
+              "B"
+            ],
+            "explanation": "Tại [01:10]: 'River Walk is completely flat and paved, making it ideal for families with pushchairs and wheelchairs.'",
+            "timestamp": "01:10"
+          },
+          {
+            "id": "cam21_lis_01_q16",
+            "section_order": 2,
+            "type": "MATCHING",
+            "stem": "What feature applies to 'The Ridge Path' trail?",
+            "options": {
+              "A": "Requires sturdy hiking boots due to steep climb",
+              "B": "Completely flat and wheelchair-accessible",
+              "C": "Mandatory waterproof footwear required",
+              "D": "Known for rare fungi and dense tree canopy"
+            },
+            "correct_answers": [
+              "A"
+            ],
+            "explanation": "Tại [01:22]: 'Ridge Path climbs up... requires sturdy hiking boots.'",
+            "timestamp": "01:22"
+          },
+          {
+            "id": "cam21_lis_01_q17",
+            "section_order": 2,
+            "type": "MATCHING",
+            "stem": "What feature applies to 'The Wetland Boardwalk' trail?",
+            "options": {
+              "A": "Requires sturdy hiking boots due to steep climb",
+              "B": "Completely flat and wheelchair-accessible",
+              "C": "Mandatory waterproof footwear required",
+              "D": "Known for rare fungi and dense tree canopy"
+            },
+            "correct_answers": [
+              "C"
+            ],
+            "explanation": "Tại [01:35]: 'Waterproof footwear is strictly mandatory here.'",
+            "timestamp": "01:35"
+          },
+          {
+            "id": "cam21_lis_01_q18",
+            "section_order": 2,
+            "type": "MATCHING",
+            "stem": "What feature applies to 'The Forest Loop' trail?",
+            "options": {
+              "A": "Requires sturdy hiking boots due to steep climb",
+              "B": "Completely flat and wheelchair-accessible",
+              "C": "Mandatory waterproof footwear required",
+              "D": "Known for rare fungi and dense tree canopy"
+            },
+            "correct_answers": [
+              "D"
+            ],
+            "explanation": "Tại [01:48]: 'winds through dense oak canopy. It is famous for rare mushroom species...'",
+            "timestamp": "01:48"
+          },
+          {
+            "id": "cam21_lis_01_q19",
+            "section_order": 2,
+            "type": "MULTIPLE_CHOICE",
+            "stem": "What is required regarding domestic dogs inside the reserve?",
+            "options": {
+              "A": "Dogs are prohibited from entering entirely",
+              "B": "Dogs must be kept on short leads at all times",
+              "C": "Dogs may roam freely outside wetland zones"
+            },
+            "correct_answers": [
+              "B"
+            ],
+            "explanation": "Tại [02:05]: 'and keep dogs on short leads at all times.'",
+            "timestamp": "02:05"
+          },
+          {
+            "id": "cam21_lis_01_q20",
+            "section_order": 2,
+            "type": "MULTIPLE_CHOICE",
+            "stem": "What should visitors do with their trash?",
+            "options": {
+              "A": "Place it in designated compost bins",
+              "B": "Take all litter home with them",
+              "C": "Leave it at the main entrance reception"
+            },
+            "correct_answers": [
+              "B"
+            ],
+            "explanation": "Tại [02:05]: 'take all litter home'.",
+            "timestamp": "02:05"
+          }
+        ]
+      },
+      {
+        "section_id": "cam21_lis_01_rec_03",
+        "section_order": 3,
+        "title": "Recording 3: Academic Discussion on Urban Food Production Systems",
+        "audio_url": "data/audio/cam21/cam21_t1_sec3.mp3",
+        "question_count": 10,
+        "tags": [
+          "#[Listening] Multiple Choice",
+          "#[Listening] Matching"
+        ],
+        "audioscript_text": "[00:05] Tutor: Good morning, Emily and Liam. Today we're reviewing your research proposal on vertical hydroponic farming in metropolitan areas.\n[00:15] Liam: Thanks, Dr. Davies. We chose this topic because global population growth is placing unprecedented strain on conventional agrarian land.\n[00:26] Emily: Right, and vertical agriculture uses up to ninety percent less water through closed-loop filtration cycles compared to field irrigation.\n[00:38] Tutor: That's a valid justification. However, what about the exorbitant electrical expenditures required for artificial LED spectra?\n[00:49] Liam: That is indeed the primary economic bottleneck. Our proposal investigates integrating rooftop photovoltaic arrays to mitigate grid reliance.\n[01:02] Tutor: Good. Now let's examine the crop varieties you plan to feature in your experimental greenhouse trial.\n[01:14] Emily: We decided on leafy greens first, primarily romaine lettuce and spinach, due to their rapid harvest turnover of around thirty days.\n[01:27] Liam: For vine crops like bush tomatoes, the trellis support requirements and longer ripening cycles necessitate careful nutrient balancing.\n[01:39] Emily: Culinary herbs such as basil and coriander offer the highest profit margin per square meter, making them commercially viable.\n[01:52] Liam: Root vegetables like carrots, however, proved problematic because their downward taproot growth is impeded in shallow grow trays.\n[02:06] Tutor: Well reasoned. Next week, make sure to deliver your preliminary statistical modeling methodology. Good work!",
+        "questions": [
+          {
+            "id": "cam21_lis_01_q21",
+            "section_order": 3,
+            "type": "MULTIPLE_CHOICE",
+            "stem": "Why did Liam and Emily choose vertical hydroponic farming for their research?",
+            "options": {
+              "A": "Urban land costs have plummeted significantly",
+              "B": "Global population expansion is straining traditional farmland",
+              "C": "Government subsidies for indoor farming have doubled"
+            },
+            "correct_answers": [
+              "B"
+            ],
+            "explanation": "Tại [00:15], Liam phát biểu: 'population growth is placing unprecedented strain on conventional agrarian land.'",
+            "timestamp": "00:15"
+          },
+          {
+            "id": "cam21_lis_01_q22",
+            "section_order": 3,
+            "type": "MULTIPLE_CHOICE",
+            "stem": "What is the primary resource efficiency achieved by closed-loop hydroponics?",
+            "options": {
+              "A": "Uses up to 90% less water than field irrigation",
+              "B": "Eliminates the need for any artificial nutrients",
+              "C": "Requires zero human labor for harvesting"
+            },
+            "correct_answers": [
+              "A"
+            ],
+            "explanation": "Tại [00:26], Emily chỉ rõ: 'uses up to ninety percent less water through closed-loop filtration cycles'.",
+            "timestamp": "00:26"
+          },
+          {
+            "id": "cam21_lis_01_q23",
+            "section_order": 3,
+            "type": "MULTIPLE_CHOICE",
+            "stem": "What does Dr. Davies highlight as the main economic drawback of vertical agriculture?",
+            "options": {
+              "A": "Scarcity of skilled agricultural technicians",
+              "B": "High electricity costs for artificial LED lighting",
+              "C": "Consumer reluctance to purchase indoor crops"
+            },
+            "correct_answers": [
+              "B"
+            ],
+            "explanation": "Tại [00:38], giảng viên hỏi: 'what about the exorbitant electrical expenditures required for artificial LED spectra?'",
+            "timestamp": "00:38"
+          },
+          {
+            "id": "cam21_lis_01_q24",
+            "section_order": 3,
+            "type": "MULTIPLE_CHOICE",
+            "stem": "How do the students plan to mitigate the electricity consumption challenge?",
+            "options": {
+              "A": "By utilizing rooftop solar photovoltaic arrays",
+              "B": "By turning off lighting during nocturnal hours",
+              "C": "By switching to geothermal heat pumps"
+            },
+            "correct_answers": [
+              "A"
+            ],
+            "explanation": "Tại [00:49], Liam trả lời: 'integrating rooftop photovoltaic arrays to mitigate grid reliance.'",
+            "timestamp": "00:49"
+          },
+          {
+            "id": "cam21_lis_01_q25",
+            "section_order": 3,
+            "type": "MATCHING",
+            "stem": "What characteristic is associated with 'Leafy greens' (lettuce and spinach)?",
+            "options": {
+              "A": "Fast harvest turnaround within thirty days",
+              "B": "High profit margins per square meter",
+              "C": "Need trellis supports and longer ripening cycles",
+              "D": "Incompatible with shallow growth trays"
+            },
+            "correct_answers": [
+              "A"
+            ],
+            "explanation": "Tại [01:14]: 'due to their rapid harvest turnover of around thirty days.'",
+            "timestamp": "01:14"
+          },
+          {
+            "id": "cam21_lis_01_q26",
+            "section_order": 3,
+            "type": "MATCHING",
+            "stem": "What characteristic is associated with 'Vine crops' (bush tomatoes)?",
+            "options": {
+              "A": "Fast harvest turnaround within thirty days",
+              "B": "High profit margins per square meter",
+              "C": "Need trellis supports and longer ripening cycles",
+              "D": "Incompatible with shallow growth trays"
+            },
+            "correct_answers": [
+              "C"
+            ],
+            "explanation": "Tại [01:27]: 'trellis support requirements and longer ripening cycles necessitate careful nutrient balancing.'",
+            "timestamp": "01:27"
+          },
+          {
+            "id": "cam21_lis_01_q27",
+            "section_order": 3,
+            "type": "MATCHING",
+            "stem": "What characteristic is associated with 'Culinary herbs' (basil and coriander)?",
+            "options": {
+              "A": "Fast harvest turnaround within thirty days",
+              "B": "High profit margins per square meter",
+              "C": "Need trellis supports and longer ripening cycles",
+              "D": "Incompatible with shallow growth trays"
+            },
+            "correct_answers": [
+              "B"
+            ],
+            "explanation": "Tại [01:39]: 'highest profit margin per square meter, making them commercially viable.'",
+            "timestamp": "01:39"
+          },
+          {
+            "id": "cam21_lis_01_q28",
+            "section_order": 3,
+            "type": "MATCHING",
+            "stem": "What characteristic is associated with 'Root vegetables' (carrots)?",
+            "options": {
+              "A": "Fast harvest turnaround within thirty days",
+              "B": "High profit margins per square meter",
+              "C": "Need trellis supports and longer ripening cycles",
+              "D": "Incompatible with shallow growth trays"
+            },
+            "correct_answers": [
+              "D"
+            ],
+            "explanation": "Tại [01:52]: 'taproot growth is impeded in shallow grow trays.'",
+            "timestamp": "01:52"
+          },
+          {
+            "id": "cam21_lis_01_q29",
+            "section_order": 3,
+            "type": "MULTIPLE_CHOICE",
+            "stem": "What deliverable did Dr. Davies request for the following week?",
+            "options": {
+              "A": "A fully harvested batch of indoor lettuce",
+              "B": "Statistical modeling methodology documentation",
+              "C": "A revised budget for purchasing LED lights"
+            },
+            "correct_answers": [
+              "B"
+            ],
+            "explanation": "Tại [02:06]: 'deliver your preliminary statistical modeling methodology.'",
+            "timestamp": "02:06"
+          },
+          {
+            "id": "cam21_lis_01_q30",
+            "section_order": 3,
+            "type": "MULTIPLE_CHOICE",
+            "stem": "What was the tutor's overall reaction to the student proposal?",
+            "options": {
+              "A": "Skeptical and discouraging",
+              "B": "Constructive and supportive",
+              "C": "Indifferent"
+            },
+            "correct_answers": [
+              "B"
+            ],
+            "explanation": "Tại [02:06], giảng viên kết luận: 'Well reasoned... Good work!'",
+            "timestamp": "02:06"
+          }
+        ]
+      },
+      {
+        "section_id": "cam21_lis_01_rec_04",
+        "section_order": 4,
+        "title": "Recording 4: Lecture on the History of Early Maritime Navigation",
+        "audio_url": "data/audio/cam21/cam21_t1_sec4.mp3",
+        "question_count": 10,
+        "tags": [
+          "#[Listening] Note/Form Completion"
+        ],
+        "audioscript_text": "[00:05] Lecturer: In today's maritime history lecture, we turn our attention to the sophisticated navigational systems developed by ancient Polynesian voyagers across the vast expanse of the Pacific Ocean.\n[00:18] Lecturer: Long before European explorers ventured onto the high seas with compasses and sextants, Austronesian navigators traversed thousands of nautical miles using only natural sensory cues.\n[00:32] Lecturer: The most fundamental compass in the Polynesian toolkit was the celestial star path. Navigators committed hundreds of star rising and setting azimuths to memory, conceptualizing the horizon as a 32-point compass rose.\n[00:48] Lecturer: Daylight, however, obscured stellar markers. During daytime voyaging, navigators relied extensively on ocean swells. By feeling the rhythm and pitch of the double-hulled canoe, an experienced captain could detect swell reflections bouncing off invisible landmasses over ninety miles away.\n[01:08] Lecturer: Atmospheric and biological signs provided crucial landfall indicators. The flight trajectories of terrestrial seabirds, such as terns and noddies, signaled proximity to shore as they returned to land at dusk.\n[01:25] Lecturer: Additionally, distinct cloud formations often hovered over mountainous islands, reflecting a greenish tint cast by shallow lagoon waters beneath—a phenomenon known as lagoon reflection.\n[01:42] Lecturer: Navigation knowledge was strictly protected and orally transmitted through physical teaching devices known as stick charts. Crafted from coconut frond midribs and cowrie shells, these charts mapped swell intersections rather than geographic distances.\n[02:02] Lecturer: Through these ingenious empirical techniques, Polynesian wayfinders settled every habitable archipelago spanning from Hawaii in the north to New Zealand in the southwest, achieving one of the greatest navigational triumphs in human history.",
+        "questions": [
+          {
+            "id": "cam21_lis_01_q31",
+            "section_order": 4,
+            "type": "NOTE_COMPLETION",
+            "stem": "Polynesian voyagers crossed the vast ... Ocean using natural cues.",
+            "options": {},
+            "correct_answers": [
+              "Pacific",
+              "pacific"
+            ],
+            "explanation": "Tại [00:05]: 'across the vast expanse of the Pacific Ocean.'",
+            "timestamp": "00:05",
+            "word_limit": 1
+          },
+          {
+            "id": "cam21_lis_01_q32",
+            "section_order": 4,
+            "type": "NOTE_COMPLETION",
+            "stem": "European sailors later navigated using instruments like the compass and ...",
+            "options": {},
+            "correct_answers": [
+              "sextants",
+              "sextant"
+            ],
+            "explanation": "Tại [00:18]: 'with compasses and sextants'.",
+            "timestamp": "00:18",
+            "word_limit": 1
+          },
+          {
+            "id": "cam21_lis_01_q33",
+            "section_order": 4,
+            "type": "NOTE_COMPLETION",
+            "stem": "Wayfinders memorized the horizon as a 32-point ... rose.",
+            "options": {},
+            "correct_answers": [
+              "compass",
+              "compass rose"
+            ],
+            "explanation": "Tại [00:32]: 'conceptualizing the horizon as a 32-point compass rose.'",
+            "timestamp": "00:32",
+            "word_limit": 1
+          },
+          {
+            "id": "cam21_lis_01_q34",
+            "section_order": 4,
+            "type": "NOTE_COMPLETION",
+            "stem": "During daytime, navigators detected land reflections by sensing ocean ...",
+            "options": {},
+            "correct_answers": [
+              "swells",
+              "swell"
+            ],
+            "explanation": "Tại [00:48]: 'navigators relied extensively on ocean swells.'",
+            "timestamp": "00:48",
+            "word_limit": 1
+          },
+          {
+            "id": "cam21_lis_01_q35",
+            "section_order": 4,
+            "type": "NOTE_COMPLETION",
+            "stem": "Navigators judged swell rhythm from the motion of the double-hulled ...",
+            "options": {},
+            "correct_answers": [
+              "canoe",
+              "canoes"
+            ],
+            "explanation": "Tại [00:48]: 'feeling the rhythm and pitch of the double-hulled canoe'.",
+            "timestamp": "00:48",
+            "word_limit": 1
+          },
+          {
+            "id": "cam21_lis_01_q36",
+            "section_order": 4,
+            "type": "NOTE_COMPLETION",
+            "stem": "Proximity to shore was indicated by homeward flights of terrestrial ...",
+            "options": {},
+            "correct_answers": [
+              "seabirds",
+              "birds"
+            ],
+            "explanation": "Tại [01:08]: 'flight trajectories of terrestrial seabirds, such as terns and noddies'.",
+            "timestamp": "01:08",
+            "word_limit": 1
+          },
+          {
+            "id": "cam21_lis_01_q37",
+            "section_order": 4,
+            "type": "NOTE_COMPLETION",
+            "stem": "Greenish cloud tints were created by light reflecting off shallow ...",
+            "options": {},
+            "correct_answers": [
+              "lagoons",
+              "lagoon",
+              "lagoon waters"
+            ],
+            "explanation": "Tại [01:25]: 'reflecting a greenish tint cast by shallow lagoon waters beneath'.",
+            "timestamp": "01:25",
+            "word_limit": 1
+          },
+          {
+            "id": "cam21_lis_01_q38",
+            "section_order": 4,
+            "type": "NOTE_COMPLETION",
+            "stem": "Navigation training devices were constructed as ... charts.",
+            "options": {},
+            "correct_answers": [
+              "stick",
+              "stick charts"
+            ],
+            "explanation": "Tại [01:42]: 'physical teaching devices known as stick charts.'",
+            "timestamp": "01:42",
+            "word_limit": 1
+          },
+          {
+            "id": "cam21_lis_01_q39",
+            "section_order": 4,
+            "type": "NOTE_COMPLETION",
+            "stem": "Teaching charts were woven from coconut fronds and ... shells.",
+            "options": {},
+            "correct_answers": [
+              "cowrie",
+              "cowry"
+            ],
+            "explanation": "Tại [01:42]: 'Crafted from coconut frond midribs and cowrie shells'.",
+            "timestamp": "01:42",
+            "word_limit": 1
+          },
+          {
+            "id": "cam21_lis_01_q40",
+            "section_order": 4,
+            "type": "NOTE_COMPLETION",
+            "stem": "Polynesian voyaging reached as far south-west as New ...",
+            "options": {},
+            "correct_answers": [
+              "Zealand",
+              "zealand"
+            ],
+            "explanation": "Tại [02:02]: 'from Hawaii in the north to New Zealand in the southwest'.",
+            "timestamp": "02:02",
+            "word_limit": 1
+          }
+        ]
+      }
+    ]
   }
 ]

@@ -81,6 +81,17 @@ class TestListeningService(unittest.TestCase):
         self.assertIsNotNone(exam2)
         self.assertEqual(exam2.id, "listening_ielts_02")
 
+    def test_cam21_listening_test_retrieval(self) -> None:
+        """Kiểm tra nạp và chấm điểm đề thi Cambridge IELTS 21 Listening Test 1."""
+        cam21 = self.listening_service.get_exam_by_id("cam21_listening_test_01")
+        self.assertIsNotNone(cam21)
+        self.assertEqual(len(cam21.sections), 4)
+        self.assertEqual(cam21.total_questions_count, 40)
+        # Kiểm tra câu hỏi Recording 1
+        q1 = cam21.sections[0].questions[0]
+        self.assertEqual(q1.id, "cam21_lis_01_q01")
+        self.assertIn("Thornton", q1.correct_answers)
+
     def test_pluggable_in_memory_provider(self) -> None:
         """Kiểm tra việc truyền trực tiếp InMemoryListeningProvider (không phụ thuộc file)."""
         sample_exam = ListeningExam(

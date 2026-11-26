@@ -61,6 +61,9 @@ def generate_seed_reading_sql(bank_path: Path, output_sql_path: Path) -> None:
     total_questions = 0
     for p in passages:
         pid = p["id"]
+        test_id = p.get("test_id", "ielts_actual_test_01")
+        test_title = p.get("test_title", "IELTS Academic Reading Actual Test 01")
+        p_num = int(p.get("passage_number", 1))
         title = p["title"]
         topic = p.get("topic", "")
         level = p.get("level", "IELTS 6.5 - 7.5")
@@ -69,13 +72,13 @@ def generate_seed_reading_sql(bank_path: Path, output_sql_path: Path) -> None:
         supported_types = json.dumps(p.get("supported_types", []), ensure_ascii=False)
 
         lines.append(
-            "INSERT INTO reading_passages (passage_id, title, topic, level, passage_text, tags, supported_types, is_active) VALUES"
+            "INSERT INTO reading_passages (passage_id, test_id, test_title, passage_number, title, topic, level, passage_text, tags, supported_types, is_active) VALUES"
         )
         lines.append(
-            f"({esc(pid)}, {esc(title)}, {esc(topic)}, {esc(level)}, {esc(text)}, {esc(tags_json)}, {esc(supported_types)}, 1)"
+            f"({esc(pid)}, {esc(test_id)}, {esc(test_title)}, {p_num}, {esc(title)}, {esc(topic)}, {esc(level)}, {esc(text)}, {esc(tags_json)}, {esc(supported_types)}, 1)"
         )
         lines.append(
-            "ON DUPLICATE KEY UPDATE title = VALUES(title), topic = VALUES(topic), level = VALUES(level), passage_text = VALUES(passage_text), tags = VALUES(tags), supported_types = VALUES(supported_types);"
+            "ON DUPLICATE KEY UPDATE test_id = VALUES(test_id), test_title = VALUES(test_title), passage_number = VALUES(passage_number), title = VALUES(title), topic = VALUES(topic), level = VALUES(level), passage_text = VALUES(passage_text), tags = VALUES(tags), supported_types = VALUES(supported_types);"
         )
         lines.append("")
 
@@ -89,21 +92,23 @@ def generate_seed_reading_sql(bank_path: Path, output_sql_path: Path) -> None:
             opt_b = opts.get("B", "")
             opt_c = opts.get("C", "")
             opt_d = opts.get("D")
-            corr = str(q.get("correct_option", "A")).upper().strip()
+            opts_json = json.dumps(opts, ensure_ascii=False)
+            raw_corr = str(q.get("correct_option", "A")).strip()
+            corr = raw_corr.upper() if len(raw_corr) == 1 and raw_corr.isalpha() else raw_corr
             exp = q.get("explanation", "")
 
             q_rows.append(
-                f"({esc(qid)}, {esc(pid)}, {idx}, {esc(qtype)}, {esc(stem)}, {esc(opt_a)}, {esc(opt_b)}, {esc(opt_c)}, {esc(opt_d)}, {esc(corr)}, {esc(exp)})"
+                f"({esc(qid)}, {esc(pid)}, {idx}, {esc(qtype)}, {esc(stem)}, {esc(opt_a)}, {esc(opt_b)}, {esc(opt_c)}, {esc(opt_d)}, {esc(opts_json)}, {esc(corr)}, {esc(exp)})"
             )
             total_questions += 1
 
         if q_rows:
             lines.append(
-                "INSERT INTO reading_questions (question_id, passage_id, question_order, question_type, stem, option_a, option_b, option_c, option_d, correct_option, explanation) VALUES"
+                "INSERT INTO reading_questions (question_id, passage_id, question_order, question_type, stem, option_a, option_b, option_c, option_d, options_json, correct_option, explanation) VALUES"
             )
             lines.append(",\n".join(q_rows))
             lines.append(
-                "ON DUPLICATE KEY UPDATE question_order = VALUES(question_order), question_type = VALUES(question_type), stem = VALUES(stem), option_a = VALUES(option_a), option_b = VALUES(option_b), option_c = VALUES(option_c), option_d = VALUES(option_d), correct_option = VALUES(correct_option), explanation = VALUES(explanation);"
+                "ON DUPLICATE KEY UPDATE question_order = VALUES(question_order), question_type = VALUES(question_type), stem = VALUES(stem), option_a = VALUES(option_a), option_b = VALUES(option_b), option_c = VALUES(option_c), option_d = VALUES(option_d), options_json = VALUES(options_json), correct_option = VALUES(correct_option), explanation = VALUES(explanation);"
             )
             lines.append("")
 
@@ -122,9 +127,12 @@ def seed_to_database(bank_path: Path) -> bool:
         return False
 
     sql_passage = """
-        INSERT INTO reading_passages (passage_id, title, topic, level, passage_text, tags, supported_types, is_active)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, 1)
+        INSERT INTO reading_passages (passage_id, test_id, test_title, passage_number, title, topic, level, passage_text, tags, supported_types, is_active)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 1)
         ON DUPLICATE KEY UPDATE
+            test_id = VALUES(test_id),
+            test_title = VALUES(test_title),
+            passage_number = VALUES(passage_number),
             title = VALUES(title),
             topic = VALUES(topic),
             level = VALUES(level),
@@ -134,8 +142,8 @@ def seed_to_database(bank_path: Path) -> bool:
     """
 
     sql_question = """
-        INSERT INTO reading_questions (question_id, passage_id, question_order, question_type, stem, option_a, option_b, option_c, option_d, correct_option, explanation)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        INSERT INTO reading_questions (question_id, passage_id, question_order, question_type, stem, option_a, option_b, option_c, option_d, options_json, correct_option, explanation)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         ON DUPLICATE KEY UPDATE
             question_order = VALUES(question_order),
             question_type = VALUES(question_type),
@@ -144,6 +152,7 @@ def seed_to_database(bank_path: Path) -> bool:
             option_b = VALUES(option_b),
             option_c = VALUES(option_c),
             option_d = VALUES(option_d),
+            options_json = VALUES(options_json),
             correct_option = VALUES(correct_option),
             explanation = VALUES(explanation)
     """
@@ -155,6 +164,9 @@ def seed_to_database(bank_path: Path) -> bool:
             question_count = 0
             for p in passages:
                 pid = p["id"]
+                test_id = p.get("test_id", "ielts_actual_test_01")
+                test_title = p.get("test_title", "IELTS Academic Reading Actual Test 01")
+                p_num = int(p.get("passage_number", 1))
                 title = p["title"]
                 topic = p.get("topic", "")
                 level = p.get("level", "IELTS 6.5 - 7.5")
@@ -162,7 +174,7 @@ def seed_to_database(bank_path: Path) -> bool:
                 tags_json = json.dumps(p.get("tags", []), ensure_ascii=False)
                 types_json = json.dumps(p.get("supported_types", []), ensure_ascii=False)
 
-                cur.execute(sql_passage, (pid, title, topic, level, text, tags_json, types_json))
+                cur.execute(sql_passage, (pid, test_id, test_title, p_num, title, topic, level, text, tags_json, types_json))
                 passage_count += 1
 
                 for idx, q in enumerate(p.get("questions", []), start=1):
@@ -174,12 +186,14 @@ def seed_to_database(bank_path: Path) -> bool:
                     opt_b = opts.get("B", "")
                     opt_c = opts.get("C", "")
                     opt_d = opts.get("D")
-                    corr = str(q.get("correct_option", "A")).upper().strip()
+                    opts_json = json.dumps(opts, ensure_ascii=False)
+                    raw_corr = str(q.get("correct_option", "A")).strip()
+                    corr = raw_corr.upper() if len(raw_corr) == 1 and raw_corr.isalpha() else raw_corr
                     exp = q.get("explanation", "")
 
                     cur.execute(
                         sql_question,
-                        (qid, pid, idx, qtype, stem, opt_a, opt_b, opt_c, opt_d, corr, exp),
+                        (qid, pid, idx, qtype, stem, opt_a, opt_b, opt_c, opt_d, opts_json, corr, exp),
                     )
                     question_count += 1
 

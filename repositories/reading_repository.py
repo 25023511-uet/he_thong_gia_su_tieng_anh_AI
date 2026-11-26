@@ -22,20 +22,35 @@ class ReadingRepository(BaseRepository):
 
     def _map_to_question_entity(self, r: Dict[str, Any]) -> ReadingQuestion:
         """Ánh xạ một dòng từ bảng reading_questions sang thực thể ReadingQuestion."""
-        options: Dict[str, str] = {
-            "A": r.get("option_a", ""),
-            "B": r.get("option_b", ""),
-            "C": r.get("option_c", ""),
-        }
-        if r.get("option_d") is not None:
-            options["D"] = r.get("option_d", "")
+        raw_options_json = r.get("options_json")
+        options: Dict[str, str] = {}
+        if raw_options_json:
+            if isinstance(raw_options_json, dict):
+                options = raw_options_json
+            elif isinstance(raw_options_json, str):
+                try:
+                    options = json.loads(raw_options_json)
+                except Exception:
+                    options = {}
+
+        if not options:
+            options = {
+                "A": r.get("option_a", ""),
+                "B": r.get("option_b", ""),
+                "C": r.get("option_c", ""),
+            }
+            if r.get("option_d") is not None:
+                options["D"] = r.get("option_d", "")
+
+        raw_corr = str(r.get("correct_option", "")).strip()
+        corr = raw_corr.upper() if len(raw_corr) == 1 and raw_corr.isalpha() else raw_corr
 
         return ReadingQuestion(
             id=r.get("question_id", ""),
             type=r.get("question_type", "MULTIPLE_CHOICE"),
             stem=r.get("stem", ""),
             options=options,
-            correct_option=str(r.get("correct_option", "A")).upper().strip(),
+            correct_option=corr,
             explanation=r.get("explanation", ""),
         )
 
@@ -83,10 +98,15 @@ class ReadingRepository(BaseRepository):
             else:
                 passage_num = 1
 
+        test_id = str(r.get("test_id", "ielts_actual_test_01") or "ielts_actual_test_01")
+        test_title = r.get("test_title") or title
+
         return ReadingPassage(
             id=passage_id,
             title=title,
             passage_number=passage_num,
+            test_id=test_id,
+            test_title=test_title,
             topic=r.get("topic", ""),
             level=r.get("level", "IELTS 6.5 - 7.5"),
             question_count=q_count,
@@ -155,9 +175,15 @@ class ReadingRepository(BaseRepository):
         """
         def _execute(cur) -> bool:
             sql_p = """
-                INSERT INTO reading_passages (passage_id, title, topic, level, passage_text, tags, supported_types, is_active)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, 1)
+                INSERT INTO reading_passages (
+                    passage_id, test_id, test_title, passage_number,
+                    title, topic, level, passage_text, tags, supported_types, is_active
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 1)
                 ON DUPLICATE KEY UPDATE
+                    test_id = VALUES(test_id),
+                    test_title = VALUES(test_title),
+                    passage_number = VALUES(passage_number),
                     title = VALUES(title),
                     topic = VALUES(topic),
                     level = VALUES(level),
@@ -167,9 +193,24 @@ class ReadingRepository(BaseRepository):
             """
             tags_json = json.dumps(passage.tags, ensure_ascii=False)
             types_json = json.dumps(passage.supported_types, ensure_ascii=False)
+            test_id = getattr(passage, "test_id", "ielts_actual_test_01") or "ielts_actual_test_01"
+            test_title = getattr(passage, "test_title", passage.title) or passage.title
+            p_num = getattr(passage, "passage_number", 1) or 1
+
             self.execute_write(
                 sql_p,
-                (passage.id, passage.title, passage.topic, passage.level, passage.passage, tags_json, types_json),
+                (
+                    passage.id,
+                    test_id,
+                    test_title,
+                    p_num,
+                    passage.title,
+                    passage.topic,
+                    passage.level,
+                    passage.passage,
+                    tags_json,
+                    types_json,
+                ),
                 cursor=cur,
             )
 
@@ -197,9 +238,9 @@ class ReadingRepository(BaseRepository):
         sql_q = """
             INSERT INTO reading_questions (
                 question_id, passage_id, question_order, question_type,
-                stem, option_a, option_b, option_c, option_d, correct_option, explanation
+                stem, option_a, option_b, option_c, option_d, options_json, correct_option, explanation
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON DUPLICATE KEY UPDATE
                 question_order = VALUES(question_order),
                 question_type = VALUES(question_type),
@@ -208,6 +249,7 @@ class ReadingRepository(BaseRepository):
                 option_b = VALUES(option_b),
                 option_c = VALUES(option_c),
                 option_d = VALUES(option_d),
+                options_json = VALUES(options_json),
                 correct_option = VALUES(correct_option),
                 explanation = VALUES(explanation)
         """
@@ -215,7 +257,9 @@ class ReadingRepository(BaseRepository):
         opt_b = question.options.get("B", "")
         opt_c = question.options.get("C", "")
         opt_d = question.options.get("D")
-        corr = question.correct_option.strip().upper()
+        options_json = json.dumps(question.options, ensure_ascii=False)
+        raw_corr = question.correct_option.strip()
+        corr = raw_corr.upper() if len(raw_corr) == 1 and raw_corr.isalpha() else raw_corr
 
         params = (
             question.id,
@@ -227,6 +271,7 @@ class ReadingRepository(BaseRepository):
             opt_b,
             opt_c,
             opt_d,
+            options_json,
             corr,
             question.explanation,
         )

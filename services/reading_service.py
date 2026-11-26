@@ -117,25 +117,34 @@ class ReadingService:
             if not db_passages:
                 return
 
-            sorted_passages = sorted(
-                db_passages,
-                key=lambda p: (getattr(p, "passage_number", 1), str(getattr(p, "id", ""))),
-            )
-            self._fallback_passages = sorted_passages
+            self._fallback_passages = db_passages
+
+            # Gom nhóm các passages theo test_id thực tế
+            tests_map: Dict[str, List[ReadingPassage]] = {}
+            test_titles: Dict[str, str] = {}
+            for p in db_passages:
+                tid = getattr(p, "test_id", "ielts_actual_test_01") or "ielts_actual_test_01"
+                tests_map.setdefault(tid, []).append(p)
+                if getattr(p, "test_title", None):
+                    test_titles[tid] = getattr(p, "test_title")
 
             built_tests: List[ReadingTest] = []
-            for chunk_idx in range(0, len(sorted_passages), 3):
-                chunk = sorted_passages[chunk_idx : chunk_idx + 3]
-                test_num = (chunk_idx // 3) + 1
+            for tid, p_list in tests_map.items():
+                sorted_p = sorted(
+                    p_list,
+                    key=lambda x: (getattr(x, "passage_number", 1), str(getattr(x, "id", ""))),
+                )
+                title = test_titles.get(tid) or f"IELTS Reading Test ({tid})"
                 built_tests.append(
                     ReadingTest(
-                        id=f"ielts_actual_test_{test_num:02d}",
-                        title=f"IELTS Academic Reading Actual Test {test_num:02d}",
+                        id=tid,
+                        title=title,
                         duration_minutes=60,
-                        total_questions=sum(len(p.questions) for p in chunk),
-                        passages=chunk,
+                        total_questions=sum(len(p.questions) for p in sorted_p),
+                        passages=sorted_p,
                     )
                 )
+
             if built_tests:
                 self._tests = built_tests
             logger.info(
@@ -155,10 +164,40 @@ class ReadingService:
                 data = json.load(f)
 
                 if isinstance(data, dict):
-                    tests_raw = data.get("tests", [])
-                    self._tests = [ReadingTest.from_dict(t) for t in tests_raw]
                     passages_raw = data.get("passages", [])
-                    self._fallback_passages = [ReadingPassage.from_dict(p) for p in passages_raw]
+                    all_passages = [ReadingPassage.from_dict(p) for p in passages_raw]
+                    self._fallback_passages = all_passages
+
+                    tests_raw = data.get("tests", [])
+                    passages_by_id = {p.id: p for p in all_passages}
+                    passages_by_test: Dict[str, List[ReadingPassage]] = {}
+                    for p in all_passages:
+                        tid = getattr(p, "test_id", "ielts_actual_test_01") or "ielts_actual_test_01"
+                        passages_by_test.setdefault(tid, []).append(p)
+
+                    loaded_tests: List[ReadingTest] = []
+                    for t_dict in tests_raw:
+                        test_obj = ReadingTest.from_dict(t_dict)
+                        if not test_obj.passages:
+                            p_ids = t_dict.get("passage_ids", [])
+                            matched_p = [passages_by_id[pid] for pid in p_ids if pid in passages_by_id]
+                            if not matched_p and test_obj.id in passages_by_test:
+                                matched_p = passages_by_test[test_obj.id]
+                            test_obj.passages = matched_p
+                            test_obj.total_questions = sum(len(p.questions) for p in matched_p) or test_obj.total_questions
+                        loaded_tests.append(test_obj)
+
+                    if not loaded_tests and all_passages:
+                        loaded_tests.append(
+                            ReadingTest(
+                                id="ielts_actual_test_01",
+                                title="IELTS Academic Reading Test 01",
+                                duration_minutes=60,
+                                total_questions=sum(len(p.questions) for p in all_passages[:3]),
+                                passages=all_passages[:3],
+                            )
+                        )
+                    self._tests = loaded_tests
                 elif isinstance(data, list):
                     self._fallback_passages = [ReadingPassage.from_dict(item) for item in data]
                     self._tests = [
@@ -283,8 +322,14 @@ class ReadingService:
             user_raw = str(user_answers.get(q.id, "")).strip()
             correct_raw = str(q.correct_option).strip()
 
-            is_correct = bool(user_raw) and (
-                user_raw.upper() == correct_raw.upper()
+            norm_user = " ".join(user_raw.lower().split())
+            norm_corr = " ".join(correct_raw.lower().split())
+            valid_variants = [ans.strip() for ans in norm_corr.split("/") if ans.strip()]
+
+            is_correct = bool(norm_user) and (
+                norm_user == norm_corr
+                or norm_user in valid_variants
+                or user_raw.upper() == correct_raw.upper()
                 or user_raw.lower() == correct_raw.lower()
             )
             if is_correct:

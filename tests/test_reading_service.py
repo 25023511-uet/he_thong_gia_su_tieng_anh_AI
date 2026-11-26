@@ -48,6 +48,22 @@ class TestReadingService(unittest.TestCase):
         p_none = self.reading_service.get_passage_by_id("non_existent_id")
         self.assertIsNone(p_none)
 
+    def test_cam21_reading_test_retrieval(self) -> None:
+        """Kiểm tra nạp và truy xuất đề thi Cambridge IELTS 21 Test 1."""
+        tests = self.reading_service.get_all_tests()
+        self.assertGreaterEqual(len(tests), 2)
+        cam21 = self.reading_service.get_test_by_id("cam21_reading_test_01")
+        self.assertIsNotNone(cam21)
+        self.assertEqual(len(cam21.passages), 3)
+        self.assertEqual(cam21.total_questions, 40)
+        # Kiểm tra câu điền từ
+        p1 = cam21.passages[0]
+        q8 = next(q for q in p1.questions if q.id == "cam21_r01_q08")
+        self.assertEqual(q8.correct_option, "cast iron")
+        # Chấm điểm thử câu điền từ
+        res = self.reading_service.grade_reading(p1, {"cam21_r01_q08": "cast iron"})
+        self.assertTrue(any(d.question_id == "cam21_r01_q08" and d.is_correct for d in res.details))
+
     def test_grade_reading_perfect_score(self) -> None:
         """Kiểm tra chấm điểm bài làm đạt điểm tối đa (10/10)."""
         passage = self.reading_service.get_passage_by_id("reading_01")

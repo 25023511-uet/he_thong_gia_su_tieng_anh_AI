@@ -57,6 +57,12 @@ data/local_users.json
 data/*.tmp
 data/*.pdf
 
+# Local IELTS media assets (PDFs & MP3s)
+data/audio/*.mp3
+data/audio/**/*.mp3
+data/audio/*.wav
+data/pdfs/
+
 # Agent skills and customizations
 .agent/
 .agents/

@@ -215,6 +215,9 @@ CREATE TABLE IF NOT EXISTS ai_interaction_logs (
 -- 11. Bảng reading_passages: Lưu trữ danh mục bài đọc IELTS
 CREATE TABLE IF NOT EXISTS reading_passages (
     passage_id VARCHAR(50) NOT NULL COMMENT 'Mã định danh bài đọc, ví dụ: reading_01, reading_02, reading_03',
+    test_id VARCHAR(64) NOT NULL DEFAULT 'ielts_actual_test_01' COMMENT 'Mã đề thi Full Test (VD: ielts_actual_test_01, cam21_test_01)',
+    test_title VARCHAR(255) NULL COMMENT 'Tiêu đề đề thi Full Test',
+    passage_number TINYINT NOT NULL DEFAULT 1 COMMENT 'Thứ tự đoạn văn trong đề (1, 2, 3)',
     title VARCHAR(255) NOT NULL COMMENT 'Tiêu đề bài đọc',
     topic VARCHAR(150) NOT NULL COMMENT 'Chủ đề học thuật',
     level VARCHAR(50) NOT NULL DEFAULT 'IELTS 6.5 - 7.5' COMMENT 'Trình độ mục tiêu',
@@ -225,7 +228,8 @@ CREATE TABLE IF NOT EXISTS reading_passages (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (passage_id),
-    INDEX idx_reading_level_topic (level, topic)
+    INDEX idx_reading_level_topic (level, topic),
+    INDEX idx_reading_test_num (test_id, passage_number)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 12. Bảng reading_questions: Lưu trữ các câu hỏi đi kèm từng bài đọc
@@ -239,14 +243,14 @@ CREATE TABLE IF NOT EXISTS reading_questions (
     option_b TEXT NOT NULL COMMENT 'Nội dung phương án B',
     option_c TEXT NOT NULL COMMENT 'Nội dung phương án C',
     option_d TEXT NULL COMMENT 'Nội dung phương án D (có thể NULL)',
-    correct_option CHAR(1) NOT NULL COMMENT 'Đáp án đúng: A, B, C, hoặc D',
+    options_json JSON NULL COMMENT 'Mảng JSON hoặc Dict đầy đủ các lựa chọn khi có nhiều hơn 4 phương án hoặc câu điền từ',
+    correct_option VARCHAR(255) NOT NULL COMMENT 'Đáp án đúng: A/B/C/D hoặc cụm từ/con số đáp án điền từ',
     explanation TEXT NOT NULL COMMENT 'Dẫn chứng trích dẫn và lời giải thích tiếng Việt chuẩn có sẵn trong đề bài',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (question_id),
     INDEX idx_reading_passage_order (passage_id, question_order),
     CONSTRAINT fk_reading_question_passage FOREIGN KEY (passage_id)
-        REFERENCES reading_passages (passage_id) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT chk_reading_correct_option CHECK (correct_option IN ('A', 'B', 'C', 'D'))
+        REFERENCES reading_passages (passage_id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 13. Bảng listening_exams: Lưu trữ thông tin đề thi nghe IELTS

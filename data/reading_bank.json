@@ -585,6 +585,17 @@
           ]
         }
       ]
+    },
+    {
+      "id": "cam21_reading_test_01",
+      "title": "Cambridge IELTS 21 - Academic Reading Test 1",
+      "duration_minutes": 60,
+      "total_questions": 40,
+      "passage_ids": [
+        "cam21_r01_p1",
+        "cam21_r01_p2",
+        "cam21_r01_p3"
+      ]
     }
   ],
   "passages": [
@@ -1163,6 +1174,555 @@
           },
           "correct_option": "A",
           "explanation": "Đáp án chính thức: 'several hours' (chỉ mất vài giờ so với nhiều tháng đường biển trước đó)."
+        }
+      ]
+    },
+    {
+      "id": "cam21_r01_p1",
+      "test_id": "cam21_reading_test_01",
+      "test_title": "Cambridge IELTS 21 - Academic Reading Test 1",
+      "passage_number": 1,
+      "title": "Passage 1: The Evolution of Urban Architecture",
+      "topic": "Architecture & Urban History",
+      "level": "IELTS Academic (Band 6.5 - 7.5)",
+      "question_count": 13,
+      "tags": [
+        "#[Reading] True/False/Not Given",
+        "#[Reading] Summary Completion"
+      ],
+      "supported_types": [
+        "TRUE_FALSE_NOT_GIVEN",
+        "SUMMARY_COMPLETION"
+      ],
+      "passage": "The Evolution of Urban Architecture\n\nA. For centuries, human settlements were primarily shaped by immediate environmental constraints and local materials. Stone, timber, and adobe dictated the structural limits of buildings, restricting heights and room spans. However, the onset of the Industrial Revolution in the late eighteenth century triggered a dramatic shift. The mass production of cast iron, followed by structural steel in the mid-nineteenth century, enabled architects to construct frames capable of supporting unprecedented vertical loads without requiring excessively thick masonry walls.\n\nB. The invention of the safe passenger elevator by Elisha Otis in 1853 removed the fundamental physical barrier to multi-story habitation. Previously, upper floors were considered undesirable due to the strenuous exertion needed to climb stairs. With mechanized vertical transit, higher floors rapidly transformed into prime commercial and residential real estate, providing panoramic views, cleaner air, and refuge from bustling city streets.\n\nC. By the turn of the twentieth century, cities such as Chicago and New York became laboratories for the earliest skyscrapers. Innovative engineering techniques allowed buildings to reach heights exceeding fifty stories. Yet, these colossal structures introduced unexpected challenges, notably the obstruction of natural light and ventilation in street-level avenues. In response, municipal authorities enacted zoning resolutions, such as New York's 1916 Zoning Law, mandating 'setbacks' that gave classic skyscrapers their distinctive stepped silhouettes.\n\nD. In the post-World War II era, the International Style rose to global prominence. Championed by modernists like Mies van der Rohe and Le Corbusier, this architectural philosophy embraced industrial materials, geometric simplicity, and an absence of decorative ornament. Steel-and-glass curtain walls became the ubiquitous symbol of corporate power and technological advancement, reshaping skylines from London to Tokyo.\n\nE. In recent decades, however, the ecological footprint of steel-and-glass towers has provoked widespread scrutiny. Conventional curtain-wall towers rely extensively on artificial lighting and energy-intensive climate control. Contemporary architects have therefore pivoted toward sustainable vernacular design—integrating photovoltaic skins, natural ventilation shafts, green rooftops, and cross-laminated timber—proving that modern urban architecture must balance human aspiration with ecological stewardship.",
+      "questions": [
+        {
+          "id": "cam21_r01_q01",
+          "type": "TRUE_FALSE_NOT_GIVEN",
+          "stem": "Early human structures were heavily constrained by the availability of regional raw materials.",
+          "options": {
+            "A": "TRUE",
+            "B": "FALSE",
+            "C": "NOT GIVEN"
+          },
+          "correct_option": "A",
+          "explanation": "Đoạn A nêu rõ: 'Stone, timber, and adobe dictated the structural limits of buildings, restricting heights and room spans.'"
+        },
+        {
+          "id": "cam21_r01_q02",
+          "type": "TRUE_FALSE_NOT_GIVEN",
+          "stem": "Structural steel was mass-produced prior to the introduction of cast iron.",
+          "options": {
+            "A": "TRUE",
+            "B": "FALSE",
+            "C": "NOT GIVEN"
+          },
+          "correct_option": "B",
+          "explanation": "Đoạn A khẳng định: 'The mass production of cast iron, followed by structural steel in the mid-nineteenth century' -> Gang đúc có trước, thép có sau."
+        },
+        {
+          "id": "cam21_r01_q03",
+          "type": "TRUE_FALSE_NOT_GIVEN",
+          "stem": "Upper floors were considered highly desirable before the invention of the passenger elevator.",
+          "options": {
+            "A": "TRUE",
+            "B": "FALSE",
+            "C": "NOT GIVEN"
+          },
+          "correct_option": "B",
+          "explanation": "Đoạn B chỉ ra: 'Previously, upper floors were considered undesirable due to the strenuous exertion needed to climb stairs.'"
+        },
+        {
+          "id": "cam21_r01_q04",
+          "type": "TRUE_FALSE_NOT_GIVEN",
+          "stem": "Elisha Otis initially faced widespread skepticism from investors regarding his elevator mechanism.",
+          "options": {
+            "A": "TRUE",
+            "B": "FALSE",
+            "C": "NOT GIVEN"
+          },
+          "correct_option": "C",
+          "explanation": "Bài đọc chỉ nhắc đến năm phát minh 1853 của Otis chứ không đề cập đến thái độ nghi ngờ của các nhà đầu tư."
+        },
+        {
+          "id": "cam21_r01_q05",
+          "type": "TRUE_FALSE_NOT_GIVEN",
+          "stem": "The 1916 New York Zoning Law was designed to protect street-level daylight and airflow.",
+          "options": {
+            "A": "TRUE",
+            "B": "FALSE",
+            "C": "NOT GIVEN"
+          },
+          "correct_option": "A",
+          "explanation": "Đoạn C giải thích luật quy hoạch ban hành do 'obstruction of natural light and ventilation in street-level avenues'."
+        },
+        {
+          "id": "cam21_r01_q06",
+          "type": "TRUE_FALSE_NOT_GIVEN",
+          "stem": "The International Style placed strong emphasis on elaborate traditional ornamentation.",
+          "options": {
+            "A": "TRUE",
+            "B": "FALSE",
+            "C": "NOT GIVEN"
+          },
+          "correct_option": "B",
+          "explanation": "Đoạn D nêu phong cách quốc tế 'embraced industrial materials, geometric simplicity, and an absence of decorative ornament.'"
+        },
+        {
+          "id": "cam21_r01_q07",
+          "type": "TRUE_FALSE_NOT_GIVEN",
+          "stem": "Cross-laminated timber is recognized as an environmentally sustainable building material.",
+          "options": {
+            "A": "TRUE",
+            "B": "FALSE",
+            "C": "NOT GIVEN"
+          },
+          "correct_option": "A",
+          "explanation": "Đoạn E liệt kê 'cross-laminated timber' như một phần của xu hướng 'sustainable vernacular design'."
+        },
+        {
+          "id": "cam21_r01_q08",
+          "type": "SUMMARY_COMPLETION",
+          "stem": "Complete the summary below. Choose NO MORE THAN TWO WORDS from the passage.\nIn the 18th century, the shift toward modern architecture began with the mass manufacturing of [8] ...",
+          "options": {},
+          "correct_option": "cast iron",
+          "explanation": "Đoạn A đề cập: 'The mass production of cast iron, followed by structural steel...'"
+        },
+        {
+          "id": "cam21_r01_q09",
+          "type": "SUMMARY_COMPLETION",
+          "stem": "Multi-story living was unlocked in 1853 thanks to the introduction of the safe passenger [9] ...",
+          "options": {},
+          "correct_option": "elevator",
+          "explanation": "Đoạn B khẳng định: 'The invention of the safe passenger elevator by Elisha Otis in 1853...'"
+        },
+        {
+          "id": "cam21_r01_q10",
+          "type": "SUMMARY_COMPLETION",
+          "stem": "Early high-rise buildings reaching fifty stories were termed [10] ... in Chicago and New York.",
+          "options": {},
+          "correct_option": "skyscrapers",
+          "explanation": "Đoạn C nhắc đến: 'cities such as Chicago and New York became laboratories for the earliest skyscrapers.'"
+        },
+        {
+          "id": "cam21_r01_q11",
+          "type": "SUMMARY_COMPLETION",
+          "stem": "To prevent light blockage, building codes mandated stepped designs known as [11] ...",
+          "options": {},
+          "correct_option": "setbacks",
+          "explanation": "Đoạn C nêu: 'mandating setbacks that gave classic skyscrapers their distinctive stepped silhouettes.'"
+        },
+        {
+          "id": "cam21_r01_q12",
+          "type": "SUMMARY_COMPLETION",
+          "stem": "The modernist corporate skyline was widely dominated by steel-and-glass [12] ...",
+          "options": {},
+          "correct_option": "curtain walls",
+          "explanation": "Đoạn D viết: 'Steel-and-glass curtain walls became the ubiquitous symbol of corporate power...'"
+        },
+        {
+          "id": "cam21_r01_q13",
+          "type": "SUMMARY_COMPLETION",
+          "stem": "Modern green high-rises incorporate natural [13] ... shafts to lower power consumption.",
+          "options": {},
+          "correct_option": "ventilation",
+          "explanation": "Đoạn E chỉ ra việc tích hợp: 'photovoltaic skins, natural ventilation shafts, green rooftops...'"
+        }
+      ]
+    },
+    {
+      "id": "cam21_r01_p2",
+      "test_id": "cam21_reading_test_01",
+      "test_title": "Cambridge IELTS 21 - Academic Reading Test 1",
+      "passage_number": 2,
+      "title": "Passage 2: Deep Sea Exploration and Bioluminescence",
+      "topic": "Marine Biology & Oceanography",
+      "level": "IELTS Academic (Band 7.0 - 8.0)",
+      "question_count": 13,
+      "tags": [
+        "#[Reading] Matching Headings",
+        "#[Reading] Matching Features"
+      ],
+      "supported_types": [
+        "MATCHING_HEADINGS",
+        "MATCHING_FEATURES"
+      ],
+      "passage": "Deep Sea Exploration and Bioluminescence\n\nSection A: The ocean depths below 200 meters—known as the aphotic zone—exist in near-total darkness. Solar radiation attenuates rapidly with depth, rendering photosynthesis impossible. For decades, biologists assumed this realm was a biological desert. However, submersible expeditions in the mid-twentieth century revealed a surprisingly vibrant biosphere populated by organisms that thrive under crushing hydrostatic pressure.\n\nSection B: In the absence of sunlight, over seventy-five percent of deep-sea pelagic organisms generate their own light via bioluminescence. This biochemical reaction typically involves a light-emitting substrate called luciferin and an enzyme catalyst, luciferase. Unlike thermal incandescence, bioluminescence is 'cold light', converting nearly ninety percent of energy into illumination with negligible heat loss.\n\nSection C: Bioluminescence serves diverse evolutionary functions. For predators like the anglerfish, a glowing dorsal lure attracts unsuspecting prey within striking distance. Conversely, prey species utilize counterillumination—emitting downward-directed light from photophores to match downwelling ambient light, thereby masking their silhouettes from predators hunting from below.\n\nSection D: Beyond predation, light emission facilitates intraspecific communication and mating rituals. Certain species of lanternfish display unique lateral arrangements of photophores that act like identification beacons, allowing conspecifics to recognize potential mates amidst murky pelagic waters.\n\nSection E: The medical and technological applications of bioluminescent compounds are expanding rapidly. Geneticists routinely utilize green fluorescent protein (GFP) and luciferase as molecular reporter genes to track cellular processes, monitor tumor proliferation, and screen novel pharmacological agents.\n\nSection F: Despite technological progress with autonomous underwater vehicles (AUVs), more than eighty percent of the deep ocean floor remains unmapped. Deep-sea mining and anthropogenic climate shifts pose pressing threats to these fragile, slow-growing ecosystems before their biological secrets can be fully understood.",
+      "questions": [
+        {
+          "id": "cam21_r01_q14",
+          "type": "MATCHING_HEADINGS",
+          "stem": "Choose the correct heading for Section A from the list of headings:\ni. Dispelling the myth of a barren environment\nii. The chemistry of cold light\niii. Defensive and predatory applications\niv. Mating recognition patterns\nv. Medical breakthroughs from deep-sea genes\nvi. Imminent perils to uncharted habitats",
+          "options": {
+            "A": "i",
+            "B": "ii",
+            "C": "iii",
+            "D": "iv",
+            "E": "v",
+            "F": "vi"
+          },
+          "correct_option": "A",
+          "explanation": "Section A bác bỏ quan niệm hoang mạc sinh học và khẳng định sự tồn tại của hệ sinh vật phong phú."
+        },
+        {
+          "id": "cam21_r01_q15",
+          "type": "MATCHING_HEADINGS",
+          "stem": "Choose the correct heading for Section B from the list of headings:",
+          "options": {
+            "A": "i",
+            "B": "ii",
+            "C": "iii",
+            "D": "iv",
+            "E": "v",
+            "F": "vi"
+          },
+          "correct_option": "B",
+          "explanation": "Section B giải thích phản ứng sinh hóa giữa luciferin và luciferase tạo ra 'cold light'."
+        },
+        {
+          "id": "cam21_r01_q16",
+          "type": "MATCHING_HEADINGS",
+          "stem": "Choose the correct heading for Section C from the list of headings:",
+          "options": {
+            "A": "i",
+            "B": "ii",
+            "C": "iii",
+            "D": "iv",
+            "E": "v",
+            "F": "vi"
+          },
+          "correct_option": "C",
+          "explanation": "Section C nêu công dụng săn mồi của cá vây chân và phòng thủ ngụy trang (counterillumination)."
+        },
+        {
+          "id": "cam21_r01_q17",
+          "type": "MATCHING_HEADINGS",
+          "stem": "Choose the correct heading for Section D from the list of headings:",
+          "options": {
+            "A": "i",
+            "B": "ii",
+            "C": "iii",
+            "D": "iv",
+            "E": "v",
+            "F": "vi"
+          },
+          "correct_option": "D",
+          "explanation": "Section D nói về nhận diện bạn tình và giao tiếp giữa các cá thể cùng loài (lanternfish)."
+        },
+        {
+          "id": "cam21_r01_q18",
+          "type": "MATCHING_HEADINGS",
+          "stem": "Choose the correct heading for Section E from the list of headings:",
+          "options": {
+            "A": "i",
+            "B": "ii",
+            "C": "iii",
+            "D": "iv",
+            "E": "v",
+            "F": "vi"
+          },
+          "correct_option": "E",
+          "explanation": "Section E trình bày các ứng dụng y sinh, theo dõi tế bào ung thư và thử thuốc."
+        },
+        {
+          "id": "cam21_r01_q19",
+          "type": "MATCHING_HEADINGS",
+          "stem": "Choose the correct heading for Section F from the list of headings:",
+          "options": {
+            "A": "i",
+            "B": "ii",
+            "C": "iii",
+            "D": "iv",
+            "E": "v",
+            "F": "vi"
+          },
+          "correct_option": "F",
+          "explanation": "Section F cảnh báo về các mối nguy khai khoáng và biến đổi khí hậu đe dọa hệ sinh thái chưa khám phá."
+        },
+        {
+          "id": "cam21_r01_q20",
+          "type": "MATCHING_FEATURES",
+          "stem": "Which mechanism involves matching downwelling ocean light to avoid casting shadows below?",
+          "options": {
+            "A": "Counterillumination",
+            "B": "Lure attraction",
+            "C": "Photophore beaconing",
+            "D": "Gene reporting"
+          },
+          "correct_option": "A",
+          "explanation": "Đoạn C định nghĩa: 'counterillumination—emitting downward-directed light from photophores to match downwelling ambient light...'"
+        },
+        {
+          "id": "cam21_r01_q21",
+          "type": "MATCHING_FEATURES",
+          "stem": "Which adaptation is utilized by the anglerfish to entice prey?",
+          "options": {
+            "A": "Counterillumination",
+            "B": "Lure attraction",
+            "C": "Photophore beaconing",
+            "D": "Gene reporting"
+          },
+          "correct_option": "B",
+          "explanation": "Đoạn C nhắc tới: 'For predators like the anglerfish, a glowing dorsal lure attracts unsuspecting prey...'"
+        },
+        {
+          "id": "cam21_r01_q22",
+          "type": "MATCHING_FEATURES",
+          "stem": "Which biological feature enables conspecific recognition among lanternfish?",
+          "options": {
+            "A": "Counterillumination",
+            "B": "Lure attraction",
+            "C": "Photophore beaconing",
+            "D": "Gene reporting"
+          },
+          "correct_option": "C",
+          "explanation": "Đoạn D nêu lanternfish có các mảng photophores đóng vai trò như đèn tín hiệu nhận diện đồng loại."
+        },
+        {
+          "id": "cam21_r01_q23",
+          "type": "MATCHING_FEATURES",
+          "stem": "Which application assists researchers in monitoring the growth of tumors?",
+          "options": {
+            "A": "Counterillumination",
+            "B": "Lure attraction",
+            "C": "Photophore beaconing",
+            "D": "Gene reporting"
+          },
+          "correct_option": "D",
+          "explanation": "Đoạn E nêu gene phát sáng làm reporter gene để 'monitor tumor proliferation'."
+        },
+        {
+          "id": "cam21_r01_q24",
+          "type": "MATCHING_FEATURES",
+          "stem": "What is the primary catalyst in the bioluminescent chemical reaction?",
+          "options": {
+            "A": "Luciferase",
+            "B": "Luciferin",
+            "C": "Photophore",
+            "D": "Submersible"
+          },
+          "correct_option": "A",
+          "explanation": "Đoạn B nêu rõ enzyme xúc tác là luciferase ('an enzyme catalyst, luciferase')."
+        },
+        {
+          "id": "cam21_r01_q25",
+          "type": "MATCHING_FEATURES",
+          "stem": "What term describes the oceanic layer situated beneath 200 meters of depth?",
+          "options": {
+            "A": "Pelagic zone",
+            "B": "Aphotic zone",
+            "C": "Thermal zone",
+            "D": "Benthic shelf"
+          },
+          "correct_option": "B",
+          "explanation": "Đoạn A chỉ ra: 'The ocean depths below 200 meters—known as the aphotic zone...'"
+        },
+        {
+          "id": "cam21_r01_q26",
+          "type": "MATCHING_FEATURES",
+          "stem": "Roughly what percentage of deep-sea pelagic organisms possess bioluminescent capabilities?",
+          "options": {
+            "A": "Over 50%",
+            "B": "Over 75%",
+            "C": "Over 90%",
+            "D": "Under 25%"
+          },
+          "correct_option": "B",
+          "explanation": "Đoạn B xác nhận: 'over seventy-five percent of deep-sea pelagic organisms generate their own light'."
+        }
+      ]
+    },
+    {
+      "id": "cam21_r01_p3",
+      "test_id": "cam21_reading_test_01",
+      "test_title": "Cambridge IELTS 21 - Academic Reading Test 1",
+      "passage_number": 3,
+      "title": "Passage 3: Neuroplasticity and Cognitive Longevity",
+      "topic": "Cognitive Neuroscience & Psychology",
+      "level": "IELTS Academic (Band 7.5 - 8.5)",
+      "question_count": 14,
+      "tags": [
+        "#[Reading] Multiple Choice",
+        "#[Reading] Yes/No/Not Given"
+      ],
+      "supported_types": [
+        "MULTIPLE_CHOICE",
+        "YES_NO_NOT_GIVEN"
+      ],
+      "passage": "Neuroplasticity and Cognitive Longevity\n\nFor much of the twentieth century, the prevailing dogma in neurobiology held that the adult mammalian brain was a static, immutable organ. Scientists believed that neurogenesis—the birth of new neurons—ceased abruptly after critical developmental windows in childhood, and that subsequent cognitive aging was an irreversible trajectory of neuronal loss. However, pioneering research over the past three decades has overturned this rigid view, revealing that the brain retains an astonishing capacity for structural and functional reorganization throughout the entire lifespan, a phenomenon termed neuroplasticity.\n\nThe cellular foundation of neuroplasticity encompasses two primary mechanisms: synaptic plasticity and adult neurogenesis. Synaptic plasticity, famously encapsulated by Donald Hebb's postulate that 'neurons that fire together, wire together', refers to the strengthening or pruning of synaptic connections in response to experiential demands. When an individual acquires a complex skill, such as playing a musical instrument or mastering a foreign tongue, relevant neural circuits exhibit long-term potentiation (LTP), amplifying transmission efficiency. Concurrently, neurogenesis has been conclusively documented in specific adult brain niches, predominantly the subgranular zone of the dentate gyrus within the hippocampus—the epicenter of episodic memory consolidation.\n\nThe realization that neural architecture remains pliable has reshaped clinical approaches toward neurodegenerative disorders, particularly Alzheimer's disease and vascular dementia. Epidemiological studies have demonstrated the protective power of 'cognitive reserve'—a resilient neural buffer cultivated through continuous intellectual engagement, multilingualism, and occupational complexity. Individuals endowed with substantial cognitive reserve frequently manifest marked neuropathological lesions upon post-mortem examination yet demonstrated little to no clinical impairment during life, as their adaptable neural networks effectively rerouted processing around damaged regions.\n\nFurthermore, non-pharmacological interventions have emerged as potent stimuli for neurogenesis. Rigorous aerobic exercise stimulates the secretion of Brain-Derived Neurotrophic Factor (BDNF), a vital protein that nurtures neuronal survival and dendritic branching. Dietary patterns rich in polyphenols and omega-3 fatty acids, paired with restorative slow-wave sleep, facilitate the brain's glymphatic waste clearance system, purging toxic beta-amyloid plaques. In summary, cognitive longevity is not merely an immutable genetic destiny, but a dynamic, modifiable state sculpted by environmental enrichments.",
+      "questions": [
+        {
+          "id": "cam21_r01_q27",
+          "type": "MULTIPLE_CHOICE",
+          "stem": "What historical dogma regarding the adult human brain was overturned by modern neurobiology?",
+          "options": {
+            "A": "That neurons communicate via chemical synapses",
+            "B": "That the adult brain cannot generate new neurons or rewire circuits",
+            "C": "That the hippocampus is involved in memory processing",
+            "D": "That childhood development influences adult behavior"
+          },
+          "correct_option": "B",
+          "explanation": "Đoạn 1 nêu quan niệm cũ: 'the adult mammalian brain was a static, immutable organ... neurogenesis ceased abruptly after childhood'."
+        },
+        {
+          "id": "cam21_r01_q28",
+          "type": "MULTIPLE_CHOICE",
+          "stem": "What does Donald Hebb's postulate describe regarding synaptic plasticity?",
+          "options": {
+            "A": "Simultaneously activated neurons strengthen their mutual connections",
+            "B": "Genetic factors determine all synaptic growth",
+            "C": "Neurons deteriorate naturally regardless of usage",
+            "D": "Brain volume shrinks predictably after the age of forty"
+          },
+          "correct_option": "A",
+          "explanation": "Đoạn 2 giải thích câu châm ngôn 'neurons that fire together, wire together' chỉ sự củng cố khớp thần kinh khi có kích hoạt đồng thời."
+        },
+        {
+          "id": "cam21_r01_q29",
+          "type": "MULTIPLE_CHOICE",
+          "stem": "In which anatomical brain region has adult neurogenesis been clearly identified?",
+          "options": {
+            "A": "The dentate gyrus of the hippocampus",
+            "B": "The primary visual cortex",
+            "C": "The motor strip of the frontal lobe",
+            "D": "The central auditory canal"
+          },
+          "correct_option": "A",
+          "explanation": "Đoạn 2 chỉ ra: 'predominantly the subgranular zone of the dentate gyrus within the hippocampus'."
+        },
+        {
+          "id": "cam21_r01_q30",
+          "type": "MULTIPLE_CHOICE",
+          "stem": "How does 'cognitive reserve' protect individuals suffering from brain lesions?",
+          "options": {
+            "A": "By completely eliminating amyloid plaques from the bloodstream",
+            "B": "By rerouting neural processing pathways around impaired areas",
+            "C": "By halting cell division across the cortex",
+            "D": "By increasing skull thickness against physical shocks"
+          },
+          "correct_option": "B",
+          "explanation": "Đoạn 3 giải thích: 'adaptable neural networks effectively rerouted processing around damaged regions.'"
+        },
+        {
+          "id": "cam21_r01_q31",
+          "type": "MULTIPLE_CHOICE",
+          "stem": "What is the biological function of BDNF prompted by aerobic exercise?",
+          "options": {
+            "A": "Suppressing the immune system during exertion",
+            "B": "Promoting neuron survival and dendritic arborization",
+            "C": "Restricting oxygen flow to the cerebral arteries",
+            "D": "Inhibiting neurotransmitter release in sleep states"
+          },
+          "correct_option": "B",
+          "explanation": "Đoạn 4 nêu: 'BDNF, a vital protein that nurtures neuronal survival and dendritic branching.'"
+        },
+        {
+          "id": "cam21_r01_q32",
+          "type": "YES_NO_NOT_GIVEN",
+          "stem": "Twentieth-century neurobiologists generally believed cognitive aging was an irreversible process.",
+          "options": {
+            "A": "YES",
+            "B": "NO",
+            "C": "NOT GIVEN"
+          },
+          "correct_option": "A",
+          "explanation": "Đoạn 1 khẳng định quan điểm cũ cho rằng lão hóa nhận thức là 'an irreversible trajectory of neuronal loss'."
+        },
+        {
+          "id": "cam21_r01_q33",
+          "type": "YES_NO_NOT_GIVEN",
+          "stem": "Learning a foreign language can lead to long-term potentiation in related neural pathways.",
+          "options": {
+            "A": "YES",
+            "B": "NO",
+            "C": "NOT GIVEN"
+          },
+          "correct_option": "A",
+          "explanation": "Đoạn 2 chỉ ra: 'mastering a foreign tongue, relevant neural circuits exhibit long-term potentiation (LTP)'."
+        },
+        {
+          "id": "cam21_r01_q34",
+          "type": "YES_NO_NOT_GIVEN",
+          "stem": "Musical training produces greater neuroplastic gains in men than in women.",
+          "options": {
+            "A": "YES",
+            "B": "NO",
+            "C": "NOT GIVEN"
+          },
+          "correct_option": "C",
+          "explanation": "Bài đọc chỉ nêu ví dụ chơi nhạc cụ kích hoạt khớp thần kinh, không hề so sánh sự khác biệt giữa nam và nữ."
+        },
+        {
+          "id": "cam21_r01_q35",
+          "type": "YES_NO_NOT_GIVEN",
+          "stem": "Adult neurogenesis has been observed to occur at an identical rate across all regions of the human brain.",
+          "options": {
+            "A": "YES",
+            "B": "NO",
+            "C": "NOT GIVEN"
+          },
+          "correct_option": "B",
+          "explanation": "Đoạn 2 nêu quá trình này xảy ra ở 'specific adult brain niches, predominantly the subgranular zone...'."
+        },
+        {
+          "id": "cam21_r01_q36",
+          "type": "YES_NO_NOT_GIVEN",
+          "stem": "All individuals with high cognitive reserve never exhibit neuropathological damage after death.",
+          "options": {
+            "A": "YES",
+            "B": "NO",
+            "C": "NOT GIVEN"
+          },
+          "correct_option": "B",
+          "explanation": "Đoạn 3 nêu họ 'frequently manifest marked neuropathological lesions upon post-mortem examination' nhưng không biểu hiện ra ngoài."
+        },
+        {
+          "id": "cam21_r01_q37",
+          "type": "YES_NO_NOT_GIVEN",
+          "stem": "Multilingual individuals tend to build stronger cognitive buffers against dementia symptoms.",
+          "options": {
+            "A": "YES",
+            "B": "NO",
+            "C": "NOT GIVEN"
+          },
+          "correct_option": "A",
+          "explanation": "Đoạn 3 nhắc đến 'multilingualism, and occupational complexity' như những yếu tố bồi đắp cognitive reserve."
+        },
+        {
+          "id": "cam21_r01_q38",
+          "type": "YES_NO_NOT_GIVEN",
+          "stem": "Aerobic exercise has proved more effective than pharmacological treatments in eradicating Alzheimer's.",
+          "options": {
+            "A": "YES",
+            "B": "NO",
+            "C": "NOT GIVEN"
+          },
+          "correct_option": "C",
+          "explanation": "Bài đọc chỉ nói tập aerobic kích thích BDNF, không khẳng định nó hiệu quả hơn thuốc hay loại bỏ hoàn toàn bệnh."
+        },
+        {
+          "id": "cam21_r01_q39",
+          "type": "YES_NO_NOT_GIVEN",
+          "stem": "The brain's glymphatic clearance system functions during deep slow-wave sleep.",
+          "options": {
+            "A": "YES",
+            "B": "NO",
+            "C": "NOT GIVEN"
+          },
+          "correct_option": "A",
+          "explanation": "Đoạn 4 nêu: 'restorative slow-wave sleep, facilitate the brain's glymphatic waste clearance system'."
+        },
+        {
+          "id": "cam21_r01_q40",
+          "type": "YES_NO_NOT_GIVEN",
+          "stem": "An individual's cognitive health in later life is solely governed by their genetic inheritance.",
+          "options": {
+            "A": "YES",
+            "B": "NO",
+            "C": "NOT GIVEN"
+          },
+          "correct_option": "B",
+          "explanation": "Câu kết đoạn 4 bác bỏ điều này: 'cognitive longevity is not merely an immutable genetic destiny, but a dynamic, modifiable state'."
         }
       ]
     }

@@ -341,6 +341,51 @@ class TestRepositories(unittest.TestCase):
             self.assertEqual(passage.questions[0].correct_option, "B")
             self.assertNotIn("D", passage.questions[0].options)
 
+    def test_reading_repository_fill_in_the_blank_and_options_json(self):
+        """Kiểm tra ReadingRepository đọc đúng câu hỏi điền từ và options_json mở rộng"""
+        repo = ReadingRepository(db_manager=self.mock_db)
+        dummy_passages = [
+            {
+                "passage_id": "cam21_r01_p1",
+                "test_id": "cam21_reading_test_01",
+                "test_title": "Cambridge 21 Test 1",
+                "passage_number": 1,
+                "title": "Urban Architecture",
+                "topic": "Architecture",
+                "level": "IELTS Academic",
+                "passage_text": "Sample text",
+                "tags": '["#[Reading] Summary Completion"]',
+                "supported_types": '["SUMMARY_COMPLETION"]',
+                "is_active": 1,
+            }
+        ]
+        dummy_questions = [
+            {
+                "question_id": "cam21_r01_q08",
+                "passage_id": "cam21_r01_p1",
+                "question_order": 8,
+                "question_type": "SUMMARY_COMPLETION",
+                "stem": "Manufacturing of [8] ...",
+                "option_a": "",
+                "option_b": "",
+                "option_c": "",
+                "option_d": None,
+                "options_json": "{}",
+                "correct_option": "cast iron",
+                "explanation": "Paragraph A states cast iron.",
+            }
+        ]
+        with patch.object(repo, "execute_query", side_effect=[dummy_passages, dummy_questions]):
+            passages = repo.get_all_passages()
+            self.assertEqual(len(passages), 1)
+            p = passages[0]
+            self.assertEqual(p.test_id, "cam21_reading_test_01")
+            self.assertEqual(p.test_title, "Cambridge 21 Test 1")
+            self.assertEqual(len(p.questions), 1)
+            q = p.questions[0]
+            self.assertEqual(q.correct_option, "cast iron")
+            self.assertEqual(q.type, "SUMMARY_COMPLETION")
+
     def test_reading_repository_add_passage_transaction(self):
         """Kiểm tra thêm mới bài đọc và câu hỏi trong một Transaction an toàn"""
         repo = ReadingRepository(db_manager=self.mock_db)

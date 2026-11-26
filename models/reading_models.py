@@ -62,11 +62,20 @@ class ReadingQuestion:
 
     @classmethod
     def from_dict(cls, data: dict) -> ReadingQuestion:
+        options = dict(data.get("options", {}))
+        if not options and "options_json" in data and data["options_json"]:
+            if isinstance(data["options_json"], dict):
+                options = data["options_json"]
+            elif isinstance(data["options_json"], str):
+                try:
+                    options = json.loads(data["options_json"])
+                except Exception:
+                    options = {}
         return cls(
             id=str(data.get("id", "")),
             type=str(data.get("type", ReadingQuestionType.MULTIPLE_CHOICE.value)),
             stem=str(data.get("stem", "")),
-            options=dict(data.get("options", {})),
+            options=options,
             correct_option=str(data.get("correct_option", "")).strip(),
             explanation=str(data.get("explanation", "")),
         )
@@ -78,6 +87,8 @@ class ReadingPassage:
     title: str
     passage: str
     passage_number: int = 1
+    test_id: str = "ielts_actual_test_01"
+    test_title: Optional[str] = None
     topic: str = ""
     level: str = "IELTS Academic"
     question_count: int = 13
@@ -91,6 +102,8 @@ class ReadingPassage:
             "id": self.id,
             "title": self.title,
             "passage_number": self.passage_number,
+            "test_id": self.test_id,
+            "test_title": self.test_title or self.title,
             "topic": self.topic,
             "level": self.level,
             "question_count": self.question_count or len(self.questions),
@@ -110,6 +123,8 @@ class ReadingPassage:
             id=str(data.get("id", "")),
             title=str(data.get("title", "")),
             passage_number=int(data.get("passage_number", 1)),
+            test_id=str(data.get("test_id", "ielts_actual_test_01")),
+            test_title=data.get("test_title"),
             topic=str(data.get("topic", "")),
             level=str(data.get("level", "IELTS Academic")),
             question_count=q_count,
