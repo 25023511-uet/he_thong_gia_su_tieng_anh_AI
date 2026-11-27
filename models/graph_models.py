@@ -267,3 +267,51 @@ class KnowledgeGraph:
         graph.validate_dag()
         return graph
 
+    @classmethod
+    def from_repository(cls, kg_repo: Any) -> KnowledgeGraph:
+        """
+        Khởi tạo KnowledgeGraph từ CSDL thông qua KnowledgeNodeRepository.
+        Nếu repository trống hoặc lỗi kết nối, tự động fallback về đồ thị mặc định 8 nút.
+        """
+        if kg_repo is None or not hasattr(kg_repo, "get_all_nodes"):
+            return cls.create_default_8_node_graph()
+
+        try:
+            node_rows = kg_repo.get_all_nodes() or []
+            if not node_rows:
+                return cls.create_default_8_node_graph()
+
+            edges: List[Dict[str, Any]] = []
+            if hasattr(kg_repo, "get_all_prerequisite_edges"):
+                edges = kg_repo.get_all_prerequisite_edges() or []
+
+            prereqs_map: Dict[str, List[str]] = {}
+            for edge in edges:
+                nid = str(edge.get("node_id", "")).strip().upper()
+                pid = str(edge.get("prereq_node_id", "")).strip().upper()
+                if nid and pid:
+                    prereqs_map.setdefault(nid, []).append(pid)
+
+            graph = cls()
+            for r in node_rows:
+                nid = str(r.get("node_id", "")).strip().upper()
+                if not nid:
+                    continue
+                node = KnowledgeNode(
+                    node_id=nid,
+                    node_name=str(r.get("node_name", nid)),
+                    level_tier=int(r.get("level_tier", 1)),
+                    description=str(r.get("description") or ""),
+                    pass_threshold=float(r.get("pass_threshold", 3.50)),
+                    prerequisite_ids=prereqs_map.get(nid, []),
+                )
+                graph.add_node(node)
+
+            if not graph.get_all_nodes():
+                return cls.create_default_8_node_graph()
+
+            graph.validate_dag()
+            return graph
+        except Exception:
+            return cls.create_default_8_node_graph()
+

@@ -58,14 +58,17 @@ def _grade_and_store_reading_test(
     user_answers: Dict[str, str],
     time_taken_seconds: int,
     auto_submitted: bool = False,
+    user_id: Optional[Union[str, int]] = None,
 ) -> Optional[ReadingTestGradingResult]:
     """Chấm điểm toàn bộ các Passage đã chọn và đồng bộ vào session_state."""
     selected_numbers = [p.passage_number for p in selected_passages] if selected_passages else None
+    resolved_uid = user_id if user_id is not None else st.session_state.get("_reading_active_user_id")
     grade_resp = controller.grade_full_test(
         test=active_test,
         user_answers=user_answers,
         selected_passage_numbers=selected_numbers,
         time_taken_seconds=time_taken_seconds,
+        user_id=resolved_uid,
     )
     if not grade_resp.success or not grade_resp.data:
         return None
@@ -182,6 +185,7 @@ class ReadingView:
     def render(self, user_id: Union[str, int] = 1) -> None:
         """Render toàn bộ màn hình Luyện Đọc hiểu IELTS (Chọn đề/Passage hoặc Phòng làm bài)."""
         st.session_state["_reading_active_controller"] = self._controller
+        st.session_state["_reading_active_user_id"] = user_id
         self._render_header()
 
         if not st.session_state.get("reading_in_progress", False):

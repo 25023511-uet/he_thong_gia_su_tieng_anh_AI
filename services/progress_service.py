@@ -166,6 +166,8 @@ class ProgressService:
             if not prereqs:
                 prog.is_unlocked = True
                 newly_unlocked.append(node_id)
+                if self._progress_repo is not None and hasattr(self._progress_repo, "upsert_progress"):
+                    self._progress_repo.upsert_progress(prog)
                 continue
 
             # Kiểm tra: Tất cả nút tiên quyết trực tiếp đã mở khóa VÀ đạt chuẩn <= 3.5 chưa?

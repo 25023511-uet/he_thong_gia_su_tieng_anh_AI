@@ -27,9 +27,9 @@ CREATE TABLE IF NOT EXISTS node_prerequisites (
     prereq_node_id VARCHAR(20) NOT NULL COMMENT 'Nút tiên quyết (phải qua trước)',
     PRIMARY KEY (node_id, prereq_node_id),
     CONSTRAINT fk_prereq_node FOREIGN KEY (node_id)
-        REFERENCES knowledge_nodes (node_id) ON DELETE CASCADE ON UPDATE CASCADE,
+        REFERENCES knowledge_nodes (node_id) ON DELETE CASCADE,
     CONSTRAINT fk_prereq_parent FOREIGN KEY (prereq_node_id)
-        REFERENCES knowledge_nodes (node_id) ON DELETE RESTRICT ON UPDATE CASCADE,
+        REFERENCES knowledge_nodes (node_id) ON DELETE RESTRICT,
     CONSTRAINT chk_no_self_loop CHECK (node_id <> prereq_node_id),
     INDEX idx_prereq_parent (prereq_node_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -197,7 +197,7 @@ CREATE TABLE IF NOT EXISTS ai_interaction_logs (
     log_id BIGINT NOT NULL AUTO_INCREMENT,
     log_code VARCHAR(30) NOT NULL,
     user_id INT NULL,
-    interaction_type ENUM('EXPLAIN_ERROR', 'GENERATE_QUIZ') NOT NULL,
+    interaction_type ENUM('EXPLAIN_ERROR', 'GENERATE_QUIZ', 'CHATBOT_QUERY', 'CHAT_TUTOR', 'SPEAKING_COACH') NOT NULL,
     model_name VARCHAR(50) NOT NULL,
     prompt_text LONGTEXT NOT NULL,
     raw_response LONGTEXT NULL,
@@ -320,6 +320,26 @@ CREATE TABLE IF NOT EXISTS listening_attempts (
         REFERENCES users (user_id) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_listening_attempt_exam FOREIGN KEY (exam_id)
         REFERENCES listening_exams (id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 17. Bảng reading_attempts: Lưu trữ kết quả lượt làm bài thi đọc hiểu của học viên
+CREATE TABLE IF NOT EXISTS reading_attempts (
+    id VARCHAR(64) NOT NULL COMMENT 'Mã lượt làm bài: UUID hoặc attempt_xxx',
+    user_id INT NOT NULL COMMENT 'Khóa ngoại tham chiếu người dùng',
+    test_id VARCHAR(64) NOT NULL COMMENT 'Mã đề thi Reading (VD: ielts_actual_test_01, cam21_reading_test_01)',
+    passage_id VARCHAR(50) NULL COMMENT 'Mã bài đọc nếu làm lẻ 1 passage',
+    total_questions INT NOT NULL COMMENT 'Tổng số câu chấm điểm (13-14 nếu làm lẻ, 40 nếu làm full)',
+    correct_count INT NOT NULL COMMENT 'Số câu trả lời đúng',
+    score_10 DECIMAL(4, 1) NOT NULL COMMENT 'Điểm quy đổi thang 10',
+    band_score DECIMAL(2, 1) NOT NULL COMMENT 'Điểm IELTS Band (1.0 - 9.0)',
+    time_taken_seconds INT NULL COMMENT 'Thời gian hoàn thành bài thi (giây)',
+    user_answers JSON NOT NULL COMMENT 'Chi tiết bài làm nộp của học viên (JSON)',
+    completed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Thời gian nộp bài',
+    PRIMARY KEY (id),
+    INDEX idx_reading_attempt_user (user_id),
+    INDEX idx_reading_attempt_test (test_id),
+    CONSTRAINT fk_reading_attempt_user FOREIGN KEY (user_id)
+        REFERENCES users (user_id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================

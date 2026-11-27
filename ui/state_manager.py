@@ -5,6 +5,7 @@ Quản lý trạng thái Streamlit (st.session_state), tiêm mã CSS tùy biến
 
 from __future__ import annotations
 
+import os
 from typing import Any, Dict, Optional, Tuple
 
 import streamlit as st
@@ -14,6 +15,33 @@ from models.dto import ExplanationResult, QuizGradingResult
 from models.learning_path import LearningPath
 from models.quiz_models import QuizSession
 from models.user import User
+
+
+def _is_live_streamlit_runtime() -> bool:
+    """Kiểm tra xem ứng dụng có đang chạy trong Streamlit runtime thật (không phải pytest) hay không."""
+    if os.getenv("PYTEST_CURRENT_TEST"):
+        return False
+    try:
+        from streamlit.runtime.scriptrunner import get_script_run_ctx
+        return get_script_run_ctx() is not None
+    except Exception:
+        return False
+
+
+if hasattr(st, "cache_resource") and callable(st.cache_resource):
+    @st.cache_resource(show_spinner=False)
+    def _cached_bootstrap_application() -> AppContainer:
+        return bootstrap_application()
+else:
+    def _cached_bootstrap_application() -> AppContainer:
+        return bootstrap_application()
+
+
+def _get_app_container() -> AppContainer:
+    """Dùng chung AppContainer qua cache_resource khi chạy thật, tách biệt khi chạy pytest."""
+    if _is_live_streamlit_runtime():
+        return _cached_bootstrap_application()
+    return bootstrap_application()
 
 
 class SessionStateManager:
@@ -38,7 +66,7 @@ class SessionStateManager:
         - "ai_explanations_cache": dict[int, ExplanationResult] từ models/dto.py
         """
         if "app_container" not in st.session_state or st.session_state["app_container"] is None:
-            st.session_state["app_container"] = bootstrap_application()
+            st.session_state["app_container"] = _get_app_container()
 
         if "current_user" not in st.session_state:
             st.session_state["current_user"] = None

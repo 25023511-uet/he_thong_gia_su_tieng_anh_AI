@@ -53,6 +53,7 @@ class AppContainer:
         reading_repo: Optional[Any] = None,
         listening_repo: Optional[Any] = None,
         ai_log_repo: Optional[Any] = None,
+        kg_repo: Optional[Any] = None,
     ) -> None:
         self.config: AppConfig = config or AppConfig.from_env()
         # Controllers
@@ -83,6 +84,7 @@ class AppContainer:
         self.reading_repo: Any = reading_repo
         self.listening_repo: Any = listening_repo
         self.ai_log_repo: Any = ai_log_repo
+        self.kg_repo: Any = kg_repo
 
 
 def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
@@ -121,6 +123,7 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
     ai_log_repo = None
     reading_repo = None
     listening_repo = None
+    kg_repo = None
 
     try:
         from repositories.user_repository import UserRepository
@@ -132,6 +135,7 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         from repositories.ai_log_repository import AILogRepository
         from repositories.reading_repository import ReadingRepository
         from repositories.listening_repository import ListeningRepository
+        from repositories.knowledge_node_repository import KnowledgeNodeRepository
 
         user_repo = UserRepository()
         question_repo = QuestionRepository()
@@ -142,14 +146,19 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         ai_log_repo = AILogRepository()
         reading_repo = ReadingRepository()
         listening_repo = ListeningRepository()
-        logger.info("Đã kết nối và khởi tạo thành công 9 Repositories CSDL MySQL.")
+        kg_repo = KnowledgeNodeRepository()
+        logger.info("Đã kết nối và khởi tạo thành công 10 Repositories CSDL MySQL.")
     except Exception as exc:
         logger.warning(f"Không thể khởi tạo Repositories MySQL, chuyển sang chế độ in-memory: {exc}")
 
-    # 3. Khởi tạo Đồ thị tri thức DAG 8 nút dùng chung
+    # 3. Khởi tạo Đồ thị tri thức DAG 8 nút dùng chung (ưu tiên đọc từ CSDL nếu khả dụng)
     try:
         from models.graph_models import KnowledgeGraph
-        shared_graph = KnowledgeGraph.create_default_8_node_graph()
+        shared_graph = (
+            KnowledgeGraph.from_repository(kg_repo)
+            if kg_repo is not None
+            else KnowledgeGraph.create_default_8_node_graph()
+        )
     except Exception:
         shared_graph = None
 
@@ -310,6 +319,7 @@ def bootstrap_application(config: Optional[AppConfig] = None) -> AppContainer:
         reading_repo=reading_repo,
         listening_repo=listening_repo,
         ai_log_repo=ai_log_repo,
+        kg_repo=kg_repo,
     )
     return container
 

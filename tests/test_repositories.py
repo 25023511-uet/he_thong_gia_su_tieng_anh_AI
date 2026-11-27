@@ -621,6 +621,304 @@ class TestRepositories(unittest.TestCase):
         self.assertEqual(p1.passage_number, 2)
         self.assertEqual(p3.passage_number, 3)
 
+    # =========================================================================
+    # 8. REGRESSION TESTS CHO CÁC LỖI ĐÃ SỬA (CRITICAL / HIGH / MEDIUM)
+    # =========================================================================
+    def test_reading_repository_fill_blank_empty_options_and_matching_a_to_f(self):
+        """Đảm bảo câu điền từ Cam21 trả về options={} (không sinh radio rỗng) và câu A-F giữ đủ 6 options"""
+        repo = ReadingRepository(db_manager=self.mock_db)
+
+        fill_q = repo._map_to_question_entity(
+            {
+                "question_id": "cam21_r01_q08",
+                "question_type": "SUMMARY_COMPLETION",
+                "stem": "Mass manufacturing of [8] ...",
+                "option_a": "",
+                "option_b": "",
+                "option_c": "",
+                "option_d": None,
+                "options_json": "{}",
+                "correct_option": "cast iron",
+                "explanation": "Paragraph A",
+            }
+        )
+        self.assertEqual(fill_q.options, {})
+        self.assertEqual(fill_q.correct_option, "cast iron")
+
+        heading_q = repo._map_to_question_entity(
+            {
+                "question_id": "cam21_r01_q14",
+                "question_type": "MATCHING_HEADINGS",
+                "stem": "Choose heading for Section A",
+                "option_a": "i",
+                "option_b": "ii",
+                "option_c": "iii",
+                "option_d": "iv",
+                "options_json": '{"A": "i", "B": "ii", "C": "iii", "D": "iv", "E": "v", "F": "vi"}',
+                "correct_option": "A",
+                "explanation": "Section A",
+            }
+        )
+        self.assertEqual(len(heading_q.options), 6)
+        self.assertEqual(heading_q.options["F"], "vi")
+
+    def test_reading_question_from_dict_parses_options_json_string(self):
+        """Kiểm tra ReadingQuestion.from_dict parse được chuỗi JSON ở options_json"""
+        q = ReadingQuestion.from_dict(
+            {
+                "id": "q_json_str",
+                "type": "MATCHING_HEADINGS",
+                "stem": "Heading?",
+                "options_json": '{"A": "i", "B": "ii", "E": "v"}',
+                "correct_option": "E",
+                "explanation": "Exp",
+            }
+        )
+        self.assertEqual(q.options, {"A": "i", "B": "ii", "E": "v"})
+
+    def test_database_initializer_split_sql_with_semicolons_in_strings(self):
+        """Kiểm tra _split_sql_statements không cắt gãy câu lệnh khi văn bản có dấu ;"""
+        sql_text = """
+        -- Comment có dấu ; cần bỏ qua
+        USE english_tutor_ai;
+        INSERT INTO reading_passages (passage_id, passage_text) VALUES
+        ('p1', 'Paragraph A; line end;\nNext line with \\'quote\\' and ;');
+        /* Block comment ; */
+        SELECT 1;
+        """
+        stmts = DatabaseInitializer._split_sql_statements(sql_text)
+        self.assertEqual(len(stmts), 3)
+        self.assertTrue(stmts[0].startswith("USE english_tutor_ai"))
+        self.assertIn("Paragraph A; line end;", stmts[1])
+        self.assertEqual(stmts[2], "SELECT 1")
+
+    def test_schema_sql_contains_all_ai_enums_and_reading_attempts(self):
+        """Kiểm tra schema.sql đồng bộ đủ 5 giá trị AIInteractionType và bảng reading_attempts"""
+        schema_content = DatabaseInitializer.get_default_schema_path().read_text(encoding="utf-8")
+        for enum_val in ("EXPLAIN_ERROR", "GENERATE_QUIZ", "CHATBOT_QUERY", "CHAT_TUTOR", "SPEAKING_COACH"):
+            self.assertIn(enum_val, schema_content)
+        self.assertIn("CREATE TABLE IF NOT EXISTS reading_attempts", schema_content)
+
+    def test_ai_log_repository_save_alias(self):
+        """Kiểm tra AILogRepository.save hoạt động như alias của log_interaction"""
+        from models.enums import AIInteractionType, ValidationStatus
+        from models.quiz_models import AIInteractionLog
+
+        repo = AILogRepository(db_manager=self.mock_db)
+        entry = AIInteractionLog(
+            log_code="SPK-20261126-ABCDEF",
+            user_id=1,
+            interaction_type=AIInteractionType.SPEAKING_COACH,
+            model_name="gemini-2.5-flash",
+            prompt_text="Read aloud",
+            raw_response="{}",
+            validation_status=ValidationStatus.SUCCESS,
+            latency_ms=100,
+        )
+        with patch.object(repo, "execute_write", return_value=42) as mock_write:
+            new_id = repo.save(entry)
+            self.assertEqual(new_id, 42)
+            mock_write.assert_called_once()
+
+    def test_tier1_nodes_stay_unlocked_and_persisted_on_diagnostic_failure(self):
+        """Kiểm tra nút Tier 1 (N1..N3) không bị khóa trong DB dù học sinh sai hết ở Diagnostic"""
+        from services.diagnostic_service import DiagnosticService
+        from services.progress_service import ProgressService
+        from models.progress import UserProgress
+
+        mock_prog_repo = MagicMock()
+        diag_service = DiagnosticService(progress_repo=mock_prog_repo)
+        session = diag_service.create_diagnostic_session(user_id=5, per_node_limit=2)
+        for idx, q in enumerate(session.questions, start=1):
+            q.question_id = idx
+
+        # Chọn sai tất cả các câu
+        wrong_answers = {
+            q.question_id: ("A" if q.correct_option != "A" else "B")
+            for q in session.questions
+        }
+        diag_service.set_initial_weakness(user_id=5, session=session, submitted_answers=wrong_answers)
+        mock_prog_repo.bulk_upsert_progress.assert_called_once()
+        saved_entities = mock_prog_repo.bulk_upsert_progress.call_args[0][0]
+        by_node = {p.node_id: p for p in saved_entities}
+        self.assertTrue(by_node["N1"].is_unlocked)
+        self.assertTrue(by_node["N2"].is_unlocked)
+        self.assertTrue(by_node["N3"].is_unlocked)
+        self.assertFalse(by_node["N4"].is_unlocked)
+
+        # Kiểm tra ProgressService.evaluate_and_unlock_nodes cũng persist nút Tier 1 đang bị khóa nhầm
+        mock_prog_repo.reset_mock()
+        mock_prog_repo.get_by_user.return_value = [
+            UserProgress(user_id=5, node_id="N1", weakness_score=10.0, is_unlocked=False),
+            UserProgress(user_id=5, node_id="N2", weakness_score=10.0, is_unlocked=True),
+            UserProgress(user_id=5, node_id="N3", weakness_score=10.0, is_unlocked=True),
+        ]
+        prog_svc = ProgressService(progress_repo=mock_prog_repo)
+        unlocked = prog_svc.evaluate_and_unlock_nodes(user_id=5)
+        self.assertIn("N1", unlocked)
+        mock_prog_repo.upsert_progress.assert_called()
+        persisted_n1 = mock_prog_repo.upsert_progress.call_args[0][0]
+        self.assertEqual(persisted_n1.node_id, "N1")
+        self.assertTrue(persisted_n1.is_unlocked)
+
+    def test_quiz_session_save_submission_accepts_legacy_and_standard_keys(self):
+        """Kiểm tra save_submission đọc đúng cả user_answer/explanation và selected_option/ai_explanation"""
+        repo = QuizSessionRepository(db_manager=self.mock_db)
+        with patch.object(repo, "execute_write", return_value=1) as mock_write:
+            answers = [
+                {"question_id": 101, "user_answer": "a", "is_correct": True, "explanation": "Legacy exp"},
+                {"question_id": 102, "selected_option": "", "is_correct": False, "ai_explanation": "New exp"},
+            ]
+            repo.save_submission(session_id=1, score=50.0, correct_count=1, answers=answers)
+            first_ans_params = mock_write.call_args_list[1][0][1]
+            second_ans_params = mock_write.call_args_list[2][0][1]
+            self.assertEqual(first_ans_params[3], "A")
+            self.assertEqual(first_ans_params[5], "Legacy exp")
+            self.assertIsNone(second_ans_params[3])
+            self.assertEqual(second_ans_params[5], "New exp")
+
+    def test_question_repository_bulk_insert_atomic_and_assigns_ids(self):
+        """Kiểm tra bulk_insert_questions chạy trong 1 transaction và gán lại question_id"""
+        from models.quiz_models import Question
+        from repositories.question_repository import QuestionRepository
+
+        repo = QuestionRepository(db_manager=self.mock_db)
+        qs = [
+            Question("N1", "Q1?", {"A": "1", "B": "2", "C": "3", "D": "4"}, "A", "Exp1"),
+            Question("N1", "Q2?", {"A": "1", "B": "2", "C": "3", "D": "4"}, "B", "Exp2"),
+        ]
+        with patch.object(repo, "execute_write", side_effect=[501, 502]) as mock_write:
+            ok = repo.bulk_insert_questions(qs)
+            self.assertTrue(ok)
+            self.mock_conn.commit.assert_called_once()
+            self.assertEqual(mock_write.call_count, 2)
+            self.assertEqual(qs[0].question_id, 501)
+            self.assertEqual(qs[1].question_id, 502)
+
+    def test_listening_provider_search_fallback_and_switch_provider(self):
+        """Kiểm tra DatabaseListeningProvider.search_exams fallback sang JSON khi DB rỗng và switch_provider đồng bộ _repository"""
+        from services.listening_provider import DatabaseListeningProvider, InMemoryListeningProvider
+        from services.listening_service import ListeningService
+
+        empty_repo = MagicMock()
+        empty_repo.search_exams.return_value = []
+        empty_repo.get_all_exams.return_value = []
+
+        svc = ListeningService(repository=empty_repo)
+        found = svc.search_exams("Cambridge")
+        self.assertGreaterEqual(len(found), 1)
+
+        new_repo = MagicMock()
+        new_provider = DatabaseListeningProvider(repository=new_repo)
+        svc.switch_provider(new_provider)
+        self.assertIs(svc._get_repository(), new_repo)
+
+        mem_provider = InMemoryListeningProvider([])
+        svc.switch_provider(mem_provider)
+        self.assertIsNone(svc._get_repository())
+
+    def test_navigation_service_saves_real_snapshot_and_skips_duplicate_path(self):
+        """Kiểm tra NavigationService lưu snapshot_weakness thực tế và không ghi trùng active path"""
+        from models.learning_path import LearningPath
+        from services.navigation_service import NavigationService
+        from services.progress_service import ProgressService
+
+        prog_svc = ProgressService()
+        prog_svc.initialize_default_progress(user_id=9)
+        prog_svc.update_weakness_score(user_id=9, node_id="N1", new_score=7.25)
+
+        mock_path_repo = MagicMock()
+        mock_path_repo.get_active_path.return_value = None
+        nav_svc = NavigationService(progress_service=prog_svc, path_repo=mock_path_repo)
+
+        res = nav_svc.route_decision(user_id=9, target_node_id="N8")
+        mock_path_repo.save_learning_path.assert_called_once()
+        saved_path: LearningPath = mock_path_repo.save_learning_path.call_args[0][0]
+        snap_by_node = {s.node_id: s.snapshot_weakness for s in saved_path.steps}
+        self.assertEqual(snap_by_node.get("N1"), 7.25)
+
+        # Gọi lại với active path giống hệt -> không được ghi trùng
+        mock_path_repo.save_learning_path.reset_mock()
+        mock_path_repo.get_active_path.return_value = LearningPath(
+            user_id=9,
+            target_node_id="N8",
+            focus_node_id=res.focus_node_id,
+            ordered_node_ids=res.ordered_node_ids,
+            is_target_unlocked=res.is_target_unlocked,
+        )
+        nav_svc.route_decision(user_id=9, target_node_id="N8")
+        mock_path_repo.save_learning_path.assert_not_called()
+
+    def test_knowledge_graph_from_repository_and_fallback(self):
+        """Kiểm tra KnowledgeGraph.from_repository đọc từ DB và fallback an toàn khi DB lỗi"""
+        from models.graph_models import KnowledgeGraph
+
+        mock_kg_repo = MagicMock()
+        mock_kg_repo.get_all_nodes.return_value = [
+            {"node_id": "N1", "node_name": "Node 1", "level_tier": 1, "description": "D1", "pass_threshold": 3.5},
+            {"node_id": "N2", "node_name": "Node 2", "level_tier": 2, "description": "D2", "pass_threshold": 3.5},
+        ]
+        mock_kg_repo.get_all_prerequisite_edges.return_value = [
+            {"node_id": "N2", "prereq_node_id": "N1"},
+        ]
+        g = KnowledgeGraph.from_repository(mock_kg_repo)
+        self.assertEqual(set(g.get_all_nodes().keys()), {"N1", "N2"})
+        self.assertEqual(g.get_prerequisites("N2"), ["N1"])
+
+        # Fallback về đồ thị 8 nút mặc định khi DB lỗi
+        broken_repo = MagicMock()
+        broken_repo.get_all_nodes.side_effect = RuntimeError("DB down")
+        g_fb = KnowledgeGraph.from_repository(broken_repo)
+        self.assertEqual(len(g_fb.get_all_nodes()), 8)
+
+    def test_reading_explain_fill_blank_normalization_and_attempts_persistence(self):
+        """Kiểm tra ReadingService.explain_question_with_ai chuẩn hóa điền từ và lưu/đọc reading_attempts"""
+        from ai.adapters import MockLLMAdapter
+        from controllers.reading_controller import ReadingController
+        from models.dto import ChatResponseDTO
+        from services.reading_service import ReadingService
+
+        mock_repo = MagicMock()
+        mock_repo.get_all_passages.return_value = []
+        mock_repo.save_attempt.return_value = True
+        mock_repo.get_user_attempts.return_value = [{"id": "r_attempt_1", "band_score": 8.5}]
+
+        adapter = MockLLMAdapter(latency_ms=0)
+        svc = ReadingService(reading_repo=mock_repo, llm_adapter=adapter)
+        cam21 = svc.get_test_by_id("cam21_reading_test_01")
+        self.assertIsNotNone(cam21)
+        p1 = cam21.passages[0]
+
+        with patch.object(
+            adapter,
+            "call_api_chat",
+            return_value=ChatResponseDTO(answer="### 🔍 Phân tích Lời giải:\nChuẩn rồi.", success=True),
+        ):
+            expl = svc.explain_question_with_ai(
+                passage=p1,
+                question_id="cam21_r01_q08",
+                user_answer="  CAST   IRON ",
+            )
+            self.assertTrue(expl.is_correct)
+
+        ctrl = ReadingController(reading_service=svc)
+        grade_res = ctrl.grade_full_test(
+            test=cam21,
+            user_answers={"cam21_r01_q08": "cast iron"},
+            time_taken_seconds=600,
+            user_id=7,
+        )
+        self.assertTrue(grade_res.success)
+        mock_repo.save_attempt.assert_called_once()
+        saved_payload = mock_repo.save_attempt.call_args[0][0]
+        self.assertEqual(saved_payload["user_id"], 7)
+        self.assertEqual(saved_payload["test_id"], "cam21_reading_test_01")
+
+        hist = ctrl.get_user_attempts(7)
+        self.assertTrue(hist.success)
+        self.assertEqual(len(hist.data), 1)
+        self.assertFalse(ctrl.get_user_attempts(0).success)
+
 
 if __name__ == "__main__":
     unittest.main()

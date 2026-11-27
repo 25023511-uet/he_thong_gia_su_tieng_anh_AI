@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional
 
 from config.settings import RoutingConfig, settings
 from models.graph_models import KnowledgeGraph
-from models.learning_path import LearningPath, LearningPathResult, PrerequisiteCheckResult
+from models.learning_path import LearningPath, LearningPathResult, LearningPathStep, PrerequisiteCheckResult
 from models.progress import UserProgress
 from services.progress_service import ProgressService
 from services.routing_strategies import (
@@ -139,19 +139,55 @@ class NavigationService:
         progress_map = self._progress_service.get_user_progress_map(user_id)
         result = self._strategy.compute_path(self._graph, progress_map, t_id)
 
-        # Lưu lộ trình vào Database nếu repository khả dụng
+        # Lưu lộ trình vào Database nếu repository khả dụng (bỏ qua nếu trùng hoàn toàn lộ trình active hiện tại)
         if self._path_repo is not None and hasattr(self._path_repo, "save_learning_path"):
-            path_entity = LearningPath(
-                user_id=user_id,
-                target_node_id=t_id,
-                focus_node_id=result.focus_node_id,
-                ordered_node_ids=result.ordered_node_ids,
-                total_cost=result.total_cost,
-                algorithm_used=result.algorithm_used,
-                is_target_unlocked=result.is_target_unlocked,
-                decision_message=result.decision_message,
-            )
-            self._path_repo.save_learning_path(path_entity)
+            should_save = True
+            if hasattr(self._path_repo, "get_active_path"):
+                try:
+                    existing = self._path_repo.get_active_path(user_id)
+                    if existing is not None and (
+                        existing.target_node_id == t_id
+                        and existing.focus_node_id == result.focus_node_id
+                        and list(existing.ordered_node_ids) == list(result.ordered_node_ids)
+                        and bool(existing.is_target_unlocked) == bool(result.is_target_unlocked)
+                    ):
+                        should_save = False
+                except Exception:
+                    should_save = True
+
+            if should_save:
+                steps: List[LearningPathStep] = []
+                for idx, nid in enumerate(result.ordered_node_ids, start=1):
+                    prog = progress_map.get(nid)
+                    snap_weak = float(prog.weakness_score) if prog is not None else 5.0
+                    is_passed = bool(prog is not None and prog.is_passed(self._pass_threshold))
+                    if nid == result.focus_node_id:
+                        step_status = "CURRENT_FOCUS"
+                    elif is_passed and nid != t_id:
+                        step_status = "COMPLETED"
+                    else:
+                        step_status = "PENDING"
+                    steps.append(
+                        LearningPathStep(
+                            step_order=idx,
+                            node_id=nid,
+                            snapshot_weakness=snap_weak,
+                            step_status=step_status,
+                        )
+                    )
+
+                path_entity = LearningPath(
+                    user_id=user_id,
+                    target_node_id=t_id,
+                    focus_node_id=result.focus_node_id,
+                    ordered_node_ids=result.ordered_node_ids,
+                    total_cost=result.total_cost,
+                    algorithm_used=result.algorithm_used,
+                    is_target_unlocked=result.is_target_unlocked,
+                    decision_message=result.decision_message,
+                    steps=steps,
+                )
+                self._path_repo.save_learning_path(path_entity)
 
         return result
 

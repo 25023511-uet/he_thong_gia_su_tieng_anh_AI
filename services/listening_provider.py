@@ -228,20 +228,32 @@ class DatabaseListeningProvider(ListeningBankProvider):
             if self.fallback_provider:
                 return self.fallback_provider.save_exam(exam)
             raise NotImplementedError("DatabaseListeningProvider: Chưa cấu hình kết nối database để lưu đề thi.")
-        if hasattr(self.repository, "add_exam"):
-            return self.repository.add_exam(exam)
-        elif hasattr(self.repository, "save_exam"):
-            return self.repository.save_exam(exam)
-        return False
+        try:
+            if hasattr(self.repository, "add_exam"):
+                return self.repository.add_exam(exam)
+            elif hasattr(self.repository, "save_exam"):
+                return self.repository.save_exam(exam)
+            return False
+        except Exception as e:
+            logger.error(f"Lỗi khi lưu đề thi Listening vào Database: {e}")
+            if self.fallback_provider:
+                return self.fallback_provider.save_exam(exam)
+            raise
 
     def delete_exam(self, exam_id: str) -> bool:
         if not self._is_ready:
             if self.fallback_provider:
                 return self.fallback_provider.delete_exam(exam_id)
             raise NotImplementedError("DatabaseListeningProvider: Chưa cấu hình kết nối database để xóa đề thi.")
-        if hasattr(self.repository, "delete_exam"):
-            return self.repository.delete_exam(exam_id)
-        return False
+        try:
+            if hasattr(self.repository, "delete_exam"):
+                return self.repository.delete_exam(exam_id)
+            return False
+        except Exception as e:
+            logger.error(f"Lỗi khi xóa đề thi Listening khỏi Database: {e}")
+            if self.fallback_provider:
+                return self.fallback_provider.delete_exam(exam_id)
+            raise
 
     def search_exams(self, keyword: str) -> List[ListeningExam]:
         if not self._is_ready:
@@ -250,7 +262,20 @@ class DatabaseListeningProvider(ListeningBankProvider):
             raise NotImplementedError("DatabaseListeningProvider: Chưa cấu hình kết nối database để tìm kiếm.")
         try:
             if hasattr(self.repository, "search_exams"):
-                return self.repository.search_exams(keyword)
+                results = self.repository.search_exams(keyword)
+                if results:
+                    return results
+                if self.fallback_provider:
+                    db_has_data = False
+                    if hasattr(self.repository, "get_all_exams"):
+                        db_has_data = bool(self.repository.get_all_exams())
+                    elif hasattr(self.repository, "find_all_listening_exams"):
+                        db_has_data = bool(self.repository.find_all_listening_exams())
+                    if not db_has_data:
+                        return self.fallback_provider.search_exams(keyword)
+                return results
+            if self.fallback_provider:
+                return self.fallback_provider.search_exams(keyword)
             return []
         except Exception as e:
             logger.error(f"Lỗi khi tìm kiếm đề thi từ Database: {e}")

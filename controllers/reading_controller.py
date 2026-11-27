@@ -5,7 +5,7 @@ Reading Controller Module (Application Layer)
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 
 from controllers.base import BaseController
 from models.dto import ServiceResponse
@@ -121,6 +121,7 @@ class ReadingController(BaseController):
         passage: ReadingPassage,
         user_answers: Dict[str, str],
         time_taken_seconds: Optional[int] = None,
+        user_id: Optional[Union[str, int]] = None,
     ) -> ServiceResponse[ReadingGradingResult]:
         """Chấm điểm bài nộp dựa trên bộ đáp án có sẵn kèm thời gian hoàn thành."""
 
@@ -130,10 +131,19 @@ class ReadingController(BaseController):
             clean_time: Optional[int] = None
             if time_taken_seconds is not None:
                 clean_time = max(0, int(time_taken_seconds))
+            parsed_uid: Optional[int] = None
+            if user_id is not None and not isinstance(user_id, bool):
+                try:
+                    candidate_uid = int(user_id)
+                    if candidate_uid > 0:
+                        parsed_uid = candidate_uid
+                except (TypeError, ValueError):
+                    parsed_uid = None
             return self._reading_service.grade_reading(
                 passage=passage,
                 user_answers=user_answers,
                 time_taken_seconds=clean_time,
+                user_id=parsed_uid,
             )
 
         return self._safe_execute("grade_submission", _action)
@@ -144,6 +154,7 @@ class ReadingController(BaseController):
         user_answers: Dict[str, str],
         selected_passage_numbers: Optional[List[int]] = None,
         time_taken_seconds: Optional[int] = None,
+        user_id: Optional[Union[str, int]] = None,
     ) -> ServiceResponse[ReadingTestGradingResult]:
         """Chấm điểm Full Test 40 câu hoặc tập hợp các Passage được học sinh tích chọn."""
 
@@ -156,14 +167,39 @@ class ReadingController(BaseController):
             clean_passages: Optional[List[int]] = None
             if selected_passage_numbers:
                 clean_passages = [int(n) for n in selected_passage_numbers]
+            parsed_uid: Optional[int] = None
+            if user_id is not None and not isinstance(user_id, bool):
+                try:
+                    candidate_uid = int(user_id)
+                    if candidate_uid > 0:
+                        parsed_uid = candidate_uid
+                except (TypeError, ValueError):
+                    parsed_uid = None
             return self._reading_service.grade_full_test(
                 test=test,
                 user_answers=user_answers,
                 selected_passage_numbers=clean_passages,
                 time_taken_seconds=clean_time,
+                user_id=parsed_uid,
             )
 
         return self._safe_execute("grade_full_test", _action)
+
+    def get_user_attempts(self, user_id: Union[str, int]) -> ServiceResponse[List[Dict[str, Any]]]:
+        """Lấy lịch sử lượt thi đọc hiểu của học viên."""
+
+        def _action() -> List[Dict[str, Any]]:
+            if isinstance(user_id, bool):
+                raise ValidationError("user_id phải là số nguyên dương.", field_name="user_id")
+            try:
+                parsed_uid = int(user_id)
+            except (TypeError, ValueError):
+                raise ValidationError("user_id phải là số nguyên dương.", field_name="user_id")
+            if parsed_uid <= 0:
+                raise ValidationError("user_id phải là số nguyên dương.", field_name="user_id")
+            return self._reading_service.get_user_attempts(user_id=parsed_uid)
+
+        return self._safe_execute("get_user_attempts", _action)
 
     def explain_question(
         self,

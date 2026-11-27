@@ -28,7 +28,10 @@ USE english_tutor_ai;
 
 -- 1. Bảng reading_passages: Lưu trữ danh mục bài đọc IELTS
 CREATE TABLE IF NOT EXISTS reading_passages (
-    passage_id VARCHAR(50) NOT NULL COMMENT 'Mã định danh bài đọc, ví dụ: reading_01, reading_02, reading_03',
+    passage_id VARCHAR(50) NOT NULL COMMENT 'Mã định danh bài đọc, ví dụ: reading_01, cam21_r01_p1',
+    test_id VARCHAR(64) NOT NULL DEFAULT 'ielts_actual_test_01' COMMENT 'Mã đề thi Full Test (VD: ielts_actual_test_01, cam21_reading_test_01)',
+    test_title VARCHAR(255) NULL COMMENT 'Tiêu đề đề thi Full Test',
+    passage_number TINYINT NOT NULL DEFAULT 1 COMMENT 'Thứ tự đoạn văn trong đề (1, 2, 3)',
     title VARCHAR(255) NOT NULL COMMENT 'Tiêu đề bài đọc',
     topic VARCHAR(150) NOT NULL COMMENT 'Chủ đề học thuật',
     level VARCHAR(50) NOT NULL DEFAULT 'IELTS 6.5 - 7.5' COMMENT 'Trình độ mục tiêu',
@@ -39,28 +42,49 @@ CREATE TABLE IF NOT EXISTS reading_passages (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (passage_id),
-    INDEX idx_reading_level_topic (level, topic)
+    INDEX idx_reading_level_topic (level, topic),
+    INDEX idx_reading_test_num (test_id, passage_number)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 2. Bảng reading_questions: Lưu trữ các câu hỏi đi kèm từng bài đọc
 CREATE TABLE IF NOT EXISTS reading_questions (
-    question_id VARCHAR(50) NOT NULL COMMENT 'Mã câu hỏi, ví dụ: r1_q01, r1_q02...',
+    question_id VARCHAR(50) NOT NULL COMMENT 'Mã câu hỏi, ví dụ: t1_p2_q14, cam21_r01_q01...',
     passage_id VARCHAR(50) NOT NULL COMMENT 'Khóa ngoại tham chiếu đến reading_passages',
     question_order INT NOT NULL DEFAULT 1 COMMENT 'Thứ tự hiển thị câu hỏi trong bài đọc',
-    question_type VARCHAR(50) NOT NULL COMMENT 'MULTIPLE_CHOICE, MATCHING_FEATURES, SHORT_ANSWER, SUMMARY_COMPLETION, MATCHING_HEADINGS, TRUE_FALSE_NOT_GIVEN',
+    question_type VARCHAR(50) NOT NULL COMMENT 'MULTIPLE_CHOICE, MATCHING_FEATURES, SHORT_ANSWER, SUMMARY_COMPLETION, MATCHING_HEADINGS, TRUE_FALSE_NOT_GIVEN, YES_NO_NOT_GIVEN',
     stem TEXT NOT NULL COMMENT 'Nội dung câu hỏi',
     option_a TEXT NOT NULL COMMENT 'Nội dung phương án A',
     option_b TEXT NOT NULL COMMENT 'Nội dung phương án B',
     option_c TEXT NOT NULL COMMENT 'Nội dung phương án C',
     option_d TEXT NULL COMMENT 'Nội dung phương án D (có thể NULL)',
-    correct_option CHAR(1) NOT NULL COMMENT 'Đáp án đúng: A, B, C, hoặc D',
+    options_json JSON NULL COMMENT 'Mảng JSON hoặc Dict đầy đủ các lựa chọn khi có nhiều hơn 4 phương án hoặc câu điền từ ({})',
+    correct_option VARCHAR(255) NOT NULL COMMENT 'Đáp án đúng: A/B/C/D hoặc cụm từ/con số đáp án điền từ',
     explanation TEXT NOT NULL COMMENT 'Dẫn chứng trích dẫn và lời giải thích tiếng Việt chuẩn có sẵn trong đề bài',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (question_id),
     INDEX idx_reading_passage_order (passage_id, question_order),
     CONSTRAINT fk_reading_question_passage FOREIGN KEY (passage_id)
-        REFERENCES reading_passages (passage_id) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT chk_reading_correct_option CHECK (correct_option IN ('A', 'B', 'C', 'D'))
+        REFERENCES reading_passages (passage_id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 3. Bảng reading_attempts: Lưu trữ kết quả lượt làm bài thi đọc hiểu của học viên
+CREATE TABLE IF NOT EXISTS reading_attempts (
+    id VARCHAR(64) NOT NULL COMMENT 'Mã lượt làm bài: UUID hoặc r_attempt_xxx',
+    user_id INT NOT NULL COMMENT 'Khóa ngoại tham chiếu người dùng',
+    test_id VARCHAR(64) NOT NULL COMMENT 'Mã đề thi Reading',
+    passage_id VARCHAR(50) NULL COMMENT 'Mã bài đọc nếu làm lẻ 1 passage',
+    total_questions INT NOT NULL COMMENT 'Tổng số câu chấm điểm (13-14 nếu làm lẻ, 40 nếu làm full)',
+    correct_count INT NOT NULL COMMENT 'Số câu trả lời đúng',
+    score_10 DECIMAL(4, 1) NOT NULL COMMENT 'Điểm quy đổi thang 10',
+    band_score DECIMAL(2, 1) NOT NULL COMMENT 'Điểm IELTS Band (1.0 - 9.0)',
+    time_taken_seconds INT NULL COMMENT 'Thời gian hoàn thành bài thi (giây)',
+    user_answers JSON NOT NULL COMMENT 'Chi tiết bài làm nộp của học viên (JSON)',
+    completed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Thời gian nộp bài',
+    PRIMARY KEY (id),
+    INDEX idx_reading_attempt_user (user_id),
+    INDEX idx_reading_attempt_test (test_id),
+    CONSTRAINT fk_reading_attempt_user FOREIGN KEY (user_id)
+        REFERENCES users (user_id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
 

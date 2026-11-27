@@ -24,23 +24,39 @@ class ReadingRepository(BaseRepository):
         """Ánh xạ một dòng từ bảng reading_questions sang thực thể ReadingQuestion."""
         raw_options_json = r.get("options_json")
         options: Dict[str, str] = {}
-        if raw_options_json:
+        has_explicit_options_json = False
+
+        if raw_options_json is not None and raw_options_json != "":
             if isinstance(raw_options_json, dict):
-                options = raw_options_json
+                options = {
+                    str(k).strip(): str(v)
+                    for k, v in raw_options_json.items()
+                    if str(k).strip()
+                }
+                has_explicit_options_json = True
             elif isinstance(raw_options_json, str):
                 try:
-                    options = json.loads(raw_options_json)
+                    parsed = json.loads(raw_options_json)
+                    if isinstance(parsed, dict):
+                        options = {
+                            str(k).strip(): str(v)
+                            for k, v in parsed.items()
+                            if str(k).strip()
+                        }
+                        has_explicit_options_json = True
                 except Exception:
                     options = {}
 
-        if not options:
-            options = {
-                "A": r.get("option_a", ""),
-                "B": r.get("option_b", ""),
-                "C": r.get("option_c", ""),
-            }
-            if r.get("option_d") is not None:
-                options["D"] = r.get("option_d", "")
+        if not has_explicit_options_json:
+            for opt_key, col_name in (
+                ("A", "option_a"),
+                ("B", "option_b"),
+                ("C", "option_c"),
+                ("D", "option_d"),
+            ):
+                val = r.get(col_name)
+                if val is not None and str(val).strip() != "":
+                    options[opt_key] = str(val)
 
         raw_corr = str(r.get("correct_option", "")).strip()
         corr = raw_corr.upper() if len(raw_corr) == 1 and raw_corr.isalpha() else raw_corr
@@ -283,3 +299,44 @@ class ReadingRepository(BaseRepository):
             for p in passages:
                 self.add_passage(p, cursor=cur)
         return True
+
+    def save_attempt(self, attempt_data: Dict[str, Any], cursor=None) -> bool:
+        """Lưu kết quả lượt thi đọc hiểu của học viên vào bảng reading_attempts."""
+        sql = """
+            INSERT INTO reading_attempts (
+                id, user_id, test_id, passage_id, total_questions, correct_count,
+                score_10, band_score, time_taken_seconds, user_answers
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON DUPLICATE KEY UPDATE
+                correct_count = VALUES(correct_count),
+                score_10 = VALUES(score_10),
+                band_score = VALUES(band_score),
+                time_taken_seconds = VALUES(time_taken_seconds),
+                user_answers = VALUES(user_answers)
+        """
+        user_ans = attempt_data.get("user_answers", {})
+        ans_json = (
+            json.dumps(user_ans, ensure_ascii=False)
+            if isinstance(user_ans, dict)
+            else str(user_ans)
+        )
+
+        params = (
+            str(attempt_data.get("id", "")),
+            int(attempt_data.get("user_id", 1)),
+            str(attempt_data.get("test_id", "ielts_actual_test_01")),
+            attempt_data.get("passage_id"),
+            int(attempt_data.get("total_questions", 40)),
+            int(attempt_data.get("correct_count", 0)),
+            float(attempt_data.get("score_10", 0.0)),
+            float(attempt_data.get("band_score", 1.0)),
+            attempt_data.get("time_taken_seconds"),
+            ans_json,
+        )
+        return self.execute_write(sql, params, cursor=cursor) > 0
+
+    def get_user_attempts(self, user_id: int) -> List[Dict[str, Any]]:
+        """Lấy danh sách các lượt thi đọc hiểu của một học viên."""
+        sql = "SELECT * FROM reading_attempts WHERE user_id = %s ORDER BY completed_at DESC"
+        return self.execute_query(sql, (user_id,))

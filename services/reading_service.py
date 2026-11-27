@@ -289,11 +289,75 @@ class ReadingService:
     # 2. CHẤM ĐIỂM DỰA TRÊN ĐÁP ÁN CÓ SẴN (DETERMINISTIC GRADING)
     # =========================================================================
 
+    @staticmethod
+    def _is_reading_answer_correct(user_raw: str, correct_raw: str) -> bool:
+        """So khớp đáp án Reading (trắc nghiệm chữ cái & điền từ có biến thể `/` / khoảng trắng)."""
+        clean_user = str(user_raw or "").strip()
+        clean_corr = str(correct_raw or "").strip()
+        norm_user = " ".join(clean_user.lower().split())
+        norm_corr = " ".join(clean_corr.lower().split())
+        valid_variants = [ans.strip() for ans in norm_corr.split("/") if ans.strip()]
+        return bool(norm_user) and (
+            norm_user == norm_corr
+            or norm_user in valid_variants
+            or clean_user.upper() == clean_corr.upper()
+            or clean_user.lower() == clean_corr.lower()
+        )
+
+    def _persist_reading_attempt(
+        self,
+        user_id: Optional[int],
+        test_id: str,
+        passage_id: Optional[str],
+        total_questions: int,
+        correct_count: int,
+        score_10: float,
+        band_score: float,
+        time_taken_seconds: Optional[int],
+        user_answers: Dict[str, str],
+    ) -> None:
+        """Lưu lượt làm bài Reading vào MySQL nếu Repository & user_id hợp lệ khả dụng."""
+        if user_id is None or int(user_id) <= 0:
+            return
+        if self._reading_repo is None or not hasattr(self._reading_repo, "save_attempt"):
+            return
+        try:
+            self._reading_repo.save_attempt(
+                {
+                    "id": f"r_attempt_{uuid.uuid4().hex[:12]}",
+                    "user_id": int(user_id),
+                    "test_id": test_id,
+                    "passage_id": passage_id,
+                    "total_questions": total_questions,
+                    "correct_count": correct_count,
+                    "score_10": score_10,
+                    "band_score": band_score,
+                    "time_taken_seconds": time_taken_seconds,
+                    "user_answers": dict(user_answers or {}),
+                }
+            )
+        except Exception as exc:
+            logger.warning(f"Không thể lưu kết quả thi Reading vào DB (chạy tiếp offline): {exc}")
+
+    def get_user_attempts(self, user_id: int) -> List[Dict[str, Any]]:
+        """Lấy lịch sử các lượt làm bài thi đọc hiểu của học viên từ MySQL (nếu khả dụng)."""
+        if int(user_id) <= 0:
+            return []
+        if self._reading_repo is None or not hasattr(self._reading_repo, "get_user_attempts"):
+            return []
+        try:
+            return self._reading_repo.get_user_attempts(int(user_id)) or []
+        except Exception as exc:
+            logger.warning(f"Không thể truy vấn lịch sử Reading từ DB: {exc}")
+            return []
+
     def grade_reading(
         self,
         passage: ReadingPassage,
         user_answers: Dict[str, str],
         time_taken_seconds: Optional[int] = None,
+        user_id: Optional[int] = None,
+        _persist_attempt: bool = True,
     ) -> ReadingGradingResult:
         """
         Chấm điểm bài đọc hiểu đơn lẻ (hoặc 1 phần thi 13-14 câu).
@@ -321,17 +385,7 @@ class ReadingService:
         for q in passage.questions:
             user_raw = str(user_answers.get(q.id, "")).strip()
             correct_raw = str(q.correct_option).strip()
-
-            norm_user = " ".join(user_raw.lower().split())
-            norm_corr = " ".join(correct_raw.lower().split())
-            valid_variants = [ans.strip() for ans in norm_corr.split("/") if ans.strip()]
-
-            is_correct = bool(norm_user) and (
-                norm_user == norm_corr
-                or norm_user in valid_variants
-                or user_raw.upper() == correct_raw.upper()
-                or user_raw.lower() == correct_raw.lower()
-            )
+            is_correct = self._is_reading_answer_correct(user_raw, correct_raw)
             if is_correct:
                 correct_count += 1
 
@@ -360,7 +414,7 @@ class ReadingService:
         else:
             feedback = "Cần cố gắng thêm! Hãy xem kỹ phần trích dẫn dẫn chứng của Gia sư AI để rút kinh nghiệm."
 
-        return ReadingGradingResult(
+        result = ReadingGradingResult(
             passage_id=passage.id,
             passage_title=passage.title,
             passage_number=passage.passage_number,
@@ -374,12 +428,28 @@ class ReadingService:
             details=details,
         )
 
+        if _persist_attempt:
+            self._persist_reading_attempt(
+                user_id=user_id,
+                test_id=getattr(passage, "test_id", "ielts_actual_test_01") or "ielts_actual_test_01",
+                passage_id=passage.id,
+                total_questions=total,
+                correct_count=correct_count,
+                score_10=score_10,
+                band_score=band_score,
+                time_taken_seconds=time_taken_seconds,
+                user_answers=user_answers,
+            )
+
+        return result
+
     def grade_full_test(
         self,
         test: ReadingTest,
         user_answers: Dict[str, str],
         selected_passage_numbers: Optional[List[int]] = None,
         time_taken_seconds: Optional[int] = None,
+        user_id: Optional[int] = None,
     ) -> ReadingTestGradingResult:
         """
         Chấm điểm Toàn bộ Đề thi (Full Test - 40 câu)
@@ -394,7 +464,7 @@ class ReadingService:
         total_correct = 0
 
         for p in target_passages:
-            res = self.grade_reading(passage=p, user_answers=user_answers)
+            res = self.grade_reading(passage=p, user_answers=user_answers, _persist_attempt=False)
             total_correct += res.correct_count
             passage_results.append(res)
 
@@ -404,7 +474,7 @@ class ReadingService:
 
         feedback = f"Bạn đạt IELTS Reading Band {band_score} với {total_correct}/{total_questions} câu đúng."
 
-        return ReadingTestGradingResult(
+        result = ReadingTestGradingResult(
             test_id=test.id,
             test_title=test.title,
             total_questions=total_questions,
@@ -416,6 +486,22 @@ class ReadingService:
             summary_feedback=feedback,
             passage_results=passage_results,
         )
+
+        if total_questions > 0:
+            single_pid = target_passages[0].id if len(target_passages) == 1 else None
+            self._persist_reading_attempt(
+                user_id=user_id,
+                test_id=test.id,
+                passage_id=single_pid,
+                total_questions=total_questions,
+                correct_count=total_correct,
+                score_10=score_10,
+                band_score=band_score,
+                time_taken_seconds=time_taken_seconds,
+                user_answers=user_answers,
+            )
+
+        return result
 
     # =========================================================================
     # 3. GIA SƯ AI GIẢI THÍCH LỖI SAI & HỎI ĐÁP 1-1
@@ -446,11 +532,8 @@ class ReadingService:
                 evidence_quote="",
             )
 
-        clean_user_ans = str(user_answer).strip()
-        is_correct = bool(clean_user_ans) and (
-            clean_user_ans.upper() == target_q.correct_option.upper()
-            or clean_user_ans.lower() == target_q.correct_option.lower()
-        )
+        clean_user_ans = str(user_answer or "").strip()
+        is_correct = self._is_reading_answer_correct(clean_user_ans, target_q.correct_option)
 
         prompt = f"""Bạn là Gia sư Tiếng Anh IELTS Reading chuyên nghiệp.
 Nhiệm vụ: Giải thích chi tiết câu hỏi đọc hiểu dưới đây cho học sinh.

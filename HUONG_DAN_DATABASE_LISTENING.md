@@ -39,6 +39,7 @@ erDiagram
         string id PK "VD: lis_01_q01"
         string section_id FK "Khóa ngoại tới listening_sections"
         int section_order "Thứ tự recording: 1, 2, 3, 4"
+        int question_order "Thứ tự câu hỏi trong recording"
         string type "FORM_COMPLETION, NOTE_COMPLETION, TABLE_COMPLETION, MULTIPLE_CHOICE, MATCHING, MAP_PLAN_DIAGRAM_LABELLING, SHORT_ANSWER"
         text stem "Nội dung câu hỏi"
         json options "JSON các lựa chọn {A: '...', B: '...'}"
@@ -50,7 +51,7 @@ erDiagram
 
     LISTENING_ATTEMPTS {
         string id PK "Mã lượt làm bài"
-        string user_id "Mã học viên"
+        int user_id FK "Khóa ngoại tới users"
         string exam_id FK "Mã đề thi"
         int total_questions "Tổng số câu (10 câu nếu làm lẻ, 40 câu nếu làm full)"
         int correct_count "Số câu đúng"
@@ -89,23 +90,27 @@ CREATE TABLE IF NOT EXISTS listening_sections (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS listening_questions (
-    id VARCHAR(64) PRIMARY KEY COMMENT 'Mã câu hỏi: lis_01_q01',
+    id VARCHAR(64) NOT NULL COMMENT 'Mã câu hỏi: lis_01_q01',
     section_id VARCHAR(64) NOT NULL,
-    section_order INT NOT NULL,
-    type VARCHAR(50) NOT NULL COMMENT 'FORM_COMPLETION, NOTE_COMPLETION, TABLE_COMPLETION, MULTIPLE_CHOICE, MATCHING, MAP_PLAN_DIAGRAM_LABELLING',
+    section_order INT NOT NULL DEFAULT 1,
+    question_order INT NOT NULL DEFAULT 1,
+    type VARCHAR(50) NOT NULL COMMENT 'FORM_COMPLETION, NOTE_COMPLETION, TABLE_COMPLETION, MULTIPLE_CHOICE, MATCHING, MAP_PLAN_DIAGRAM_LABELLING, SHORT_ANSWER',
     stem TEXT NOT NULL,
     options JSON NULL,
     correct_answers JSON NOT NULL COMMENT 'Mảng đáp án đúng chuẩn hóa: ["mountain bike", "mountain"]',
     explanation TEXT NULL,
     timestamp VARCHAR(20) NULL COMMENT 'Mốc mm:ss trong audio',
     word_limit INT NULL DEFAULT 1,
-    FOREIGN KEY (section_id) REFERENCES listening_sections(section_id) ON DELETE CASCADE,
-    INDEX idx_section_q (section_id)
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    INDEX idx_listening_section_order (section_id, question_order),
+    CONSTRAINT fk_listening_question_section FOREIGN KEY (section_id)
+        REFERENCES listening_sections (section_id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS listening_attempts (
-    id VARCHAR(64) PRIMARY KEY,
-    user_id VARCHAR(64) NOT NULL,
+    id VARCHAR(64) NOT NULL,
+    user_id INT NOT NULL,
     exam_id VARCHAR(64) NOT NULL,
     total_questions INT NOT NULL,
     correct_count INT NOT NULL,
@@ -113,8 +118,14 @@ CREATE TABLE IF NOT EXISTS listening_attempts (
     band_score DECIMAL(2, 1) NOT NULL,
     time_taken_seconds INT NULL,
     user_answers JSON NOT NULL,
-    completed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (exam_id) REFERENCES listening_exams(id)
+    completed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    INDEX idx_listening_attempt_user (user_id),
+    INDEX idx_listening_attempt_exam (exam_id),
+    CONSTRAINT fk_listening_attempt_user FOREIGN KEY (user_id)
+        REFERENCES users (user_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_listening_attempt_exam FOREIGN KEY (exam_id)
+        REFERENCES listening_exams (id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
 

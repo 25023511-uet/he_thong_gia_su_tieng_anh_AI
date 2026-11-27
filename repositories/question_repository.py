@@ -42,25 +42,30 @@ class QuestionRepository(BaseRepository):
         return result
 
     def bulk_insert_questions(self, questions: List[Question]) -> bool:
+        if not questions:
+            return True
         sql = """
             INSERT INTO questions (node_id, content, option_a, option_b, option_c, option_d, correct_option, difficulty, source_type, static_explanation, is_active)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """
-        for q in questions:
-            params = (
-                q.node_id,
-                q.content,
-                q.options.get("A", ""),
-                q.options.get("B", ""),
-                q.options.get("C", ""),
-                q.options.get("D", ""),
-                q.correct_option,
-                q.difficulty,
-                q.source_type.value if hasattr(q.source_type, 'value') else str(q.source_type),
-                q.static_explanation,
-                1 if q.is_active else 0
-            )
-            self.execute_write(sql, params)
+        with self._db_manager.transaction() as cur:
+            for q in questions:
+                params = (
+                    q.node_id,
+                    q.content,
+                    q.options.get("A", ""),
+                    q.options.get("B", ""),
+                    q.options.get("C", ""),
+                    q.options.get("D", ""),
+                    q.correct_option,
+                    q.difficulty,
+                    q.source_type.value if hasattr(q.source_type, 'value') else str(q.source_type),
+                    q.static_explanation,
+                    1 if q.is_active else 0
+                )
+                inserted_id = self.execute_write(sql, params, cursor=cur, return_last_id=True)
+                if inserted_id:
+                    q.question_id = inserted_id
         return True
 
 # Bí danh tương thích ngược

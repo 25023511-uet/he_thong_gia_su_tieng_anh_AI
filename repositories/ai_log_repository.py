@@ -12,11 +12,13 @@ class AILogRepository(BaseRepository):
             )
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
         """
+        safe_log_code = str(log.log_code or "")[:30]
+        safe_model_name = str(log.model_name or "")[:50]
         params = (
-            log.log_code,
+            safe_log_code,
             log.user_id,
             log.interaction_type.value if hasattr(log.interaction_type, 'value') else str(log.interaction_type),
-            log.model_name,
+            safe_model_name,
             log.prompt_text,
             log.raw_response,
             log.validation_status.value if hasattr(log.validation_status, 'value') else str(log.validation_status),
@@ -24,6 +26,9 @@ class AILogRepository(BaseRepository):
             log.notes
         )
         return self.execute_write(sql, params, return_last_id=True)
+
+    # Alias tương thích ngược
+    save = log_interaction
 
     def get_logs_by_user(self, user_id: int, limit: int = 50) -> List[dict]:
         sql = "SELECT * FROM ai_interaction_logs WHERE user_id = %s ORDER BY created_at DESC LIMIT %s"

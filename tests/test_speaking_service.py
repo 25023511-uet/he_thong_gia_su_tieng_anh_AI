@@ -130,8 +130,8 @@ class TestSpeakingServiceReadAloud(unittest.TestCase):
         self.assertEqual(word_dict["has"].ipa_phonetic, "/hæz/")
 
         # Kiểm tra ghi log AI
-        mock_log_repo.save.assert_called_once()
-        saved_log = mock_log_repo.save.call_args[0][0]
+        mock_log_repo.log_interaction.assert_called_once()
+        saved_log = mock_log_repo.log_interaction.call_args[0][0]
         self.assertEqual(saved_log.interaction_type, AIInteractionType.SPEAKING_COACH)
 
     def test_evaluate_read_aloud_llm_failure_fallback(self):

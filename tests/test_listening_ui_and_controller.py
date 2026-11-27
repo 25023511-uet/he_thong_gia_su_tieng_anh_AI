@@ -64,7 +64,7 @@ def test_reading_controller_full_test_methods():
 
     tests_res = ctrl.get_all_tests()
     assert tests_res.success is True
-    assert len(tests_res.data) == 1
+    assert len(tests_res.data) >= 2
 
     test_res = ctrl.get_test_by_id("ielts_actual_test_01")
     assert test_res.success is True

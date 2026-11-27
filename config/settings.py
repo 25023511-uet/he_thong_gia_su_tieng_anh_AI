@@ -31,7 +31,7 @@ class DBConfig:
     user: str = "root"
     password: str = ""
     database: str = "english_tutor_ai"
-    pool_size: int = 5
+    pool_size: int = 10
     pool_name: str = "english_tutor_pool"
 
     @classmethod
@@ -42,7 +42,7 @@ class DBConfig:
             user=os.getenv("DB_USER", "root"),
             password=os.getenv("DB_PASSWORD", ""),
             database=os.getenv("DB_NAME", "english_tutor_ai"),
-            pool_size=int(os.getenv("DB_POOL_SIZE", "5")),
+            pool_size=int(os.getenv("DB_POOL_SIZE", "10")),
             pool_name=os.getenv("DB_POOL_NAME", "english_tutor_pool"),
         )
 

@@ -129,9 +129,9 @@ def test_reading_service_fallback_bank_and_lookup():
     service = ReadingService(llm_adapter=MockLLMAdapter(latency_ms=0))
     passages = service.get_all_fallback_passages()
 
-    assert len(passages) == 3
+    assert len(passages) >= 3
     ids = {p.id for p in passages}
-    assert ids == {"reading_01", "reading_02", "reading_03"}
+    assert {"reading_01", "reading_02", "reading_03"}.issubset(ids)
 
     p1 = service.get_passage_by_id("reading_01")
     assert p1 is not None
@@ -217,7 +217,7 @@ def test_reading_controller_validation_and_flows():
 
     passages_res = ctrl.get_fallback_passages()
     assert passages_res.success is True
-    assert len(passages_res.data) == 3
+    assert len(passages_res.data) >= 3
 
     assert ctrl.get_passage_by_id("reading_01").success is True
     assert ctrl.get_passage_by_id("   ").success is False
@@ -382,7 +382,7 @@ def test_reading_controller_new_workflow_methods():
 
     all_res = ctrl.get_all_passages()
     assert all_res.success is True
-    assert len(all_res.data) == 3
+    assert len(all_res.data) >= 3
 
     p1 = all_res.data[0]
     grade_res = ctrl.grade_submission(

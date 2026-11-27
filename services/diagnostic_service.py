@@ -171,12 +171,26 @@ class DiagnosticService:
             sorted_weak = sorted(weak_nodes, key=_sort_key)
             suggested_focus_node = sorted_weak[0]
 
-        # Lưu kết quả phiên thi và cập nhật tiến độ vào CSDL nếu có Repository
-        if self._quiz_repo is not None and hasattr(self._quiz_repo, "update_session_result"):
-            try:
-                self._quiz_repo.update_session_result(session)
-            except Exception:
-                pass
+        # Lưu kết quả phiên thi (ưu tiên lưu kèm quiz_answers trong transaction) và cập nhật tiến độ vào CSDL
+        if self._quiz_repo is not None:
+            saved_with_answers = False
+            if session.session_id and hasattr(self._quiz_repo, "save_submission"):
+                try:
+                    self._quiz_repo.save_submission(
+                        session_id=session.session_id,
+                        score=session.score_percentage,
+                        correct_count=session.correct_count,
+                        answers=session.answers,
+                    )
+                    saved_with_answers = True
+                except Exception:
+                    saved_with_answers = False
+
+            if not saved_with_answers and hasattr(self._quiz_repo, "update_session_result"):
+                try:
+                    self._quiz_repo.update_session_result(session)
+                except Exception:
+                    pass
 
         if self._progress_repo is not None and hasattr(self._progress_repo, "bulk_upsert_progress"):
             try:
@@ -185,7 +199,7 @@ class DiagnosticService:
                         user_id=user_id,
                         node_id=n_id,
                         weakness_score=score,
-                        is_unlocked=(score <= pass_threshold),
+                        is_unlocked=(NODE_TIER_MAP.get(n_id, 2) == 1 or score <= pass_threshold),
                     )
                     for n_id, score in node_weakness_map.items()
                 ]

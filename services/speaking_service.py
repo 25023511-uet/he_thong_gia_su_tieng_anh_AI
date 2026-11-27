@@ -528,6 +528,9 @@ class SpeakingService:
                 validation_status=validation_status,
                 latency_ms=latency_ms,
             )
-            self._ai_log_repo.save(log_entry)
+            if hasattr(self._ai_log_repo, "log_interaction") and callable(self._ai_log_repo.log_interaction):
+                self._ai_log_repo.log_interaction(log_entry)
+            elif hasattr(self._ai_log_repo, "save") and callable(self._ai_log_repo.save):
+                self._ai_log_repo.save(log_entry)
         except Exception:
             pass

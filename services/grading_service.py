@@ -130,12 +130,26 @@ class QuizGradingService:
         # Đánh dấu hoàn tất phiên thi
         session.mark_completed()
 
-        # Lưu kết quả vào CSDL nếu có Repository
-        if self._quiz_repo is not None and hasattr(self._quiz_repo, "update_session_result"):
-            try:
-                self._quiz_repo.update_session_result(session)
-            except Exception:
-                pass
+        # Lưu kết quả vào CSDL nếu có Repository (ưu tiên lưu kèm chi tiết quiz_answers)
+        if self._quiz_repo is not None:
+            saved_with_answers = False
+            if session.session_id and hasattr(self._quiz_repo, "save_submission"):
+                try:
+                    self._quiz_repo.save_submission(
+                        session_id=session.session_id,
+                        score=session.score_percentage,
+                        correct_count=session.correct_count,
+                        answers=session.answers,
+                    )
+                    saved_with_answers = True
+                except Exception:
+                    saved_with_answers = False
+
+            if not saved_with_answers and hasattr(self._quiz_repo, "update_session_result"):
+                try:
+                    self._quiz_repo.update_session_result(session)
+                except Exception:
+                    pass
 
         # Tính toán điểm yếu mới (nếu có current_weakness truyền vào)
         new_weakness: Optional[float] = None

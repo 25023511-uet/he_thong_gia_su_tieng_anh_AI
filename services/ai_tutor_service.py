@@ -234,18 +234,12 @@ class AITutorService:
                     history_list.append(q.content)
             self._recent_questions[history_key] = history_list[-25:]
 
-            # Lưu vào Database nếu repository khả dụng (chạy nền khi không chạy test)
+            # Lưu đồng bộ vào Database trong 1 transaction để gán question_id thật trước khi tạo QuizSession
             if self._question_repo is not None and hasattr(self._question_repo, "bulk_insert_questions"):
-                def _do_insert():
-                    try:
-                        self._question_repo.bulk_insert_questions(generated_questions)
-                    except Exception:
-                        pass
-
-                if os.getenv("PYTEST_CURRENT_TEST"):
-                    _do_insert()
-                else:
-                    threading.Thread(target=_do_insert, daemon=True).start()
+                try:
+                    self._question_repo.bulk_insert_questions(generated_questions)
+                except Exception:
+                    pass
 
             # Ghi log AI thành công
             self._record_ai_log(

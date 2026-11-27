@@ -1,0 +1,56 @@
+# ==============================================================================
+# HỆ THỐNG GIA SƯ TIẾNG ANH THÔNG MINH (INTELLIGENT ENGLISH TUTOR)
+# File cấu hình môi trường thực tế (.env - Không commit lên Git)
+# ==============================================================================
+
+# Application Environment
+APP_ENV=development
+APP_DEBUG=true
+LOG_LEVEL=INFO
+SECRET_KEY=dev-secret-key-english-tutor-ai
+
+# Database Configuration (MySQL - Module 4)
+DB_HOST=localhost
+DB_PORT=3306
+DB_USER=prepai
+DB_PASSWORD=prepai123
+DB_NAME=english_tutor_ai
+DB_POOL_SIZE=5
+
+# LLM / Generative AI Configuration (Module 2)
+# Nhà cung cấp: "MOCK" | "GEMINI" | "OPENAI" | "DIFY"
+AI_PROVIDER=dify
+LLM_PROVIDER=dify
+
+# Google Gemini API
+GEMINI_API_KEY=AQ.Ab8RN6KugtfwJ__fYp7gEkhI2EALN7_V6qlvEhsWBdgSDqWM6g
+GEMINI_MODEL=gemini-3.8-flash
+LLM_MODEL_NAME=gemini-3.8-flash
+# OpenAI API (Optional)
+OPENAI_API_KEY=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
+OPENAI_MODEL=gpt-4o-mini
+
+# Speech-to-Text / Audio Configuration (Speaking Coach - Module 2)
+# Nhà cung cấp âm thanh: "GEMINI" | "OPENAI_WHISPER" | "MOCK"
+SPEECH_PROVIDER=GEMINI
+WHISPER_MODEL=whisper-1
+SPEECH_TIMEOUT_SEC=30
+
+# Dify API (Optional)
+DIFY_API_KEY=app-yw0c2qNqGiBiMi7H7xJCjcTF
+DIFY_GEMINI_API_KEY=app-yw0c2qNqGiBiMi7H7xJCjcTF
+DIFY_EXPLAIN_ERROR_API_KEY=app-Y6XoH3zzG7oV2xBZdQR0S8O3
+DIFY_EXPLAIN_API_URL=https://api.dify.ai/v1/completion-messages
+DIFY_CHAT_API_KEY=app-V9MtlV9LY4tlPZVhBL1G5tmf
+DIFY_CHAT_API_URL=https://api.dify.ai/v1/chat-messages
+DIFY_GEN_TEST_API_KEY=app-DAwvDsSx15GVZHvHJAAlUxFx
+
+# AI Execution Parameters
+LLM_TIMEOUT_SEC=20
+LLM_MAX_RETRIES=2
+LLM_TEMPERATURE=0.4
+
+# Algorithm Thresholds & Routing (Module 1)
+NODE_PASS_THRESHOLD=3.50
+PREREQ_COST_THRESHOLD=6.00
+DEFAULT_ROUTING_STRATEGY=ASTAR

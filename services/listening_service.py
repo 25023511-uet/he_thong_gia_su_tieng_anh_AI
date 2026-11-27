@@ -273,6 +273,7 @@ class ListeningService:
         if not isinstance(new_provider, ListeningBankProvider):
             raise TypeError("Provider mới phải kế thừa từ ListeningBankProvider.")
         self._provider = new_provider
+        self._repository = getattr(new_provider, "repository", None)
         logger.info(f"Đã chuyển đổi Listening Provider sang: {new_provider.__class__.__name__}")
 
     # =========================================================================

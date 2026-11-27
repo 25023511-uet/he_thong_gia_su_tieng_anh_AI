@@ -97,10 +97,18 @@ class QuizSessionRepository(BaseRepository):
                     q_id = ans.get("question_id", idx)
                     q_order = ans.get("question_order", idx)
                     sel_opt = ans.get("selected_option")
+                    if sel_opt is None:
+                        sel_opt = ans.get("user_answer")
                     is_corr = 1 if ans.get("is_correct") else 0
                     ai_exp = ans.get("ai_explanation")
+                    if ai_exp is None:
+                        ai_exp = ans.get("explanation")
                 else:
                     continue
+
+                if sel_opt is not None:
+                    cleaned_opt = str(sel_opt).strip().upper()
+                    sel_opt = cleaned_opt if cleaned_opt in {"A", "B", "C", "D"} else None
 
                 self.execute_write(
                     sql_answer,
