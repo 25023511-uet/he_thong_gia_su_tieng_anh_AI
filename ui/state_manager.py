@@ -504,10 +504,13 @@ class SessionStateManager:
         }
         section[data-testid="stSidebar"] div.stMarkdown,
         section[data-testid="stSidebar"] p,
-        section[data-testid="stSidebar"] span,
+        section[data-testid="stSidebar"] span:not([data-testid="stIconMaterial"]):not([translate="no"]):not([class*="material"]),
         section[data-testid="stSidebar"] label {
             color: #0F172A !important;
             font-family: var(--font-sans) !important;
+        }
+        section[data-testid="stSidebar"] span[data-testid="stIconMaterial"] {
+            color: #0F172A !important;
         }
         section[data-testid="stSidebar"] .stButton > button {
             background-color: #FFFFFF !important;

@@ -156,25 +156,23 @@ def render_overall_score_banner(
             '⏰ Hết giờ làm bài — Hệ thống đã tự động nộp bài</div>'
         )
 
-    st.markdown(
-        f"""
-        <div style="background: #1E293B; color: #FFFFFF; border-radius: 12px; padding: 18px 22px; margin-bottom: 18px; text-align: center;">
-            <div style="font-size: 0.82rem; color: #94A3B8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em;">
-                {safe_title}
-            </div>
-            {band_block}
-            <div style="font-size: 0.95rem; color: #E2E8F0; margin-top: 4px;">
-                Số câu đúng: <b>{correct_count} / {total_questions}</b> ({percentage}%)
-            </div>
-            {time_line}
-            {auto_line}
-            <div style="font-size: 0.86rem; color: #CBD5E1; margin-top: 10px; font-style: italic;">
-                {safe_feedback}
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    banner_parts = [
+        '<div style="background: #1E293B; color: #FFFFFF; border-radius: 12px; padding: 18px 22px; margin-bottom: 18px; text-align: center;">',
+        f'<div style="font-size: 0.82rem; color: #94A3B8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em;">{safe_title}</div>',
+        band_block,
+        f'<div style="font-size: 0.95rem; color: #E2E8F0; margin-top: 4px;">Số câu đúng: <b>{correct_count} / {total_questions}</b> ({percentage}%)</div>',
+    ]
+    if time_line:
+        banner_parts.append(time_line)
+    if auto_line:
+        banner_parts.append(auto_line)
+    if safe_feedback:
+        banner_parts.append(
+            f'<div style="font-size: 0.86rem; color: #CBD5E1; margin-top: 10px; font-style: italic;">{safe_feedback}</div>'
+        )
+    banner_parts.append("</div>")
+
+    st.markdown("".join(banner_parts), unsafe_allow_html=True)
 
 
 def render_tts_button(

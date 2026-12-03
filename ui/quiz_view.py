@@ -493,21 +493,17 @@ class QuizView:
                 f" &nbsp;|&nbsp; ⏱️ Thời gian: <strong>{html.escape(self._format_duration(quiz_elapsed))}</strong>"
             )
 
-        st.markdown(
-            f"""
-            <div style="background-color: {bg_color}; border: 1px solid {border_color}; border-radius: 12px; padding: 16px 20px; margin-bottom: 20px;">
-                <div style="font-size: 1.15rem; font-weight: 700; color: {text_color};">
-                    {'🎉 Chúc mừng bạn đã hoàn thành xuất sắc!' if is_passed else '💪 Đã ghi nhận kết quả bài làm!'}
-                </div>
-                <div style="font-size: 0.95rem; color: #1E293B; margin-top: 6px;">
-                    Điểm số: <strong class="tabular-nums" style="font-size: 1.05rem;">{result.score_percentage:.1f}%</strong> 
-                    ({result.correct_count}/{result.total_questions} câu đúng).{weakness_info}{elapsed_info}
-                </div>
-                {unlock_info}
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        header_title = "🎉 Chúc mừng bạn đã hoàn thành xuất sắc!" if is_passed else "💪 Đã ghi nhận kết quả bài làm!"
+        banner_parts = [
+            f'<div style="background-color: {bg_color}; border: 1px solid {border_color}; border-radius: 12px; padding: 16px 20px; margin-bottom: 20px;">',
+            f'<div style="font-size: 1.15rem; font-weight: 700; color: {text_color};">{header_title}</div>',
+            f'<div style="font-size: 0.95rem; color: #1E293B; margin-top: 6px;">Điểm số: <strong class="tabular-nums" style="font-size: 1.05rem;">{result.score_percentage:.1f}%</strong> ({result.correct_count}/{result.total_questions} câu đúng).{weakness_info}{elapsed_info}</div>',
+        ]
+        if unlock_info:
+            banner_parts.append(unlock_info)
+        banner_parts.append("</div>")
+
+        st.markdown("".join(banner_parts), unsafe_allow_html=True)
 
     def handle_submission(self, user_id: int, session_id: int, submitted_answers: Dict[int, str]) -> None:
         """Xử lý nộp bài thi, chống bấm đúp và chấm điểm"""

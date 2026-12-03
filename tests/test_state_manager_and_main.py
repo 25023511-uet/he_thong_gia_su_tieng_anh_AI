@@ -153,6 +153,36 @@ def test_inject_custom_css_tokens():
     assert ".st-key-floating_chatbot_anchor div[data-testid=\"stPopover\"]" in css_string
     assert "\n        div[data-testid=\"stPopover\"] {" not in css_string
 
+    # Đảm bảo CSS sidebar không ghi đè font-family lên Material Symbols icon (tránh lỗi keyboard_double)
+    assert 'span:not([data-testid="stIconMaterial"])' in css_string
+    assert 'section[data-testid="stSidebar"] span,' not in css_string
+
+
+def test_overall_score_banner_no_markdown_code_block_trap(monkeypatch):
+    """Kiểm tra render_overall_score_banner không tạo dòng trống trước thẻ HTML thụt lề >= 4 spaces"""
+    import re
+    import ui.ielts_shared as shared_mod
+
+    captured_html = []
+    monkeypatch.setattr(shared_mod.st, "markdown", lambda body, **kw: captured_html.append(str(body)))
+
+    shared_mod.render_overall_score_banner(
+        title="KẾT QUẢ BÀI THI: IELTS ACADEMIC READING ACTUAL TEST 01",
+        band_score=3.0,
+        score_10=1.5,
+        correct_count=2,
+        total_questions=13,
+        percentage=15.4,
+        time_taken_seconds=None,
+        summary_feedback="Bạn đạt IELTS Reading Band 3.0 với 2/13 câu đúng.",
+        auto_submitted=False,
+    )
+
+    assert len(captured_html) == 1
+    rendered = captured_html[0]
+    assert "Bạn đạt IELTS Reading Band 3.0 với 2/13 câu đúng." in rendered
+    assert not re.search(r"\n\s*\n\s{4,}<", rendered)
+
 
 def test_chat_tutor_view_state_management():
     """Kiểm tra khởi tạo và duy trì trạng thái hội thoại cá nhân hóa của ChatTutorView"""
